@@ -1,0 +1,55 @@
+extends RefCounted
+class_name Progression
+
+const MAXIMUM_LEVEL: int = 99
+const MAXIMUM_EXPERIENCE: int = 0xFFFFFF
+const THRESHOLD_COUNT: int = 50
+const ADDITIONAL_EXPERIENCE_PER_LEVEL: int = 4000
+
+# File 0x3B693, 24-bit LE thresholds, indexed by current level-1.
+const EXPERIENCE_THRESHOLDS: Array = [20, 50, 95, 162, 263, 404, 602, 897, 1267, 1811,
+	2518, 3438, 4634, 6189, 8210, 10636, 13547, 17040, 21232, 26263, 31797, 34884,
+	44579, 51944, 60045, 68956, 78759, 89542, 101403, 114451, 128803, 144591, 161957,
+	181060, 202073, 225188, 250614, 278583, 309349, 343191, 380417, 421365, 466408,
+	515956, 549978, 627686, 687775, 750868, 817116, 999999]
+
+
+static func clamp_experience(experience: int) -> int:
+	return maxi(0, mini(MAXIMUM_EXPERIENCE, experience))
+
+
+static func level_for_experience(experience: int) -> int:
+	var level := 1
+	while level < MAXIMUM_LEVEL and experience >= next_level_experience(level):
+		level += 1
+	return level
+
+
+static func next_level_experience(level: int) -> int:
+	var current: int = maxi(1, mini(MAXIMUM_LEVEL - 1, level))
+	if current <= THRESHOLD_COUNT:
+		return EXPERIENCE_THRESHOLDS[current - 1]
+
+	# The data following the 50→51 threshold is not a usable curve.
+	# Grow each subsequent level's cost linearly from the last ROM gap.
+	var added: int = current - THRESHOLD_COUNT
+	var last_threshold: int = EXPERIENCE_THRESHOLDS[THRESHOLD_COUNT - 1]
+	var last_cost: int = last_threshold - EXPERIENCE_THRESHOLDS[THRESHOLD_COUNT - 2]
+	return last_threshold + added * last_cost + ADDITIONAL_EXPERIENCE_PER_LEVEL * (added * (added + 1) / 2)
+
+
+static func remaining_experience(level: int, experience: int) -> int:
+	return 0 if level >= MAXIMUM_LEVEL else maxi(0, next_level_experience(level) - clamp_experience(experience))
+
+
+## $B60E-$B66F: TP grows only when this level teaches a qualifying member a
+## tactic. Input is an original random byte; the native game's deterministic
+## RNG can supply the same range.
+static func strategy_point_gain(database: RomDatabase, party_ids, level: int, random_byte: int) -> int:
+	if database == null or party_ids == null:
+		push_error("ArgumentNullException: database/partyIds")
+		return 0
+	for id in party_ids:
+		for skill in SanguowaiTactics.learned_at(id, level):
+			return LevelUpRules.strategy_point_gain(random_byte)
+	return 0

@@ -1,0 +1,19 @@
+# Godot 4
+.godot/
+*.translation
+export_credentials.cfg
+
+# Build output
+build/
+
+# Logs / generated test output
+*.log
+tests/smoke/out*/
+*.backup
+*.tmp
+*.pck
+__pycache__/
+.env
+.env.*
+journey-*.json
+GameplaySettings.json

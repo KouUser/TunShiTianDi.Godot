@@ -1,0 +1,3894 @@
+{
+  "source": "三国志英杰传(简)[外星科技](JP)[RPG](4Mb).nes",
+  "method": "Execute original $99D8/$9A38/$9A61 through $9A21/$9A54/$9A73; original reward RAM controlled, ROM unchanged.",
+  "rows": [
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 1,
+      "expected": 1,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 6,
+      "expected": 6,
+      "match": true,
+      "returned": true,
+      "instructions": 1525
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 10,
+      "expected": 10,
+      "match": true,
+      "returned": true,
+      "instructions": 1522
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 2098,
+      "expected": 2098,
+      "match": true,
+      "returned": true,
+      "instructions": 2791
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 98,
+      "expected": 98,
+      "match": true,
+      "returned": true,
+      "instructions": 1668
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 115,
+      "expected": 115,
+      "match": true,
+      "returned": true,
+      "instructions": 1666
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 1018,
+      "expected": 1018,
+      "match": true,
+      "returned": true,
+      "instructions": 2761
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 160,
+      "expected": 160,
+      "match": true,
+      "returned": true,
+      "instructions": 1727
+    },
+    {
+      "chapter": 1,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 195,
+      "expected": 195,
+      "match": true,
+      "returned": true,
+      "instructions": 1798
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3,
+      "expected": 3,
+      "match": true,
+      "returned": true,
+      "instructions": 2860
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 12,
+      "expected": 12,
+      "match": true,
+      "returned": true,
+      "instructions": 1524
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 50,
+      "expected": 50,
+      "match": true,
+      "returned": true,
+      "instructions": 1831
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 6294,
+      "expected": 6294,
+      "match": true,
+      "returned": true,
+      "instructions": 3120
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 196,
+      "expected": 196,
+      "match": true,
+      "returned": true,
+      "instructions": 1667
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 575,
+      "expected": 575,
+      "match": true,
+      "returned": true,
+      "instructions": 2005
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3054,
+      "expected": 3054,
+      "match": true,
+      "returned": true,
+      "instructions": 3130
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 320,
+      "expected": 320,
+      "match": true,
+      "returned": true,
+      "instructions": 1726
+    },
+    {
+      "chapter": 1,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 975,
+      "expected": 975,
+      "match": true,
+      "returned": true,
+      "instructions": 2127
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3,
+      "expected": 3,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 12,
+      "expected": 12,
+      "match": true,
+      "returned": true,
+      "instructions": 1525
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 20,
+      "expected": 20,
+      "match": true,
+      "returned": true,
+      "instructions": 1523
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3358,
+      "expected": 3358,
+      "match": true,
+      "returned": true,
+      "instructions": 2791
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 196,
+      "expected": 196,
+      "match": true,
+      "returned": true,
+      "instructions": 1668
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 235,
+      "expected": 235,
+      "match": true,
+      "returned": true,
+      "instructions": 1676
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 1631,
+      "expected": 1631,
+      "match": true,
+      "returned": true,
+      "instructions": 2761
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 320,
+      "expected": 320,
+      "match": true,
+      "returned": true,
+      "instructions": 1727
+    },
+    {
+      "chapter": 2,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 395,
+      "expected": 395,
+      "match": true,
+      "returned": true,
+      "instructions": 1809
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 9,
+      "expected": 9,
+      "match": true,
+      "returned": true,
+      "instructions": 2870
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 24,
+      "expected": 24,
+      "match": true,
+      "returned": true,
+      "instructions": 1524
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 100,
+      "expected": 100,
+      "match": true,
+      "returned": true,
+      "instructions": 1832
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 10074,
+      "expected": 10074,
+      "match": true,
+      "returned": true,
+      "instructions": 3150
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 392,
+      "expected": 392,
+      "match": true,
+      "returned": true,
+      "instructions": 1667
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 1175,
+      "expected": 1175,
+      "match": true,
+      "returned": true,
+      "instructions": 2025
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 4893,
+      "expected": 4893,
+      "match": true,
+      "returned": true,
+      "instructions": 3130
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 640,
+      "expected": 640,
+      "match": true,
+      "returned": true,
+      "instructions": 1726
+    },
+    {
+      "chapter": 2,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 1975,
+      "expected": 1975,
+      "match": true,
+      "returned": true,
+      "instructions": 2148
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3,
+      "expected": 3,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 20,
+      "expected": 20,
+      "match": true,
+      "returned": true,
+      "instructions": 1527
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 35,
+      "expected": 35,
+      "match": true,
+      "returned": true,
+      "instructions": 1542
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 4198,
+      "expected": 4198,
+      "match": true,
+      "returned": true,
+      "instructions": 2791
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 298,
+      "expected": 298,
+      "match": true,
+      "returned": true,
+      "instructions": 1678
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 355,
+      "expected": 355,
+      "match": true,
+      "returned": true,
+      "instructions": 1667
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 2039,
+      "expected": 2039,
+      "match": true,
+      "returned": true,
+      "instructions": 2761
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 490,
+      "expected": 490,
+      "match": true,
+      "returned": true,
+      "instructions": 1768
+    },
+    {
+      "chapter": 3,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 605,
+      "expected": 605,
+      "match": true,
+      "returned": true,
+      "instructions": 1809
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 9,
+      "expected": 9,
+      "match": true,
+      "returned": true,
+      "instructions": 2870
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 40,
+      "expected": 40,
+      "match": true,
+      "returned": true,
+      "instructions": 1526
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 175,
+      "expected": 175,
+      "match": true,
+      "returned": true,
+      "instructions": 1861
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 12594,
+      "expected": 12594,
+      "match": true,
+      "returned": true,
+      "instructions": 3130
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 596,
+      "expected": 596,
+      "match": true,
+      "returned": true,
+      "instructions": 1677
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 1775,
+      "expected": 1775,
+      "match": true,
+      "returned": true,
+      "instructions": 2006
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 6117,
+      "expected": 6117,
+      "match": true,
+      "returned": true,
+      "instructions": 3150
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 980,
+      "expected": 980,
+      "match": true,
+      "returned": true,
+      "instructions": 1767
+    },
+    {
+      "chapter": 3,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 3025,
+      "expected": 3025,
+      "match": true,
+      "returned": true,
+      "instructions": 2158
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 5,
+      "expected": 5,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 40,
+      "expected": 40,
+      "match": true,
+      "returned": true,
+      "instructions": 1527
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 70,
+      "expected": 70,
+      "match": true,
+      "returned": true,
+      "instructions": 1545
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 6297,
+      "expected": 6297,
+      "match": true,
+      "returned": true,
+      "instructions": 2791
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 598,
+      "expected": 598,
+      "match": true,
+      "returned": true,
+      "instructions": 1689
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 715,
+      "expected": 715,
+      "match": true,
+      "returned": true,
+      "instructions": 1677
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3060,
+      "expected": 3060,
+      "match": true,
+      "returned": true,
+      "instructions": 2763
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 980,
+      "expected": 980,
+      "match": true,
+      "returned": true,
+      "instructions": 1768
+    },
+    {
+      "chapter": 4,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 1215,
+      "expected": 1215,
+      "match": true,
+      "returned": true,
+      "instructions": 1822
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 15,
+      "expected": 15,
+      "match": true,
+      "returned": true,
+      "instructions": 2870
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 80,
+      "expected": 80,
+      "match": true,
+      "returned": true,
+      "instructions": 1526
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 350,
+      "expected": 350,
+      "match": true,
+      "returned": true,
+      "instructions": 1864
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 18891,
+      "expected": 18891,
+      "match": true,
+      "returned": true,
+      "instructions": 3140
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 1196,
+      "expected": 1196,
+      "match": true,
+      "returned": true,
+      "instructions": 1688
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 3575,
+      "expected": 3575,
+      "match": true,
+      "returned": true,
+      "instructions": 2026
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 9180,
+      "expected": 9180,
+      "match": true,
+      "returned": true,
+      "instructions": 3132
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 1960,
+      "expected": 1960,
+      "match": true,
+      "returned": true,
+      "instructions": 1767
+    },
+    {
+      "chapter": 4,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 6075,
+      "expected": 6075,
+      "match": true,
+      "returned": true,
+      "instructions": 2191
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 6,
+      "expected": 6,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 66,
+      "expected": 66,
+      "match": true,
+      "returned": true,
+      "instructions": 1526
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 115,
+      "expected": 115,
+      "match": true,
+      "returned": true,
+      "instructions": 1554
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 7137,
+      "expected": 7137,
+      "match": true,
+      "returned": true,
+      "instructions": 2793
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 1002,
+      "expected": 1002,
+      "match": true,
+      "returned": true,
+      "instructions": 1712
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 1200,
+      "expected": 1200,
+      "match": true,
+      "returned": true,
+      "instructions": 1670
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 3467,
+      "expected": 3467,
+      "match": true,
+      "returned": true,
+      "instructions": 2762
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 1638,
+      "expected": 1638,
+      "match": true,
+      "returned": true,
+      "instructions": 1767
+    },
+    {
+      "chapter": 5,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 2030,
+      "expected": 2030,
+      "match": true,
+      "returned": true,
+      "instructions": 1814
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 18,
+      "expected": 18,
+      "match": true,
+      "returned": true,
+      "instructions": 2870
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 132,
+      "expected": 132,
+      "match": true,
+      "returned": true,
+      "instructions": 1525
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 575,
+      "expected": 575,
+      "match": true,
+      "returned": true,
+      "instructions": 1893
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 21411,
+      "expected": 21411,
+      "match": true,
+      "returned": true,
+      "instructions": 3162
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 2004,
+      "expected": 2004,
+      "match": true,
+      "returned": true,
+      "instructions": 1711
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 6000,
+      "expected": 6000,
+      "match": true,
+      "returned": true,
+      "instructions": 1999
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 10401,
+      "expected": 10401,
+      "match": true,
+      "returned": true,
+      "instructions": 3121
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 3276,
+      "expected": 3276,
+      "match": true,
+      "returned": true,
+      "instructions": 1766
+    },
+    {
+      "chapter": 5,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 10150,
+      "expected": 10150,
+      "match": true,
+      "returned": true,
+      "instructions": 2193
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 7,
+      "expected": 7,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 134,
+      "expected": 134,
+      "match": true,
+      "returned": true,
+      "instructions": 1536
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 235,
+      "expected": 235,
+      "match": true,
+      "returned": true,
+      "instructions": 1563
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 8397,
+      "expected": 8397,
+      "match": true,
+      "returned": true,
+      "instructions": 2791
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 2008,
+      "expected": 2008,
+      "match": true,
+      "returned": true,
+      "instructions": 1710
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 2410,
+      "expected": 2410,
+      "match": true,
+      "returned": true,
+      "instructions": 1679
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 4080,
+      "expected": 4080,
+      "match": true,
+      "returned": true,
+      "instructions": 2761
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 3286,
+      "expected": 3286,
+      "match": true,
+      "returned": true,
+      "instructions": 1777
+    },
+    {
+      "chapter": 6,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 4070,
+      "expected": 4070,
+      "match": true,
+      "returned": true,
+      "instructions": 1821
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 21,
+      "expected": 21,
+      "match": true,
+      "returned": true,
+      "instructions": 2880
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 268,
+      "expected": 268,
+      "match": true,
+      "returned": true,
+      "instructions": 1535
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 1175,
+      "expected": 1175,
+      "match": true,
+      "returned": true,
+      "instructions": 1912
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 25191,
+      "expected": 25191,
+      "match": true,
+      "returned": true,
+      "instructions": 3140
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 4016,
+      "expected": 4016,
+      "match": true,
+      "returned": true,
+      "instructions": 1709
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 12050,
+      "expected": 12050,
+      "match": true,
+      "returned": true,
+      "instructions": 2028
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 12240,
+      "expected": 12240,
+      "match": true,
+      "returned": true,
+      "instructions": 3130
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 6572,
+      "expected": 6572,
+      "match": true,
+      "returned": true,
+      "instructions": 1776
+    },
+    {
+      "chapter": 6,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 20350,
+      "expected": 20350,
+      "match": true,
+      "returned": true,
+      "instructions": 2200
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 9,
+      "expected": 9,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 234,
+      "expected": 234,
+      "match": true,
+      "returned": true,
+      "instructions": 1556
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 415,
+      "expected": 415,
+      "match": true,
+      "returned": true,
+      "instructions": 1554
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 10497,
+      "expected": 10497,
+      "match": true,
+      "returned": true,
+      "instructions": 2793
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 3518,
+      "expected": 3518,
+      "match": true,
+      "returned": true,
+      "instructions": 1732
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 4220,
+      "expected": 4220,
+      "match": true,
+      "returned": true,
+      "instructions": 1680
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 5100,
+      "expected": 5100,
+      "match": true,
+      "returned": true,
+      "instructions": 2762
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 5754,
+      "expected": 5754,
+      "match": true,
+      "returned": true,
+      "instructions": 1787
+    },
+    {
+      "chapter": 7,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 7130,
+      "expected": 7130,
+      "match": true,
+      "returned": true,
+      "instructions": 1814
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 27,
+      "expected": 27,
+      "match": true,
+      "returned": true,
+      "instructions": 2870
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 468,
+      "expected": 468,
+      "match": true,
+      "returned": true,
+      "instructions": 1555
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 2075,
+      "expected": 2075,
+      "match": true,
+      "returned": true,
+      "instructions": 1914
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 31491,
+      "expected": 31491,
+      "match": true,
+      "returned": true,
+      "instructions": 3122
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 7036,
+      "expected": 7036,
+      "match": true,
+      "returned": true,
+      "instructions": 1731
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 21100,
+      "expected": 21100,
+      "match": true,
+      "returned": true,
+      "instructions": 2029
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 15300,
+      "expected": 15300,
+      "match": true,
+      "returned": true,
+      "instructions": 3131
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 11508,
+      "expected": 11508,
+      "match": true,
+      "returned": true,
+      "instructions": 1786
+    },
+    {
+      "chapter": 7,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 35650,
+      "expected": 35650,
+      "match": true,
+      "returned": true,
+      "instructions": 2193
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 11,
+      "expected": 11,
+      "match": true,
+      "returned": true,
+      "instructions": 2561
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 336,
+      "expected": 336,
+      "match": true,
+      "returned": true,
+      "instructions": 1535
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 600,
+      "expected": 600,
+      "match": true,
+      "returned": true,
+      "instructions": 1552
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 12597,
+      "expected": 12597,
+      "match": true,
+      "returned": true,
+      "instructions": 2791
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 5032,
+      "expected": 5032,
+      "match": true,
+      "returned": true,
+      "instructions": 1697
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 6040,
+      "expected": 6040,
+      "match": true,
+      "returned": true,
+      "instructions": 1676
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 6122,
+      "expected": 6122,
+      "match": true,
+      "returned": true,
+      "instructions": 2763
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 8232,
+      "expected": 8232,
+      "match": true,
+      "returned": true,
+      "instructions": 1737
+    },
+    {
+      "chapter": 8,
+      "fixed": false,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 10200,
+      "expected": 10200,
+      "match": true,
+      "returned": true,
+      "instructions": 1838
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "xp",
+      "actual": 33,
+      "expected": 33,
+      "match": true,
+      "returned": true,
+      "instructions": 2880
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "gold",
+      "actual": 672,
+      "expected": 672,
+      "match": true,
+      "returned": true,
+      "instructions": 1534
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          42,
+          30,
+          100
+        ]
+      ],
+      "kind": "food",
+      "actual": 3000,
+      "expected": 3000,
+      "match": true,
+      "returned": true,
+      "instructions": 1881
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "xp",
+      "actual": 37791,
+      "expected": 37791,
+      "match": true,
+      "returned": true,
+      "instructions": 3150
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "gold",
+      "actual": 10064,
+      "expected": 10064,
+      "match": true,
+      "returned": true,
+      "instructions": 1696
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          220,
+          230,
+          40972
+        ],
+        [
+          75,
+          144,
+          1000
+        ],
+        [
+          255,
+          7,
+          65535
+        ]
+      ],
+      "kind": "food",
+      "actual": 30200,
+      "expected": 30200,
+      "match": true,
+      "returned": true,
+      "instructions": 2035
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "xp",
+      "actual": 18366,
+      "expected": 18366,
+      "match": true,
+      "returned": true,
+      "instructions": 3142
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "gold",
+      "actual": 16464,
+      "expected": 16464,
+      "match": true,
+      "returned": true,
+      "instructions": 1736
+    },
+    {
+      "chapter": 8,
+      "fixed": true,
+      "units": [
+        [
+          128,
+          128,
+          120
+        ],
+        [
+          1,
+          255,
+          140
+        ],
+        [
+          255,
+          1,
+          2024
+        ],
+        [
+          200,
+          201,
+          9000
+        ],
+        [
+          180,
+          190,
+          40972
+        ]
+      ],
+      "kind": "food",
+      "actual": 51000,
+      "expected": 51000,
+      "match": true,
+      "returned": true,
+      "instructions": 2207
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/rendering/transition_scene.gd" id="1_layer"]
+[ext_resource type="Shader" path="res://game/rendering/scene_transition.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" path="res://assets/resources/Presentation/NostalgicUi/Board.png" id="3_frame"]
+
+[sub_resource type="ShaderMaterial" id="Material_scene"]
+resource_local_to_scene = true
+shader = ExtResource("2_shader")
+
+[node name="TransitionLayer" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_layer")
+
+[node name="Image" type="ColorRect" parent="."]
+material = SubResource("Material_scene")
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Reveal" type="Control" parent="."]
+visible = false
+clip_contents = true
+mouse_filter = 2
+
+[node name="DialoguePanel" type="NinePatchRect" parent="Reveal"]
+offset_right = 300.0
+offset_bottom = 80.0
+scale = Vector2(0.54545456,0.54545456)
+texture = ExtResource("3_frame")
+patch_margin_left = 11
+patch_margin_top = 11
+patch_margin_right = 11
+patch_margin_bottom = 11
+mouse_filter = 2

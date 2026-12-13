@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/world/hd2d/hd_field.tscn" id="1_field"]
+[ext_resource type="Script" path="res://game/battle/hd_battlefield.gd" id="2_battle"]
+
+[node name="Battlefield" instance=ExtResource("1_field")]
+script = ExtResource("2_battle")

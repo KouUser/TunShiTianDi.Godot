@@ -1,0 +1,2406 @@
+{
+  "source": "三国志英杰传(简)[外星科技](JP)[RPG](4Mb).nes",
+  "method": "Load unchanged bank0D normally through mapper; execute original $A11C-$A14E with seven controlled party slots per invocation. Read exact 24-bit soldier counts.",
+  "rows": [
+    {
+      "id": 0,
+      "current": 0,
+      "maximum": 1000,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 1,
+      "current": 110,
+      "maximum": 2003,
+      "actual": 110,
+      "status": 128,
+      "expected": 110,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 2,
+      "current": 120,
+      "maximum": 3006,
+      "actual": 120,
+      "status": 192,
+      "expected": 120,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 3,
+      "current": 0,
+      "maximum": 4009,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 4,
+      "current": 140,
+      "maximum": 5012,
+      "actual": 140,
+      "status": 192,
+      "expected": 140,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 5,
+      "current": 150,
+      "maximum": 6015,
+      "actual": 150,
+      "status": 128,
+      "expected": 150,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 6,
+      "current": 0,
+      "maximum": 7018,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 7,
+      "current": 170,
+      "maximum": 8021,
+      "actual": 170,
+      "status": 128,
+      "expected": 170,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 8,
+      "current": 180,
+      "maximum": 9024,
+      "actual": 180,
+      "status": 192,
+      "expected": 180,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 9,
+      "current": 0,
+      "maximum": 10027,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 10,
+      "current": 200,
+      "maximum": 11030,
+      "actual": 200,
+      "status": 192,
+      "expected": 200,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 11,
+      "current": 210,
+      "maximum": 12033,
+      "actual": 210,
+      "status": 128,
+      "expected": 210,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 12,
+      "current": 0,
+      "maximum": 13036,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 13,
+      "current": 230,
+      "maximum": 14039,
+      "actual": 230,
+      "status": 128,
+      "expected": 230,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 14,
+      "current": 240,
+      "maximum": 15042,
+      "actual": 240,
+      "status": 192,
+      "expected": 240,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 15,
+      "current": 0,
+      "maximum": 16045,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 16,
+      "current": 260,
+      "maximum": 17048,
+      "actual": 260,
+      "status": 192,
+      "expected": 260,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 17,
+      "current": 270,
+      "maximum": 18051,
+      "actual": 270,
+      "status": 128,
+      "expected": 270,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 18,
+      "current": 0,
+      "maximum": 19054,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 19,
+      "current": 290,
+      "maximum": 20057,
+      "actual": 290,
+      "status": 128,
+      "expected": 290,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 20,
+      "current": 300,
+      "maximum": 21060,
+      "actual": 300,
+      "status": 192,
+      "expected": 300,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 21,
+      "current": 0,
+      "maximum": 22063,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 22,
+      "current": 320,
+      "maximum": 23066,
+      "actual": 320,
+      "status": 192,
+      "expected": 320,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 23,
+      "current": 330,
+      "maximum": 24069,
+      "actual": 330,
+      "status": 128,
+      "expected": 330,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 24,
+      "current": 0,
+      "maximum": 25072,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 25,
+      "current": 350,
+      "maximum": 26075,
+      "actual": 350,
+      "status": 128,
+      "expected": 350,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 26,
+      "current": 360,
+      "maximum": 27078,
+      "actual": 360,
+      "status": 192,
+      "expected": 360,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 27,
+      "current": 0,
+      "maximum": 28081,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 28,
+      "current": 380,
+      "maximum": 29084,
+      "actual": 380,
+      "status": 192,
+      "expected": 380,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 29,
+      "current": 390,
+      "maximum": 30087,
+      "actual": 390,
+      "status": 128,
+      "expected": 390,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 30,
+      "current": 0,
+      "maximum": 31090,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 31,
+      "current": 410,
+      "maximum": 32093,
+      "actual": 410,
+      "status": 128,
+      "expected": 410,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 32,
+      "current": 420,
+      "maximum": 33096,
+      "actual": 420,
+      "status": 192,
+      "expected": 420,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 33,
+      "current": 0,
+      "maximum": 34099,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 34,
+      "current": 440,
+      "maximum": 35102,
+      "actual": 440,
+      "status": 192,
+      "expected": 440,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 35,
+      "current": 450,
+      "maximum": 36105,
+      "actual": 450,
+      "status": 128,
+      "expected": 450,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 36,
+      "current": 0,
+      "maximum": 37108,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 37,
+      "current": 470,
+      "maximum": 38111,
+      "actual": 470,
+      "status": 128,
+      "expected": 470,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 38,
+      "current": 480,
+      "maximum": 39114,
+      "actual": 480,
+      "status": 192,
+      "expected": 480,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 39,
+      "current": 0,
+      "maximum": 40117,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 40,
+      "current": 500,
+      "maximum": 41120,
+      "actual": 500,
+      "status": 192,
+      "expected": 500,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 41,
+      "current": 510,
+      "maximum": 42123,
+      "actual": 510,
+      "status": 128,
+      "expected": 510,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 42,
+      "current": 0,
+      "maximum": 43126,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 43,
+      "current": 530,
+      "maximum": 44129,
+      "actual": 530,
+      "status": 128,
+      "expected": 530,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 44,
+      "current": 540,
+      "maximum": 45132,
+      "actual": 540,
+      "status": 192,
+      "expected": 540,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 45,
+      "current": 0,
+      "maximum": 46135,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 46,
+      "current": 560,
+      "maximum": 47138,
+      "actual": 560,
+      "status": 192,
+      "expected": 560,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 47,
+      "current": 570,
+      "maximum": 48141,
+      "actual": 570,
+      "status": 128,
+      "expected": 570,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 48,
+      "current": 0,
+      "maximum": 49144,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 49,
+      "current": 590,
+      "maximum": 50147,
+      "actual": 590,
+      "status": 128,
+      "expected": 590,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 50,
+      "current": 600,
+      "maximum": 51150,
+      "actual": 600,
+      "status": 192,
+      "expected": 600,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 51,
+      "current": 0,
+      "maximum": 52153,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 52,
+      "current": 620,
+      "maximum": 53156,
+      "actual": 620,
+      "status": 192,
+      "expected": 620,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 53,
+      "current": 630,
+      "maximum": 54159,
+      "actual": 630,
+      "status": 128,
+      "expected": 630,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 54,
+      "current": 0,
+      "maximum": 55162,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 55,
+      "current": 650,
+      "maximum": 56165,
+      "actual": 650,
+      "status": 128,
+      "expected": 650,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 56,
+      "current": 660,
+      "maximum": 57168,
+      "actual": 660,
+      "status": 192,
+      "expected": 660,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 57,
+      "current": 0,
+      "maximum": 58171,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 58,
+      "current": 680,
+      "maximum": 59174,
+      "actual": 680,
+      "status": 192,
+      "expected": 680,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 59,
+      "current": 690,
+      "maximum": 60177,
+      "actual": 690,
+      "status": 128,
+      "expected": 690,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 60,
+      "current": 0,
+      "maximum": 61180,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 61,
+      "current": 710,
+      "maximum": 62183,
+      "actual": 710,
+      "status": 128,
+      "expected": 710,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 62,
+      "current": 720,
+      "maximum": 63186,
+      "actual": 720,
+      "status": 192,
+      "expected": 720,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 63,
+      "current": 0,
+      "maximum": 64189,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 64,
+      "current": 740,
+      "maximum": 65192,
+      "actual": 740,
+      "status": 192,
+      "expected": 740,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 65,
+      "current": 750,
+      "maximum": 66195,
+      "actual": 750,
+      "status": 128,
+      "expected": 750,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 66,
+      "current": 0,
+      "maximum": 67198,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 67,
+      "current": 770,
+      "maximum": 68201,
+      "actual": 770,
+      "status": 128,
+      "expected": 770,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 68,
+      "current": 780,
+      "maximum": 69204,
+      "actual": 780,
+      "status": 192,
+      "expected": 780,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 69,
+      "current": 0,
+      "maximum": 70207,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 70,
+      "current": 800,
+      "maximum": 71210,
+      "actual": 800,
+      "status": 192,
+      "expected": 800,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 71,
+      "current": 810,
+      "maximum": 72213,
+      "actual": 810,
+      "status": 128,
+      "expected": 810,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 72,
+      "current": 0,
+      "maximum": 73216,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 73,
+      "current": 830,
+      "maximum": 74219,
+      "actual": 830,
+      "status": 128,
+      "expected": 830,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 74,
+      "current": 840,
+      "maximum": 75222,
+      "actual": 840,
+      "status": 192,
+      "expected": 840,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 75,
+      "current": 0,
+      "maximum": 76225,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 76,
+      "current": 860,
+      "maximum": 77228,
+      "actual": 860,
+      "status": 192,
+      "expected": 860,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 77,
+      "current": 870,
+      "maximum": 78231,
+      "actual": 870,
+      "status": 128,
+      "expected": 870,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 78,
+      "current": 0,
+      "maximum": 79234,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 79,
+      "current": 890,
+      "maximum": 80237,
+      "actual": 890,
+      "status": 128,
+      "expected": 890,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 80,
+      "current": 900,
+      "maximum": 81240,
+      "actual": 900,
+      "status": 192,
+      "expected": 900,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 81,
+      "current": 0,
+      "maximum": 82243,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 82,
+      "current": 920,
+      "maximum": 83246,
+      "actual": 920,
+      "status": 192,
+      "expected": 920,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 83,
+      "current": 930,
+      "maximum": 84249,
+      "actual": 930,
+      "status": 128,
+      "expected": 930,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 84,
+      "current": 0,
+      "maximum": 85252,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 85,
+      "current": 950,
+      "maximum": 86255,
+      "actual": 950,
+      "status": 128,
+      "expected": 950,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 86,
+      "current": 960,
+      "maximum": 87258,
+      "actual": 960,
+      "status": 192,
+      "expected": 960,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 87,
+      "current": 0,
+      "maximum": 88261,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 88,
+      "current": 980,
+      "maximum": 89264,
+      "actual": 980,
+      "status": 192,
+      "expected": 980,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 89,
+      "current": 990,
+      "maximum": 90267,
+      "actual": 990,
+      "status": 128,
+      "expected": 990,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 90,
+      "current": 0,
+      "maximum": 91270,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 91,
+      "current": 1010,
+      "maximum": 92273,
+      "actual": 1010,
+      "status": 128,
+      "expected": 1010,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 92,
+      "current": 1020,
+      "maximum": 93276,
+      "actual": 1020,
+      "status": 192,
+      "expected": 1020,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 93,
+      "current": 0,
+      "maximum": 94279,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 94,
+      "current": 1040,
+      "maximum": 95282,
+      "actual": 1040,
+      "status": 192,
+      "expected": 1040,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 95,
+      "current": 1050,
+      "maximum": 96285,
+      "actual": 1050,
+      "status": 128,
+      "expected": 1050,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 96,
+      "current": 0,
+      "maximum": 97288,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 97,
+      "current": 1070,
+      "maximum": 98291,
+      "actual": 1070,
+      "status": 128,
+      "expected": 1070,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 98,
+      "current": 1080,
+      "maximum": 99294,
+      "actual": 1080,
+      "status": 192,
+      "expected": 1080,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 99,
+      "current": 0,
+      "maximum": 100297,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 100,
+      "current": 1100,
+      "maximum": 101300,
+      "actual": 1100,
+      "status": 192,
+      "expected": 1100,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 101,
+      "current": 1110,
+      "maximum": 102303,
+      "actual": 1110,
+      "status": 128,
+      "expected": 1110,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 102,
+      "current": 0,
+      "maximum": 103306,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 103,
+      "current": 1130,
+      "maximum": 104309,
+      "actual": 1130,
+      "status": 128,
+      "expected": 1130,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 104,
+      "current": 1140,
+      "maximum": 105312,
+      "actual": 1140,
+      "status": 192,
+      "expected": 1140,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 105,
+      "current": 0,
+      "maximum": 106315,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 106,
+      "current": 1160,
+      "maximum": 107318,
+      "actual": 1160,
+      "status": 192,
+      "expected": 1160,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 107,
+      "current": 1170,
+      "maximum": 108321,
+      "actual": 1170,
+      "status": 128,
+      "expected": 1170,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 108,
+      "current": 0,
+      "maximum": 109324,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 109,
+      "current": 1190,
+      "maximum": 110327,
+      "actual": 1190,
+      "status": 128,
+      "expected": 1190,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 110,
+      "current": 1200,
+      "maximum": 111330,
+      "actual": 1200,
+      "status": 192,
+      "expected": 1200,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 111,
+      "current": 0,
+      "maximum": 112333,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 112,
+      "current": 1220,
+      "maximum": 113336,
+      "actual": 1220,
+      "status": 192,
+      "expected": 1220,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 113,
+      "current": 1230,
+      "maximum": 114339,
+      "actual": 1230,
+      "status": 128,
+      "expected": 1230,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 114,
+      "current": 0,
+      "maximum": 115342,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 115,
+      "current": 1250,
+      "maximum": 116345,
+      "actual": 1250,
+      "status": 128,
+      "expected": 1250,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 116,
+      "current": 1260,
+      "maximum": 117348,
+      "actual": 1260,
+      "status": 192,
+      "expected": 1260,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 117,
+      "current": 0,
+      "maximum": 118351,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 118,
+      "current": 1280,
+      "maximum": 119354,
+      "actual": 1280,
+      "status": 192,
+      "expected": 1280,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 119,
+      "current": 1290,
+      "maximum": 120357,
+      "actual": 1290,
+      "status": 128,
+      "expected": 1290,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 120,
+      "current": 0,
+      "maximum": 121360,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 121,
+      "current": 1310,
+      "maximum": 122363,
+      "actual": 1310,
+      "status": 128,
+      "expected": 1310,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 122,
+      "current": 1320,
+      "maximum": 123366,
+      "actual": 1320,
+      "status": 192,
+      "expected": 1320,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 123,
+      "current": 0,
+      "maximum": 124369,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 124,
+      "current": 1340,
+      "maximum": 125372,
+      "actual": 1340,
+      "status": 192,
+      "expected": 1340,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 125,
+      "current": 1350,
+      "maximum": 126375,
+      "actual": 1350,
+      "status": 128,
+      "expected": 1350,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 126,
+      "current": 0,
+      "maximum": 127378,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 127,
+      "current": 1370,
+      "maximum": 128381,
+      "actual": 1370,
+      "status": 128,
+      "expected": 1370,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 128,
+      "current": 1380,
+      "maximum": 129384,
+      "actual": 1380,
+      "status": 192,
+      "expected": 1380,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 129,
+      "current": 0,
+      "maximum": 130387,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 130,
+      "current": 1400,
+      "maximum": 131390,
+      "actual": 1400,
+      "status": 192,
+      "expected": 1400,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 131,
+      "current": 1410,
+      "maximum": 132393,
+      "actual": 1410,
+      "status": 128,
+      "expected": 1410,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 132,
+      "current": 0,
+      "maximum": 133396,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 133,
+      "current": 1430,
+      "maximum": 134399,
+      "actual": 1430,
+      "status": 128,
+      "expected": 1430,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 134,
+      "current": 1440,
+      "maximum": 135402,
+      "actual": 1440,
+      "status": 192,
+      "expected": 1440,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 135,
+      "current": 0,
+      "maximum": 136405,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 136,
+      "current": 1460,
+      "maximum": 137408,
+      "actual": 1460,
+      "status": 192,
+      "expected": 1460,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 137,
+      "current": 1470,
+      "maximum": 138411,
+      "actual": 1470,
+      "status": 128,
+      "expected": 1470,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 138,
+      "current": 0,
+      "maximum": 139414,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 139,
+      "current": 1490,
+      "maximum": 140417,
+      "actual": 1490,
+      "status": 128,
+      "expected": 1490,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 140,
+      "current": 1500,
+      "maximum": 141420,
+      "actual": 1500,
+      "status": 192,
+      "expected": 1500,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 141,
+      "current": 0,
+      "maximum": 142423,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 142,
+      "current": 1520,
+      "maximum": 143426,
+      "actual": 1520,
+      "status": 192,
+      "expected": 1520,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 143,
+      "current": 1530,
+      "maximum": 144429,
+      "actual": 1530,
+      "status": 128,
+      "expected": 1530,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 144,
+      "current": 0,
+      "maximum": 145432,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 145,
+      "current": 1550,
+      "maximum": 146435,
+      "actual": 1550,
+      "status": 128,
+      "expected": 1550,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 146,
+      "current": 1560,
+      "maximum": 147438,
+      "actual": 1560,
+      "status": 192,
+      "expected": 1560,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 147,
+      "current": 0,
+      "maximum": 148441,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 148,
+      "current": 1580,
+      "maximum": 149444,
+      "actual": 1580,
+      "status": 192,
+      "expected": 1580,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 149,
+      "current": 1590,
+      "maximum": 150447,
+      "actual": 1590,
+      "status": 128,
+      "expected": 1590,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 150,
+      "current": 0,
+      "maximum": 151450,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 151,
+      "current": 1610,
+      "maximum": 152453,
+      "actual": 1610,
+      "status": 128,
+      "expected": 1610,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 152,
+      "current": 1620,
+      "maximum": 153456,
+      "actual": 1620,
+      "status": 192,
+      "expected": 1620,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 153,
+      "current": 0,
+      "maximum": 154459,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 154,
+      "current": 1640,
+      "maximum": 155462,
+      "actual": 1640,
+      "status": 192,
+      "expected": 1640,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 155,
+      "current": 1650,
+      "maximum": 156465,
+      "actual": 1650,
+      "status": 128,
+      "expected": 1650,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 156,
+      "current": 0,
+      "maximum": 157468,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 157,
+      "current": 1670,
+      "maximum": 158471,
+      "actual": 1670,
+      "status": 128,
+      "expected": 1670,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 158,
+      "current": 1680,
+      "maximum": 159474,
+      "actual": 1680,
+      "status": 192,
+      "expected": 1680,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 159,
+      "current": 0,
+      "maximum": 160477,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 160,
+      "current": 1700,
+      "maximum": 161480,
+      "actual": 1700,
+      "status": 192,
+      "expected": 1700,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 161,
+      "current": 1710,
+      "maximum": 162483,
+      "actual": 1710,
+      "status": 128,
+      "expected": 1710,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 162,
+      "current": 0,
+      "maximum": 163486,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 163,
+      "current": 1730,
+      "maximum": 164489,
+      "actual": 1730,
+      "status": 128,
+      "expected": 1730,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 164,
+      "current": 1740,
+      "maximum": 165492,
+      "actual": 1740,
+      "status": 192,
+      "expected": 1740,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 165,
+      "current": 0,
+      "maximum": 166495,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 166,
+      "current": 1760,
+      "maximum": 167498,
+      "actual": 1760,
+      "status": 192,
+      "expected": 1760,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 167,
+      "current": 1770,
+      "maximum": 168501,
+      "actual": 1770,
+      "status": 128,
+      "expected": 1770,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 168,
+      "current": 0,
+      "maximum": 169504,
+      "actual": 169504,
+      "status": 128,
+      "expected": 169504,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 169,
+      "current": 1790,
+      "maximum": 170507,
+      "actual": 170507,
+      "status": 128,
+      "expected": 170507,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 170,
+      "current": 1800,
+      "maximum": 171510,
+      "actual": 171510,
+      "status": 192,
+      "expected": 171510,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 171,
+      "current": 0,
+      "maximum": 172513,
+      "actual": 172513,
+      "status": 128,
+      "expected": 172513,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 172,
+      "current": 1820,
+      "maximum": 173516,
+      "actual": 173516,
+      "status": 192,
+      "expected": 173516,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 173,
+      "current": 1830,
+      "maximum": 174519,
+      "actual": 174519,
+      "status": 128,
+      "expected": 174519,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 174,
+      "current": 0,
+      "maximum": 175522,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 175,
+      "current": 1850,
+      "maximum": 176525,
+      "actual": 1850,
+      "status": 128,
+      "expected": 1850,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 176,
+      "current": 1860,
+      "maximum": 177528,
+      "actual": 1860,
+      "status": 192,
+      "expected": 1860,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 177,
+      "current": 0,
+      "maximum": 178531,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 178,
+      "current": 1880,
+      "maximum": 179534,
+      "actual": 1880,
+      "status": 192,
+      "expected": 1880,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 179,
+      "current": 1890,
+      "maximum": 180537,
+      "actual": 1890,
+      "status": 128,
+      "expected": 1890,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 180,
+      "current": 0,
+      "maximum": 181540,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 181,
+      "current": 1910,
+      "maximum": 182543,
+      "actual": 1910,
+      "status": 128,
+      "expected": 1910,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 182,
+      "current": 1920,
+      "maximum": 183546,
+      "actual": 1920,
+      "status": 192,
+      "expected": 1920,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 183,
+      "current": 0,
+      "maximum": 184549,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 184,
+      "current": 1940,
+      "maximum": 185552,
+      "actual": 1940,
+      "status": 192,
+      "expected": 1940,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 185,
+      "current": 1950,
+      "maximum": 186555,
+      "actual": 1950,
+      "status": 128,
+      "expected": 1950,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 186,
+      "current": 0,
+      "maximum": 187558,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 187,
+      "current": 1970,
+      "maximum": 188561,
+      "actual": 1970,
+      "status": 128,
+      "expected": 1970,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 188,
+      "current": 1980,
+      "maximum": 189564,
+      "actual": 1980,
+      "status": 192,
+      "expected": 1980,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 189,
+      "current": 0,
+      "maximum": 190567,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 190,
+      "current": 2000,
+      "maximum": 191570,
+      "actual": 2000,
+      "status": 192,
+      "expected": 2000,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 191,
+      "current": 2010,
+      "maximum": 192573,
+      "actual": 2010,
+      "status": 128,
+      "expected": 2010,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 192,
+      "current": 0,
+      "maximum": 193576,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 193,
+      "current": 2030,
+      "maximum": 194579,
+      "actual": 2030,
+      "status": 128,
+      "expected": 2030,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 194,
+      "current": 2040,
+      "maximum": 195582,
+      "actual": 2040,
+      "status": 192,
+      "expected": 2040,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 195,
+      "current": 0,
+      "maximum": 196585,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 196,
+      "current": 2060,
+      "maximum": 197588,
+      "actual": 2060,
+      "status": 192,
+      "expected": 2060,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 197,
+      "current": 2070,
+      "maximum": 198591,
+      "actual": 2070,
+      "status": 128,
+      "expected": 2070,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 198,
+      "current": 0,
+      "maximum": 199594,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 199,
+      "current": 2090,
+      "maximum": 200597,
+      "actual": 2090,
+      "status": 128,
+      "expected": 2090,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 200,
+      "current": 2100,
+      "maximum": 201600,
+      "actual": 2100,
+      "status": 192,
+      "expected": 2100,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 201,
+      "current": 0,
+      "maximum": 202603,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 202,
+      "current": 2120,
+      "maximum": 203606,
+      "actual": 2120,
+      "status": 192,
+      "expected": 2120,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 203,
+      "current": 2130,
+      "maximum": 204609,
+      "actual": 2130,
+      "status": 128,
+      "expected": 2130,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 204,
+      "current": 0,
+      "maximum": 205612,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 205,
+      "current": 2150,
+      "maximum": 206615,
+      "actual": 2150,
+      "status": 128,
+      "expected": 2150,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 206,
+      "current": 2160,
+      "maximum": 207618,
+      "actual": 2160,
+      "status": 192,
+      "expected": 2160,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 207,
+      "current": 0,
+      "maximum": 208621,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 208,
+      "current": 2180,
+      "maximum": 209624,
+      "actual": 2180,
+      "status": 192,
+      "expected": 2180,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 209,
+      "current": 2190,
+      "maximum": 210627,
+      "actual": 2190,
+      "status": 128,
+      "expected": 2190,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 210,
+      "current": 0,
+      "maximum": 211630,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 211,
+      "current": 2210,
+      "maximum": 212633,
+      "actual": 2210,
+      "status": 128,
+      "expected": 2210,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 212,
+      "current": 2220,
+      "maximum": 213636,
+      "actual": 2220,
+      "status": 192,
+      "expected": 2220,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 213,
+      "current": 0,
+      "maximum": 214639,
+      "actual": 214639,
+      "status": 128,
+      "expected": 214639,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 214,
+      "current": 2240,
+      "maximum": 215642,
+      "actual": 2240,
+      "status": 192,
+      "expected": 2240,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 215,
+      "current": 2250,
+      "maximum": 216645,
+      "actual": 2250,
+      "status": 128,
+      "expected": 2250,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 216,
+      "current": 0,
+      "maximum": 217648,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 217,
+      "current": 2270,
+      "maximum": 218651,
+      "actual": 2270,
+      "status": 128,
+      "expected": 2270,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 218,
+      "current": 2280,
+      "maximum": 219654,
+      "actual": 2280,
+      "status": 192,
+      "expected": 2280,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 219,
+      "current": 0,
+      "maximum": 220657,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 220,
+      "current": 2300,
+      "maximum": 221660,
+      "actual": 2300,
+      "status": 192,
+      "expected": 2300,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 221,
+      "current": 2310,
+      "maximum": 222663,
+      "actual": 2310,
+      "status": 128,
+      "expected": 2310,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 222,
+      "current": 0,
+      "maximum": 223666,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 223,
+      "current": 2330,
+      "maximum": 224669,
+      "actual": 2330,
+      "status": 128,
+      "expected": 2330,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 224,
+      "current": 2340,
+      "maximum": 225672,
+      "actual": 2340,
+      "status": 192,
+      "expected": 2340,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 225,
+      "current": 0,
+      "maximum": 226675,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 226,
+      "current": 2360,
+      "maximum": 227678,
+      "actual": 2360,
+      "status": 192,
+      "expected": 2360,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 227,
+      "current": 2370,
+      "maximum": 228681,
+      "actual": 2370,
+      "status": 128,
+      "expected": 2370,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 228,
+      "current": 0,
+      "maximum": 229684,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 229,
+      "current": 2390,
+      "maximum": 230687,
+      "actual": 2390,
+      "status": 128,
+      "expected": 2390,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 230,
+      "current": 2400,
+      "maximum": 231690,
+      "actual": 2400,
+      "status": 192,
+      "expected": 2400,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 231,
+      "current": 0,
+      "maximum": 232693,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 232,
+      "current": 2420,
+      "maximum": 233696,
+      "actual": 2420,
+      "status": 192,
+      "expected": 2420,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 233,
+      "current": 2430,
+      "maximum": 234699,
+      "actual": 2430,
+      "status": 128,
+      "expected": 2430,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 234,
+      "current": 0,
+      "maximum": 235702,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 235,
+      "current": 2450,
+      "maximum": 236705,
+      "actual": 2450,
+      "status": 128,
+      "expected": 2450,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 236,
+      "current": 2460,
+      "maximum": 237708,
+      "actual": 2460,
+      "status": 192,
+      "expected": 2460,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 237,
+      "current": 0,
+      "maximum": 238711,
+      "actual": 0,
+      "status": 0,
+      "expected": 0,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 238,
+      "current": 2480,
+      "maximum": 239714,
+      "actual": 2480,
+      "status": 192,
+      "expected": 2480,
+      "match": true,
+      "returned": true
+    },
+    {
+      "id": 239,
+      "current": 2490,
+      "maximum": 240717,
+      "actual": 2490,
+      "status": 128,
+      "expected": 2490,
+      "match": true,
+      "returned": true
+    }
+  ]
+}

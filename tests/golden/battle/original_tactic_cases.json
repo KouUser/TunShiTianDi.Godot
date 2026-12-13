@@ -1,0 +1,5158 @@
+{
+  "source": "三国志英杰传(简)[外星科技](JP)[RPG](4Mb).nes",
+  "method": "Original CPU $9777 through $9929, action=1, element protection/defend/guard flags and variance index set. ROM unchanged.",
+  "rows": [
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 13,
+      "expected": 13,
+      "returned": true,
+      "match": true,
+      "instructions": 1552
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 7,
+      "expected": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 1555
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 7,
+      "expected": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 4,
+      "expected": 4,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 22,
+      "expected": 22,
+      "returned": true,
+      "match": true,
+      "instructions": 1551
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 11,
+      "expected": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 11,
+      "expected": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 1553
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 6,
+      "expected": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 1556
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 26,
+      "expected": 26,
+      "returned": true,
+      "match": true,
+      "instructions": 1552
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 13,
+      "expected": 13,
+      "returned": true,
+      "match": true,
+      "instructions": 1555
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 13,
+      "expected": 13,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 7,
+      "expected": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1552
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1555
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 8,
+      "expected": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1578
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 9,
+      "expected": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 1580
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 71,
+      "expected": 71,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 83,
+      "expected": 83,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1576
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 1,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 60,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1578
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1541
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1544
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 8,
+      "expected": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 50,
+      "expected": 50,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 25,
+      "expected": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 25,
+      "expected": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 1542
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 13,
+      "expected": 13,
+      "returned": true,
+      "match": true,
+      "instructions": 1545
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 59,
+      "expected": 59,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1542
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1545
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 69,
+      "expected": 69,
+      "returned": true,
+      "match": true,
+      "instructions": 1541
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 35,
+      "expected": 35,
+      "returned": true,
+      "match": true,
+      "instructions": 1544
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 35,
+      "expected": 35,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 84,
+      "expected": 84,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1556
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1559
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 140,
+      "expected": 140,
+      "returned": true,
+      "match": true,
+      "instructions": 1551
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 70,
+      "expected": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 70,
+      "expected": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 1553
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 35,
+      "expected": 35,
+      "returned": true,
+      "match": true,
+      "instructions": 1556
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 167,
+      "expected": 167,
+      "returned": true,
+      "match": true,
+      "instructions": 1551
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 84,
+      "expected": 84,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 84,
+      "expected": 84,
+      "returned": true,
+      "match": true,
+      "instructions": 1553
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1556
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 195,
+      "expected": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 1552
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 98,
+      "expected": 98,
+      "returned": true,
+      "match": true,
+      "instructions": 1555
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 98,
+      "expected": 98,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 2,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 140,
+      "actual": 49,
+      "expected": 49,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 9,
+      "expected": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1571
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 71,
+      "expected": 71,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1571
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 83,
+      "expected": 83,
+      "returned": true,
+      "match": true,
+      "instructions": 1570
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 102,
+      "expected": 102,
+      "returned": true,
+      "match": true,
+      "instructions": 1564
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 51,
+      "expected": 51,
+      "returned": true,
+      "match": true,
+      "instructions": 1567
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 51,
+      "expected": 51,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 26,
+      "expected": 26,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 170,
+      "expected": 170,
+      "returned": true,
+      "match": true,
+      "instructions": 1562
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 85,
+      "expected": 85,
+      "returned": true,
+      "match": true,
+      "instructions": 1565
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 85,
+      "expected": 85,
+      "returned": true,
+      "match": true,
+      "instructions": 1564
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 43,
+      "expected": 43,
+      "returned": true,
+      "match": true,
+      "instructions": 1567
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 203,
+      "expected": 203,
+      "returned": true,
+      "match": true,
+      "instructions": 1563
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 102,
+      "expected": 102,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 102,
+      "expected": 102,
+      "returned": true,
+      "match": true,
+      "instructions": 1565
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 51,
+      "expected": 51,
+      "returned": true,
+      "match": true,
+      "instructions": 1568
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 237,
+      "expected": 237,
+      "returned": true,
+      "match": true,
+      "instructions": 1564
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 119,
+      "expected": 119,
+      "returned": true,
+      "match": true,
+      "instructions": 1567
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 119,
+      "expected": 119,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 3,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 170,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 274,
+      "expected": 274,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 137,
+      "expected": 137,
+      "returned": true,
+      "match": true,
+      "instructions": 1576
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 137,
+      "expected": 137,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 69,
+      "expected": 69,
+      "returned": true,
+      "match": true,
+      "instructions": 1578
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 458,
+      "expected": 458,
+      "returned": true,
+      "match": true,
+      "instructions": 1570
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 229,
+      "expected": 229,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 229,
+      "expected": 229,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 115,
+      "expected": 115,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 549,
+      "expected": 549,
+      "returned": true,
+      "match": true,
+      "instructions": 1571
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 275,
+      "expected": 275,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 275,
+      "expected": 275,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 138,
+      "expected": 138,
+      "returned": true,
+      "match": true,
+      "instructions": 1576
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 640,
+      "expected": 640,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 320,
+      "expected": 320,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 320,
+      "expected": 320,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 160,
+      "expected": 160,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 774,
+      "expected": 774,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 387,
+      "expected": 387,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 387,
+      "expected": 387,
+      "returned": true,
+      "match": true,
+      "instructions": 1576
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 194,
+      "expected": 194,
+      "returned": true,
+      "match": true,
+      "instructions": 1579
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 1295,
+      "expected": 1295,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 648,
+      "expected": 648,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 648,
+      "expected": 648,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 324,
+      "expected": 324,
+      "returned": true,
+      "match": true,
+      "instructions": 1577
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 1552,
+      "expected": 1552,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 776,
+      "expected": 776,
+      "returned": true,
+      "match": true,
+      "instructions": 1576
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 776,
+      "expected": 776,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 388,
+      "expected": 388,
+      "returned": true,
+      "match": true,
+      "instructions": 1578
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 1810,
+      "expected": 1810,
+      "returned": true,
+      "match": true,
+      "instructions": 1573
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 905,
+      "expected": 905,
+      "returned": true,
+      "match": true,
+      "instructions": 1576
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 905,
+      "expected": 905,
+      "returned": true,
+      "match": true,
+      "instructions": 1575
+    },
+    {
+      "input": {
+        "id": 4,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1300,
+      "actual": 453,
+      "expected": 453,
+      "returned": true,
+      "match": true,
+      "instructions": 1578
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 421,
+      "expected": 421,
+      "returned": true,
+      "match": true,
+      "instructions": 1624
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 211,
+      "expected": 211,
+      "returned": true,
+      "match": true,
+      "instructions": 1627
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 211,
+      "expected": 211,
+      "returned": true,
+      "match": true,
+      "instructions": 1626
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 106,
+      "expected": 106,
+      "returned": true,
+      "match": true,
+      "instructions": 1629
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 704,
+      "expected": 704,
+      "returned": true,
+      "match": true,
+      "instructions": 1621
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 352,
+      "expected": 352,
+      "returned": true,
+      "match": true,
+      "instructions": 1624
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 352,
+      "expected": 352,
+      "returned": true,
+      "match": true,
+      "instructions": 1623
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 176,
+      "expected": 176,
+      "returned": true,
+      "match": true,
+      "instructions": 1626
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 844,
+      "expected": 844,
+      "returned": true,
+      "match": true,
+      "instructions": 1623
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 422,
+      "expected": 422,
+      "returned": true,
+      "match": true,
+      "instructions": 1626
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 422,
+      "expected": 422,
+      "returned": true,
+      "match": true,
+      "instructions": 1625
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 211,
+      "expected": 211,
+      "returned": true,
+      "match": true,
+      "instructions": 1628
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 984,
+      "expected": 984,
+      "returned": true,
+      "match": true,
+      "instructions": 1624
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 492,
+      "expected": 492,
+      "returned": true,
+      "match": true,
+      "instructions": 1627
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 492,
+      "expected": 492,
+      "returned": true,
+      "match": true,
+      "instructions": 1626
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 246,
+      "expected": 246,
+      "returned": true,
+      "match": true,
+      "instructions": 1629
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 1191,
+      "expected": 1191,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 596,
+      "expected": 596,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 596,
+      "expected": 596,
+      "returned": true,
+      "match": true,
+      "instructions": 1608
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 298,
+      "expected": 298,
+      "returned": true,
+      "match": true,
+      "instructions": 1611
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 1993,
+      "expected": 1993,
+      "returned": true,
+      "match": true,
+      "instructions": 1604
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 997,
+      "expected": 997,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 997,
+      "expected": 997,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 499,
+      "expected": 499,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 2389,
+      "expected": 2389,
+      "returned": true,
+      "match": true,
+      "instructions": 1605
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 1195,
+      "expected": 1195,
+      "returned": true,
+      "match": true,
+      "instructions": 1608
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 1195,
+      "expected": 1195,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 598,
+      "expected": 598,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 2786,
+      "expected": 2786,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 1393,
+      "expected": 1393,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 1393,
+      "expected": 1393,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 5,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2000,
+      "actual": 697,
+      "expected": 697,
+      "returned": true,
+      "match": true,
+      "instructions": 1612
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1541
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 11,
+      "expected": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 1544
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 11,
+      "expected": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 1547
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 6,
+      "expected": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 1550
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 9,
+      "expected": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 1549
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 11,
+      "expected": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 1549
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 49,
+      "expected": 49,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 25,
+      "expected": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 25,
+      "expected": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 13,
+      "expected": 13,
+      "returned": true,
+      "match": true,
+      "instructions": 1549
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1553
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1556
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1559
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1562
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 100,
+      "expected": 100,
+      "returned": true,
+      "match": true,
+      "instructions": 1551
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 50,
+      "expected": 50,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 50,
+      "expected": 50,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 25,
+      "expected": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 1560
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 119,
+      "expected": 119,
+      "returned": true,
+      "match": true,
+      "instructions": 1551
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1554
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1557
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1560
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 139,
+      "expected": 139,
+      "returned": true,
+      "match": true,
+      "instructions": 1552
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 70,
+      "expected": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 1555
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 70,
+      "expected": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 1558
+    },
+    {
+      "input": {
+        "id": 6,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 100,
+      "actual": 35,
+      "expected": 35,
+      "returned": true,
+      "match": true,
+      "instructions": 1561
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 34,
+      "expected": 34,
+      "returned": true,
+      "match": true,
+      "instructions": 1530
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 17,
+      "expected": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 1533
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 17,
+      "expected": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 1536
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 9,
+      "expected": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 1539
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 57,
+      "expected": 57,
+      "returned": true,
+      "match": true,
+      "instructions": 1529
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 29,
+      "expected": 29,
+      "returned": true,
+      "match": true,
+      "instructions": 1532
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 29,
+      "expected": 29,
+      "returned": true,
+      "match": true,
+      "instructions": 1535
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 15,
+      "expected": 15,
+      "returned": true,
+      "match": true,
+      "instructions": 1538
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 68,
+      "expected": 68,
+      "returned": true,
+      "match": true,
+      "instructions": 1529
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 34,
+      "expected": 34,
+      "returned": true,
+      "match": true,
+      "instructions": 1532
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 34,
+      "expected": 34,
+      "returned": true,
+      "match": true,
+      "instructions": 1535
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 17,
+      "expected": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 1538
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 79,
+      "expected": 79,
+      "returned": true,
+      "match": true,
+      "instructions": 1530
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 40,
+      "expected": 40,
+      "returned": true,
+      "match": true,
+      "instructions": 1533
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 40,
+      "expected": 40,
+      "returned": true,
+      "match": true,
+      "instructions": 1536
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 20,
+      "expected": 20,
+      "returned": true,
+      "match": true,
+      "instructions": 1539
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 96,
+      "expected": 96,
+      "returned": true,
+      "match": true,
+      "instructions": 1565
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 48,
+      "expected": 48,
+      "returned": true,
+      "match": true,
+      "instructions": 1568
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 48,
+      "expected": 48,
+      "returned": true,
+      "match": true,
+      "instructions": 1571
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 24,
+      "expected": 24,
+      "returned": true,
+      "match": true,
+      "instructions": 1574
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 160,
+      "expected": 160,
+      "returned": true,
+      "match": true,
+      "instructions": 1560
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 80,
+      "expected": 80,
+      "returned": true,
+      "match": true,
+      "instructions": 1563
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 80,
+      "expected": 80,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 40,
+      "expected": 40,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 191,
+      "expected": 191,
+      "returned": true,
+      "match": true,
+      "instructions": 1560
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 96,
+      "expected": 96,
+      "returned": true,
+      "match": true,
+      "instructions": 1563
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 96,
+      "expected": 96,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 48,
+      "expected": 48,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 223,
+      "expected": 223,
+      "returned": true,
+      "match": true,
+      "instructions": 1561
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 112,
+      "expected": 112,
+      "returned": true,
+      "match": true,
+      "instructions": 1564
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 112,
+      "expected": 112,
+      "returned": true,
+      "match": true,
+      "instructions": 1567
+    },
+    {
+      "input": {
+        "id": 7,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 160,
+      "actual": 56,
+      "expected": 56,
+      "returned": true,
+      "match": true,
+      "instructions": 1570
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1541
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1544
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1547
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 11,
+      "expected": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 1550
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 71,
+      "expected": 71,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 36,
+      "expected": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 18,
+      "expected": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 1549
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 84,
+      "expected": 84,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 42,
+      "expected": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 21,
+      "expected": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 1549
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 98,
+      "expected": 98,
+      "returned": true,
+      "match": true,
+      "instructions": 1540
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 49,
+      "expected": 49,
+      "returned": true,
+      "match": true,
+      "instructions": 1543
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 49,
+      "expected": 49,
+      "returned": true,
+      "match": true,
+      "instructions": 1546
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 25,
+      "expected": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 1549
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 119,
+      "expected": 119,
+      "returned": true,
+      "match": true,
+      "instructions": 1563
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 30,
+      "expected": 30,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 200,
+      "expected": 200,
+      "returned": true,
+      "match": true,
+      "instructions": 1561
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 100,
+      "expected": 100,
+      "returned": true,
+      "match": true,
+      "instructions": 1564
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 100,
+      "expected": 100,
+      "returned": true,
+      "match": true,
+      "instructions": 1567
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 50,
+      "expected": 50,
+      "returned": true,
+      "match": true,
+      "instructions": 1570
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 239,
+      "expected": 239,
+      "returned": true,
+      "match": true,
+      "instructions": 1561
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 120,
+      "expected": 120,
+      "returned": true,
+      "match": true,
+      "instructions": 1564
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 120,
+      "expected": 120,
+      "returned": true,
+      "match": true,
+      "instructions": 1567
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 60,
+      "expected": 60,
+      "returned": true,
+      "match": true,
+      "instructions": 1570
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 279,
+      "expected": 279,
+      "returned": true,
+      "match": true,
+      "instructions": 1563
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 140,
+      "expected": 140,
+      "returned": true,
+      "match": true,
+      "instructions": 1566
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 140,
+      "expected": 140,
+      "returned": true,
+      "match": true,
+      "instructions": 1569
+    },
+    {
+      "input": {
+        "id": 8,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 200,
+      "actual": 70,
+      "expected": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 1572
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 315,
+      "expected": 315,
+      "returned": true,
+      "match": true,
+      "instructions": 1602
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 158,
+      "expected": 158,
+      "returned": true,
+      "match": true,
+      "instructions": 1605
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 158,
+      "expected": 158,
+      "returned": true,
+      "match": true,
+      "instructions": 1608
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 79,
+      "expected": 79,
+      "returned": true,
+      "match": true,
+      "instructions": 1611
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 528,
+      "expected": 528,
+      "returned": true,
+      "match": true,
+      "instructions": 1600
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 264,
+      "expected": 264,
+      "returned": true,
+      "match": true,
+      "instructions": 1603
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 264,
+      "expected": 264,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 132,
+      "expected": 132,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 632,
+      "expected": 632,
+      "returned": true,
+      "match": true,
+      "instructions": 1601
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 316,
+      "expected": 316,
+      "returned": true,
+      "match": true,
+      "instructions": 1604
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 316,
+      "expected": 316,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 158,
+      "expected": 158,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 737,
+      "expected": 737,
+      "returned": true,
+      "match": true,
+      "instructions": 1601
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 369,
+      "expected": 369,
+      "returned": true,
+      "match": true,
+      "instructions": 1604
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 369,
+      "expected": 369,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 185,
+      "expected": 185,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 893,
+      "expected": 893,
+      "returned": true,
+      "match": true,
+      "instructions": 1628
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 447,
+      "expected": 447,
+      "returned": true,
+      "match": true,
+      "instructions": 1631
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 447,
+      "expected": 447,
+      "returned": true,
+      "match": true,
+      "instructions": 1634
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 224,
+      "expected": 224,
+      "returned": true,
+      "match": true,
+      "instructions": 1637
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 1495,
+      "expected": 1495,
+      "returned": true,
+      "match": true,
+      "instructions": 1625
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 748,
+      "expected": 748,
+      "returned": true,
+      "match": true,
+      "instructions": 1628
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 748,
+      "expected": 748,
+      "returned": true,
+      "match": true,
+      "instructions": 1631
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 374,
+      "expected": 374,
+      "returned": true,
+      "match": true,
+      "instructions": 1634
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 1792,
+      "expected": 1792,
+      "returned": true,
+      "match": true,
+      "instructions": 1626
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 896,
+      "expected": 896,
+      "returned": true,
+      "match": true,
+      "instructions": 1629
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 896,
+      "expected": 896,
+      "returned": true,
+      "match": true,
+      "instructions": 1632
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 448,
+      "expected": 448,
+      "returned": true,
+      "match": true,
+      "instructions": 1635
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 2090,
+      "expected": 2090,
+      "returned": true,
+      "match": true,
+      "instructions": 1628
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 1045,
+      "expected": 1045,
+      "returned": true,
+      "match": true,
+      "instructions": 1631
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 1045,
+      "expected": 1045,
+      "returned": true,
+      "match": true,
+      "instructions": 1634
+    },
+    {
+      "input": {
+        "id": 9,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 1500,
+      "actual": 523,
+      "expected": 523,
+      "returned": true,
+      "match": true,
+      "instructions": 1637
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 525,
+      "expected": 525,
+      "returned": true,
+      "match": true,
+      "instructions": 1603
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 263,
+      "expected": 263,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 263,
+      "expected": 263,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 132,
+      "expected": 132,
+      "returned": true,
+      "match": true,
+      "instructions": 1612
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 879,
+      "expected": 879,
+      "returned": true,
+      "match": true,
+      "instructions": 1600
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 440,
+      "expected": 440,
+      "returned": true,
+      "match": true,
+      "instructions": 1603
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 440,
+      "expected": 440,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 220,
+      "expected": 220,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1053,
+      "expected": 1053,
+      "returned": true,
+      "match": true,
+      "instructions": 1600
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 527,
+      "expected": 527,
+      "returned": true,
+      "match": true,
+      "instructions": 1603
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 527,
+      "expected": 527,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 264,
+      "expected": 264,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1228,
+      "expected": 1228,
+      "returned": true,
+      "match": true,
+      "instructions": 1603
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 614,
+      "expected": 614,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 614,
+      "expected": 614,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 90,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 307,
+      "expected": 307,
+      "returned": true,
+      "match": true,
+      "instructions": 1612
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1489,
+      "expected": 1489,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 745,
+      "expected": 745,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 745,
+      "expected": 745,
+      "returned": true,
+      "match": true,
+      "instructions": 1613
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 0,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 373,
+      "expected": 373,
+      "returned": true,
+      "match": true,
+      "instructions": 1616
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 2491,
+      "expected": 2491,
+      "returned": true,
+      "match": true,
+      "instructions": 1603
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1246,
+      "expected": 1246,
+      "returned": true,
+      "match": true,
+      "instructions": 1606
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1246,
+      "expected": 1246,
+      "returned": true,
+      "match": true,
+      "instructions": 1609
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 4,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 623,
+      "expected": 623,
+      "returned": true,
+      "match": true,
+      "instructions": 1612
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 2987,
+      "expected": 2987,
+      "returned": true,
+      "match": true,
+      "instructions": 1604
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1494,
+      "expected": 1494,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1494,
+      "expected": 1494,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 12,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 747,
+      "expected": 747,
+      "returned": true,
+      "match": true,
+      "instructions": 1613
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 3483,
+      "expected": 3483,
+      "returned": true,
+      "match": true,
+      "instructions": 1604
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": false,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1742,
+      "expected": 1742,
+      "returned": true,
+      "match": true,
+      "instructions": 1607
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": false,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 1742,
+      "expected": 1742,
+      "returned": true,
+      "match": true,
+      "instructions": 1610
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 871,
+      "expected": 871,
+      "returned": true,
+      "match": true,
+      "instructions": 1613
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": false
+      },
+      "power": 2500,
+      "actual": 871,
+      "expected": 871,
+      "returned": true,
+      "match": true,
+      "instructions": 1613
+    },
+    {
+      "input": {
+        "id": 10,
+        "ability": 255,
+        "varianceIndex": 15,
+        "protection": true,
+        "defend": true,
+        "guard": true
+      },
+      "power": 2500,
+      "actual": 436,
+      "expected": 436,
+      "returned": true,
+      "match": true,
+      "instructions": 1616
+    }
+  ]
+}

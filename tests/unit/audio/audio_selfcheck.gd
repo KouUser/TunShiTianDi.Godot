@@ -1,0 +1,242 @@
+extends SceneTree
+
+const GameAudioScript := preload("res://game/audio/game_audio.gd")
+const RulesScript := preload("res://game/audio/sound_rules.gd")
+const TacticAudioScript := preload("res://game/audio/sequel_tactic_audio.gd")
+
+var failures := 0
+
+
+func _check(ok: bool, label: String) -> void:
+	if ok:
+		print("  ok  ", label)
+	else:
+		failures += 1
+		push_error("FAIL: " + label)
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame # 让 add_child 的节点真正进树（play() 要求在树内）
+
+	# ---- GameAudio 实例（_ready：2 音乐播放器 + 8 音效池）----
+	var audio := GameAudioScript.new()
+	get_root().add_child(audio)
+	# volume_db 属性按 float32 存储（实测与 double 直算差 ~1e-7）→ 容差 1e-5。
+	_check(introduction_count(audio) == 10 and abs(audio.introduction.volume_db - log(0.45) * 20.0) < 1e-5
+		and abs(audio.effects[0].volume_db - log(0.55) * 20.0) < 1e-5,
+		"Awake→_ready：2 音乐 + 8 音效池 = 10 个 AudioStreamPlayer；音量 0.45/0.55 线性→dB")
+
+	audio._ensure_catalog()
+	var catalog: Dictionary = audio._catalog
+	_check(catalog.size() == 51, "目录 tracks=51（32 sfx + 19 music）got=%d" % catalog.size())
+	var sfx_count := 0
+	var music_count := 0
+	var all_resolve := true
+	var unique_paths := {}
+	for id in catalog:
+		var track = catalog[id]
+		if track.kind == "sfx":
+			sfx_count += 1
+		elif track.kind == "music":
+			music_count += 1
+		else:
+			all_resolve = false
+		var path: String = audio._music_path(id, false) if track.kind == "music" else audio._effect_path(id)
+		if not ResourceLoader.exists(path):
+			all_resolve = false
+			push_error("catalog path missing: " + path)
+		unique_paths[path] = true
+		if track.kind == "music" and track.intro_resource != "":
+			var intro_path: String = audio._music_path(id, true)
+			if not ResourceLoader.exists(intro_path):
+				all_resolve = false
+				push_error("catalog intro missing: " + intro_path)
+			unique_paths[intro_path] = true
+	_check(sfx_count == 32 and music_count == 19, "kind 计数 sfx=32 music=19")
+	_check(all_resolve and unique_paths.size() == 55,
+		"id→文件映射 51 条全可解析、去重后 55 个文件（21 sfx+30 曲/前奏+4 单发，=catalog files[] 数）got=%d" % unique_paths.size())
+	var samples := {0x00: "Rom/Audio/sfx_00", 0x07: "Rom/Audio/sfx_07", 0x14: "Rom/Audio/sfx_14",
+		0x20: "Rom/Audio/music_20", 0x22: "Rom/Audio/music_22", 0x2D: "Rom/Audio/music_2d",
+		0x2F: "Rom/Audio/music_2f", 0x32: "Rom/Audio/music_32"}
+	var sample_ok := true
+	for id in samples:
+		var track = catalog[id]
+		if track.resource != samples[id] or track.hex != ("%02X" % id):
+			sample_ok = false
+			push_error("mapping mismatch id=%02x got=%s" % [id, track.resource])
+	_check(sample_ok, "id→资源抽样 8 条（hex 字段=大写两位，resource=Rom/Audio/*_xx）")
+	_check(catalog[0x22].intro_resource == "Rom/Audio/music_22_intro"
+		and catalog[0x2F].intro_resource == "" and audio._music_path(0x2F, true) == "",
+		"intro 双轨：0x22 有 *_intro；0x2F introResource=\"\" → 不尝试 load（静默）")
+	var alias_ok := true
+	for id in range(0x15, 0x20):
+		if catalog[id].alias_of != id - 0x10 or catalog[id].resource != catalog[id - 0x10].resource:
+			alias_ok = false
+	_check(alias_ok, "音效别名 0x15..0x1F ≡ C# 折叠 -0x10（aliasOf/resource 与折叠一致）")
+	var loop_ok := true
+	for id in range(0x20, 0x33):
+		if catalog[id].loop != (id <= 0x2E):
+			loop_ok = false
+	_check(loop_ok, "目录 loop 标志 == C# 规则 0x20..0x2E 循环、0x2F..0x32 不循环")
+
+	# ---- AudioStream 加载（load 成功 + 时长对 catalog）----
+	var m20: AudioStreamOggVorbis = load("res://assets/resources/Rom/Audio/music_20.ogg")
+	var m20i: AudioStreamOggVorbis = load("res://assets/resources/Rom/Audio/music_20_intro.ogg")
+	var s07: AudioStreamWAV = load("res://assets/resources/Rom/Audio/sfx_07.wav")
+	var skill: AudioStreamMP3 = load("res://assets/resources/Rom/Audio/Tactics2/skill.mp3")
+	_check(m20 != null and abs(m20.get_length() - 36.208020833333336) < 0.001
+		and m20i != null and abs(m20i.get_length() - 36.74135416666667) < 0.001,
+		"music_20(_intro).ogg 加载 + 时长=catalog(36.208/36.741s)")
+	_check(s07 != null and abs(s07.get_length() - 0.56575) < 0.0001, "sfx_07.wav 0.56575s")
+	_check(skill != null and abs(skill.get_length() - 0.8) < 0.01 and not skill.loop,
+		"Skill.mp3 加载 0.8s、导入默认 loop=false")
+
+	_check(RulesScript.TITLE_MUSIC == 0x22 and RulesScript.RECORD_MENU_MUSIC == 0x20
+		and RulesScript.VICTORY_MUSIC == 0x2F and RulesScript.DEFEAT_MUSIC == 0x30
+		and RulesScript.INN_MUSIC == 0x31 and RulesScript.LEVEL_UP_MUSIC == 0x32
+		and RulesScript.ENDING_MUSIC == 0x2D,
+		"常量 5+ 抽核：22/20/2F/30/31/32/2D")
+	_check(RulesScript.effect(RulesScript.SoundCue.TEXT_GLYPH) == 0x07
+		and RulesScript.effect(RulesScript.SoundCue.FIELD_ESCAPE_ANIMATION) == 0x13,
+		"Effect(cue)：TextGlyph=07、FieldEscapeAnimation=13（0x12 空洞保留）")
+	_check(RulesScript.canonical_effect(0x17) == 0x07 and RulesScript.canonical_effect(0x14) == 0x14
+		and RulesScript.canonical_effect(0x20) == -1 and RulesScript.canonical_effect(-1) == -1,
+		"CanonicalEffect：折叠 + 越界 -1")
+	_check(RulesScript.attack(0, false) == 0 and RulesScript.attack(0, true) == 1
+		and RulesScript.attack(1, false) == 2 and RulesScript.attack(1, true) == 3
+		and RulesScript.tactic_result(true) == 0x04 and RulesScript.tactic_result(false) == 0x06
+		and RulesScript.unit_defeated(0) == 0x05 and RulesScript.unit_defeated(1) == -1,
+		"Attack/TacticResult/UnitDefeated 编号表")
+	_check(RulesScript.should_play_blocked_movement(32) and not RulesScript.should_play_blocked_movement(33)
+		and RulesScript.should_play_text_glyph(2) and not RulesScript.should_play_text_glyph(3),
+		"16 帧/2 帧节拍门（&15 / &1）")
+	_check(RulesScript.world_music_raw(0x05, 0, 3, true) == 0x21
+		and RulesScript.world_music_raw(0x7F, 0, 3, false) == 0x20
+		and RulesScript.world_music_raw(0x05, 0, 6, false) == 0x28
+		and RulesScript.world_music_raw(0x05, 0, 5, false) == 0x27
+		and RulesScript.world_music_raw(0x05, 3, 1, false) == 0x2C
+		and RulesScript.world_music_raw(0x05, 9, 1, false) == 0x29
+		and RulesScript.world_music_raw(0x05, -2, 1, false) == 0x27,
+		"WorldMusicRaw：特殊剧情21/初始城20/后期28/category 表+钳制")
+	var st := GameState.new()
+	st.place = 0x7F
+	_check(RulesScript.world_music(st, 3) == 0x20, "WorldMusic(state)：place=0x7F → 20")
+	st.place = 5
+	st.story_phase = 1
+	_check(RulesScript.world_music(st, 3) == 0x2C, "WorldMusic(state)：cat3 → 2C")
+	st.story_phase = 6
+	_check(RulesScript.world_music(st, 0) == 0x28, "WorldMusic(state)：cat0+phase6 → 28")
+	st.set_flag(CampaignContracts.CampaignFlags.story_bit(0x1D), true)
+	_check(RulesScript.world_music(st, 0) == 0x21, "WorldMusic(state)：StoryBit(0x1D) → 21")
+	_check(GameAudioScript.world_track(st, 0) == 0x21, "GameAudio.WorldTrack 转发 = 21")
+	_check(RulesScript.world_music(null, 0) == -1, "WorldMusic(null) → -1（C# ArgumentNullException→push_error）")
+
+	# ---- SequelTacticAudio 抽核 ----
+	var cue := TacticAudioScript.SequelTacticCue
+	_check(TacticAudioScript.cast(0) == cue.NONE and TacticAudioScript.cast(0x0B) == cue.NONE
+		and TacticAudioScript.cast(SanguowaiTactics.REVIVAL) == cue.NONE
+		and TacticAudioScript.cast(0x41) == cue.SKILL, "Cast：治疗/复活/无效→None，其余→Skill")
+	_check(TacticAudioScript.target(3) == cue.FIRE and TacticAudioScript.target(6) == cue.WATER
+		and TacticAudioScript.target(0x0C) == cue.HEAL and TacticAudioScript.target(0x4B) == cue.STONE
+		and TacticAudioScript.target(0x6F) == cue.ATTACK_PLAYER
+		and TacticAudioScript.target(0x74) == cue.RESURRECT
+		and TacticAudioScript.target(0x55) == cue.NONE, "Target：火/水/治疗/木/玩家受击/复活/None")
+	_check(TacticAudioScript.target_frame(6) == 38 and TacticAudioScript.target_frame(8) == 8,
+		"TargetFrame：水一/水二 ApproachTicks(8)+30")
+	_check(TacticAudioScript.field(0x1D) == cue.SUO_DI and TacticAudioScript.field(0x0B) == cue.HEAL
+		and TacticAudioScript.field(SanguowaiTactics.REVIVAL) == cue.HEAL
+		and TacticAudioScript.field(SanguowaiTactics.SMOKE) == cue.HEAL
+		and TacticAudioScript.field(SanguowaiTactics.DETOX) == cue.HEAL
+		and TacticAudioScript.field(0x41) == cue.NONE, "Field：缩地/治疗/复活/烟盾/杀毒")
+	_check(TacticAudioScript.SequelTacticCue.keys()[7] == "ATTACK_PLAYER"
+		and TacticAudioScript.SequelTacticCue.keys()[8] == "SUO_DI",
+		"枚举名=Tactics2 文件名（键序=值序）")
+	var tactics_ok := true
+	for cue_name in TacticAudioScript.SequelTacticCue.keys():
+		if cue_name == "NONE":
+			continue
+		if not ResourceLoader.exists("res://assets/resources/Rom/Audio/Tactics2/" + cue_name.to_lower() + ".mp3"):
+			tactics_ok = false
+	_check(tactics_ok, "Tactics2 技能音 8 个 mp3 全存在")
+
+	# ---- GameAudio 状态机（headless：play() no-op 允许，断言状态量）----
+	audio.track(0x99) # 未知大 id（≥0x33）：忽略不崩
+	audio.track(0x1F) # <0x20：忽略
+	_check(audio.current_music == -1 and audio.music_start_count(0x22) == 0,
+		"Track(未知id)：越界一律忽略，无状态变化")
+	audio.track(0x22)
+	_check(audio.current_music == 0x22 and audio.music_start_count(0x22) == 1
+		and audio._intro_pending == audio._play_token,
+		"Track(22)：起播计数 1，intro 排定（token 挂起等 finished 切主循环）")
+	var main_loop := audio.looping.stream as AudioStreamOggVorbis
+	var intro_stream := audio.introduction.stream as AudioStreamOggVorbis
+	_check(main_loop != null and main_loop.loop
+		and main_loop != load(audio._music_path(0x22, false)) # stream_for_loop 复制副本，不污染共享资源
+		and intro_stream != null and not intro_stream.loop
+		and abs(intro_stream.get_length() - 37.273833333333336) < 0.001,
+		"循环语义：主循环 stream_for_loop 副本 loop=true、intro 不循环")
+	audio.track(0x22) # current==id：不重开
+	_check(audio.music_start_count(0x22) == 1, "Track(同id)：current==id 直接返回")
+	audio.restart_track(0x22)
+	_check(audio.music_start_count(0x22) == 2, "RestartTrack：8800 每次 attract 圈后重播 22（计数 2）")
+	audio.jingle(0x2F) # 胜利号：无 intro，直接起主播放器且不循环
+	var jingle_stream := audio.looping.stream as AudioStreamOggVorbis
+	_check(audio.current_music == 0x2F and jingle_stream != null
+		and not jingle_stream.loop and audio._intro_pending == -1
+		and audio.music_start_count(0x2F) == 1, "Jingle(2F)：单发不循环、无 intro 直接播")
+	audio.track(0x22)
+	_check(audio.current_music == 0x2F and audio.music_start_count(0x22) == 2,
+		"Jingle heldUntil：jingle 未播完前 Track 被挡（C# 同款）")
+	audio.stop_music()
+	_check(audio.current_music == -1 and audio.looping_clip != null,
+		"StopMusic：current=-1；looping.clip 引用保留（C# 不清 clip）")
+	audio.jingle(-1)
+	_check(audio.current_music == -1 and audio.held_until > Time.get_ticks_msec() / 1000.0,
+		"Jingle(-1)：Play 忽略但 heldUntil=now+旧 looping.clip.length（6.6s）")
+	audio.track(0x22)
+	_check(audio.current_music == -1 and audio.music_start_count(0x22) == 2,
+		"Jingle(-1) 的 heldUntil 同样挡住后续 Track")
+	audio.held_until = 0.0 # 模拟 jingle 到时
+	audio.track(0x20) # 0x20 有 intro（36.74s）→ 走 intro 通道
+	_check(audio.current_music == 0x20 and audio.music_start_count(0x20) == 1
+		and audio._intro_pending == audio._play_token, "Track(20)：intro 双轨（music_20_intro）")
+	# ---- Effect 折叠 + 计数 ----
+	audio.effect(0x07)
+	audio.effect(0x17) # 折叠 → 0x07
+	audio.effect(0x14)
+	audio.effect(0x15) # 折叠 → 0x05
+	audio.effect(-1)
+	audio.effect(0x20) # 越界忽略
+	_check(audio.effect_count(0x07) == 2 and audio.effect_count(0x14) == 1
+		and audio.effect_count(0x05) == 1 and audio.effect_count(0x15) == 0
+		and audio.effect_count(0x99) == 0,
+		"Effect：0x17→07 计数 2、0x15→05、越界/负数忽略")
+	# ---- 计策音 ----
+	audio.play_tactic(cue.NONE) # None：直接返回
+	audio.play_tactic(cue.FIRE)
+	audio.play_tactic(cue.ATTACK_PLAYER)
+	_check(audio.tactic_clips.has(cue.FIRE) and audio.tactic_clips[cue.FIRE] != null
+		and audio.tactic_clips[cue.ATTACK_PLAYER] != null and not audio.tactic_clips.has(cue.NONE),
+		"PlayTactic：mp3 加载 + 缓存；None 不入表")
+	# ---- 缺资源：push_error 一次 + 静默跳过 ----
+	var missing_path: String = "res://assets/resources/Rom/Audio/music_ff.ogg"
+	var first = audio._load_stream(missing_path) # 预期：ERROR Missing…（仅这一条）
+	var second = audio._load_stream(missing_path) # 预期：静默（failedStreams）
+	_check(first == null and second == null and audio._failed_streams.has(missing_path),
+		"缺失文件：push_error 一次 + 静默跳过（第二次无新错误日志）")
+
+	print("SMOKE AU " + ("OK" if failures == 0 else "FAILED failures=" + str(failures)))
+	audio.free() # 释放播放器与实例内缓存的循环副本，避免退出期 "resources still in use" 噪声
+	quit(0 if failures == 0 else 1)
+
+
+func introduction_count(audio) -> int:
+	var n := 0
+	for child in audio.get_children():
+		if child is AudioStreamPlayer:
+			n += 1
+	return n

@@ -1,0 +1,195 @@
+extends RefCounted
+class_name EncounterRules
+
+# bank 0D $BE98, file 0x37EA8. Each byte stores the rank/encounter
+# chapter of two adjacent world-map region columns.
+const CHAPTER_REGIONS: Array = [
+	0, 0, 0, 0, 0, 0, 4, 68, 68, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 68, 68, 17, 17, 0,
+	0, 0, 0, 0, 0, 68, 68, 68, 65, 17, 17, 0, 0, 0, 0, 4, 68, 68, 68, 68, 17, 17, 17, 0,
+	0, 0, 0, 68, 51, 50, 34, 34, 17, 17, 17, 0, 0, 0, 0, 68, 51, 50, 34, 34, 33, 17, 17, 0,
+	0, 0, 0, 4, 67, 51, 50, 34, 34, 17, 17, 0, 0, 0, 0, 4, 67, 51, 56, 136, 136, 136, 136, 136,
+	0, 0, 6, 102, 85, 51, 51, 136, 136, 136, 136, 136, 0, 0, 102, 102, 85, 83, 51, 136, 136, 136, 136, 136,
+	0, 0, 102, 102, 85, 85, 85, 88, 136, 136, 136, 136, 0, 0, 102, 101, 85, 85, 85, 87, 120, 136, 136, 136,
+	0, 0, 102, 101, 85, 85, 85, 87, 120, 119, 136, 136, 0, 0, 6, 102, 102, 85, 85, 87, 119, 119, 136, 136,
+	0, 0, 102, 102, 102, 101, 85, 87, 119, 119, 136, 136, 0, 0, 102, 102, 102, 7, 119, 119, 119, 119, 0, 0,
+	0, 0, 102, 102, 102, 7, 119, 119, 119, 119, 0, 0, 0, 0, 0, 0, 0, 7, 119, 119, 119, 119, 0, 0,
+	0, 0, 0, 0, 0, 7, 119, 119, 119, 119, 0, 0, 0, 0, 0, 0, 0, 7, 119, 119, 119, 119, 0, 0,
+	255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
+]
+
+
+static func chapter_at_world_position(global_x: int, global_y: int) -> int:
+	var rx: int = global_x >> 4
+	var ry: int = global_y >> 4
+	var index: int = ((ry - 4) * 12 + (rx >> 1)) & 255
+	return (CHAPTER_REGIONS[index] >> (4 if (rx & 1) == 0 else 0)) & 15
+
+
+static func resolve_battle_chapter(previous_chapter: int, global_x: int, global_y: int, place: int) -> int:
+	return chapter_at_world_position(global_x, global_y) if place == 0 else previous_chapter
+
+
+# This ROM moved the English F4BA routine to F4C9. Tables are at
+# file 0x7F527 / 0x7F52D, not the English guide's 0x3F518/0x3F51E.
+const FIRST_MASKS: Array = [255, 255, 3, 3, 3, 3]
+const SECOND_MASKS: Array = [255, 255, 7, 3, 1, 3]
+const FORMATION_SIZES: Array = [5, 4, 3, 2, 5, 4, 3, 2, 5, 4, 3, 5, 4, 3, 5, 4]
+const STAT_VARIANCE: Array = [0, 25, 38, 51, 0, 25, 38, 0, 25, 0, 25, 0, 0, 0, 0, 0]
+const TROOP_STARTING_LEVELS: Array = [0, 1, 8, 14, 20, 26, 32, 39, 46]
+const VETERAN_ODDS := [0, 0, 4, 3, 5, 2, 5, 8, 8]
+const BANDIT_STATS: Array = [
+	[0, 0, 0], [32, 23, 4], [36, 26, 12], [42, 30, 20], [48, 34, 28],
+	[55, 39, 40], [63, 45, 56], [73, 52, 72], [84, 60, 88]
+]
+const REBEL_STATS: Array = [
+	[0, 0, 0], [42, 30, 8], [48, 35, 24], [56, 40, 40], [64, 46, 56],
+	[73, 52, 80], [84, 60, 112], [97, 69, 144], [111, 80, 176]
+]
+const BANDIT_WEAPONS: Array = [0, 3, 4, 4, 5, 5, 6, 7, 8]
+const REBEL_WEAPONS: Array = [0, 2, 3, 3, 4, 4, 5, 5, 6]
+const PIRATE_DEFENSE: Array = [0, 0, 0, 1, 2, 3, 4, 5, 6]
+const BANDIT_DEFENSE: Array = [0, 0, 0, 1, 1, 2, 3, 4, 5]
+const REBEL_DEFENSE: Array = [0, 0, 1, 2, 3, 4, 5, 6, 7]
+
+
+## Two original independent mask tests, given two byte rolls.
+## The caller owns elapsed steps and the seed; no every-frame rolls.
+static func should_encounter(terrain_behavior: int, random_first: int, random_second: int,
+		map_depth: int = 0, map_type: int = 0, smoke: bool = false) -> bool:
+	if smoke or terrain_behavior < 2 or terrain_behavior >= FIRST_MASKS.size():
+		return false
+	if map_depth == 1 and map_type == 0:
+		return false
+	return ((random_first & 255) & FIRST_MASKS[terrain_behavior]) == 0 and \
+		((random_second & 255) & SECOND_MASKS[terrain_behavior]) == 0
+
+
+static func should_encounter_seed(terrain_behavior: int, seed_box: Array,
+		map_depth: int = 0, map_type: int = 0, smoke: bool = false) -> bool:
+	return should_encounter(terrain_behavior, next(seed_box, 256), next(seed_box, 256), map_depth, map_type, smoke)
+
+
+## ROM $B447: only enabled bit 0x10 and current chapter enter the descending
+## candidate list. A supplied flag reader uses original $6300 values; null
+## uses the original new-game encounter bit table.
+static func candidate_ids(database: RomDatabase, chapter: int, general_state = null, excluded_ids = null) -> Array:
+	if database == null:
+		push_error("ArgumentNullException: database")
+		return []
+	var result: Array = []
+	for id in range(0xE0, 0, -1):
+		var c = database.character(id)
+		if c == null or c.npc_template or c.chapter != chapter or \
+				(excluded_ids != null and excluded_ids.has(id)):
+			continue
+		var state: int = (0x98 if c.initial_encounter != 0 else 0x80) if general_state == null else general_state.call(id)
+		if (state & 0x10) != 0:
+			result.append(id)
+	return result
+
+
+## Original $B320 formation structure: terrain chooses the troop type; up to
+## five entries; officers can only precede troops; after chapter six only
+## rebel forces accompany generals. The seed replaces only the original
+## frame-dependent random-byte stream.
+static func build_party(database: RomDatabase, chapter: int, terrain_behavior: int, seed_box: Array,
+		general_state = null, excluded_ids = null, neighbor_behaviors = null) -> Array:
+	if chapter < 1 or chapter > 8:
+		push_error("ArgumentOutOfRangeException: chapter")
+		return []
+	var troop: int = 1 if terrain_behavior == 0x10 else \
+		(2 if terrain_behavior == 4 or terrain_behavior == 0x14 else 3 + next(seed_box, 2))
+	if neighbor_behaviors != null:
+		for behavior in neighbor_behaviors:
+			if behavior == 0x10:
+				troop = 1
+				break
+			if behavior == 4 or behavior == 0x14:
+				troop = 2
+				break
+	var mask: int = 3
+	if chapter >= 6:
+		troop = 4
+		mask = 1
+	var count: int = FORMATION_SIZES[next(seed_box, 16)]
+	var candidates: Array = candidate_ids(database, chapter, general_state, excluded_ids)
+	var units: Array = []
+	var started_troops: bool = false
+	for slot in range(count):
+		if not started_troops and (next(seed_box, 256) & mask) == 0 and not candidates.is_empty():
+			var roll: int = next(seed_box, 256)
+			var candidate_index: int = ((256 if roll == 0 else roll) - 1) % candidates.size()
+			var id: int = candidates[candidate_index]
+			candidates.remove_at(candidate_index)
+			units.append(BattleLoadout.from_character(database, id, 1, true))
+			mask = 3
+		else:
+			started_troops = true
+			units.append(create_troop(database, 4 if units.size() > 0 and units[0].id >= 8 else troop, chapter, seed_box))
+	# 黄巾杂兵只补基础防具。荆南有机会早攻长沙，精锐比长路线的吴魏更常见。
+	if chapter == 1:
+		for soldier in units:
+			if soldier.id <= 4:
+				soldier.armor = 0x59
+				soldier.shield = 0x132
+				BattleLoadout.apply_equipment(database, soldier)
+	elif next(seed_box, VETERAN_ODDS[chapter]) == 0:
+		for soldier in units:
+			if soldier.id <= 4:
+				BattleLoadout.equip_veteran(database, soldier, chapter, next(seed_box, 5))
+				break
+	return units
+
+
+static func build_party_excluded(database: RomDatabase, chapter: int, excluded_ids, seed: int) -> Array:
+	var seed_box: Array = [seed]
+	return build_party(database, chapter, 2, seed_box, null, excluded_ids)
+
+
+static func create_troop(database: RomDatabase, id: int, chapter: int, seed_box: Array, garrison_level: int = 0):
+	if id < 1 or id > 4 or chapter < 1 or chapter > 8:
+		push_error("ArgumentOutOfRangeException: id/chapter")
+		return null
+	var source = database.character(id)
+	var stats = REBEL_STATS if id == 4 else BANDIT_STATS
+	var strength: int = BattleRules.multiply_q8(stats[chapter][0], 256 + STAT_VARIANCE[next(seed_box, 16)]) & 255
+	var intelligence: int = BattleRules.multiply_q8(stats[chapter][1], 256 + STAT_VARIANCE[next(seed_box, 16)]) & 255
+	var weapon: int = (REBEL_WEAPONS if id == 4 else BANDIT_WEAPONS)[chapter]
+	var defense_index: int = (REBEL_DEFENSE if id == 4 else (BANDIT_DEFENSE if id == 3 else PIRATE_DEFENSE))[chapter]
+	var level: int = garrison_level if garrison_level > 0 else TROOP_STARTING_LEVELS[chapter] + next(seed_box, 4)
+	var soldiers: int = NostalgicOfficer.common_troops(level)
+	var unit = BattleTypes.BattleUnit.new()
+	unit.id = id
+	unit.level = level
+	unit.name = "兵士" if source == null else source.name
+	unit.strength = strength
+	unit.intelligence = intelligence
+	unit.agility = stats[chapter][2]
+	BattleLoadout.equip_enemy(database, unit, weapon, defense_index)
+	unit.soldiers = soldiers
+	unit.max_soldiers = soldiers
+	unit.tactic_ids = []
+	return unit
+
+
+static func special_ambush(chapter: int, general_state = null) -> int:
+	if general_state == null:
+		return -1
+	if chapter == 5 and general_state.call(0x9D) == 0x98:
+		return 0x4B
+	if chapter == 6 and (general_state.call(0xB7) & 0x80) != 0:
+		return 0x4F
+	return -1
+
+
+# 返回 value % maximum（value 为符号回绕前的 uint32），并把 int32 符号回绕后的
+# ShouldEncounterSeed 之外勿依赖（无稳定契约）。
+static func next(seed_box: Array, maximum: int) -> int:
+	var value: int = seed_box[0] & 0xFFFFFFFF  # (uint)(seed==0?1:seed) 的负数归一
+	if value == 0:
+		value = 1
+	value = (value ^ (value << 13)) & 0xFFFFFFFF
+	value = value ^ (value >> 17)
+	value = (value ^ (value << 5)) & 0xFFFFFFFF
+	seed_box[0] = value - 0x100000000 if value >= 0x80000000 else value  # seed=(int)value
+	return value % maximum

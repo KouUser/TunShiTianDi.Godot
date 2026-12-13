@@ -1,0 +1,456 @@
+{
+  "source": "三国志英杰传(简)[外星科技](JP)[RPG](4Mb).nes",
+  "method": "Original CPU $B502 through $B564 with code/level set in memory; ROM unchanged.",
+  "rows": [
+    {
+      "code": 128,
+      "level": 1,
+      "actual": 100,
+      "expected": 100,
+      "match": true,
+      "returned": true,
+      "instructions": 51
+    },
+    {
+      "code": 128,
+      "level": 2,
+      "actual": 114,
+      "expected": 114,
+      "match": true,
+      "returned": true,
+      "instructions": 1218
+    },
+    {
+      "code": 128,
+      "level": 9,
+      "actual": 281,
+      "expected": 281,
+      "match": true,
+      "returned": true,
+      "instructions": 3777
+    },
+    {
+      "code": 128,
+      "level": 10,
+      "actual": 320,
+      "expected": 320,
+      "match": true,
+      "returned": true,
+      "instructions": 4136
+    },
+    {
+      "code": 128,
+      "level": 11,
+      "actual": 365,
+      "expected": 365,
+      "match": true,
+      "returned": true,
+      "instructions": 4477
+    },
+    {
+      "code": 128,
+      "level": 19,
+      "actual": 1039,
+      "expected": 1039,
+      "match": true,
+      "returned": true,
+      "instructions": 7509
+    },
+    {
+      "code": 128,
+      "level": 20,
+      "actual": 1185,
+      "expected": 1185,
+      "match": true,
+      "returned": true,
+      "instructions": 7874
+    },
+    {
+      "code": 128,
+      "level": 21,
+      "actual": 1328,
+      "expected": 1328,
+      "match": true,
+      "returned": true,
+      "instructions": 9168
+    },
+    {
+      "code": 128,
+      "level": 40,
+      "actual": 11617,
+      "expected": 11617,
+      "match": true,
+      "returned": true,
+      "instructions": 16412
+    },
+    {
+      "code": 128,
+      "level": 50,
+      "actual": 30552,
+      "expected": 30552,
+      "match": true,
+      "returned": true,
+      "instructions": 21189
+    },
+    {
+      "code": 133,
+      "level": 1,
+      "actual": 100,
+      "expected": 100,
+      "match": true,
+      "returned": true,
+      "instructions": 51
+    },
+    {
+      "code": 133,
+      "level": 2,
+      "actual": 113,
+      "expected": 113,
+      "match": true,
+      "returned": true,
+      "instructions": 1218
+    },
+    {
+      "code": 133,
+      "level": 9,
+      "actual": 267,
+      "expected": 267,
+      "match": true,
+      "returned": true,
+      "instructions": 3717
+    },
+    {
+      "code": 133,
+      "level": 10,
+      "actual": 302,
+      "expected": 302,
+      "match": true,
+      "returned": true,
+      "instructions": 4076
+    },
+    {
+      "code": 133,
+      "level": 11,
+      "actual": 342,
+      "expected": 342,
+      "match": true,
+      "returned": true,
+      "instructions": 4448
+    },
+    {
+      "code": 133,
+      "level": 19,
+      "actual": 922,
+      "expected": 922,
+      "match": true,
+      "returned": true,
+      "instructions": 7460
+    },
+    {
+      "code": 133,
+      "level": 20,
+      "actual": 1044,
+      "expected": 1044,
+      "match": true,
+      "returned": true,
+      "instructions": 7834
+    },
+    {
+      "code": 133,
+      "level": 21,
+      "actual": 1182,
+      "expected": 1182,
+      "match": true,
+      "returned": true,
+      "instructions": 9117
+    },
+    {
+      "code": 133,
+      "level": 40,
+      "actual": 12602,
+      "expected": 12602,
+      "match": true,
+      "returned": true,
+      "instructions": 17286
+    },
+    {
+      "code": 133,
+      "level": 50,
+      "actual": 33144,
+      "expected": 33144,
+      "match": true,
+      "returned": true,
+      "instructions": 21332
+    },
+    {
+      "code": 138,
+      "level": 1,
+      "actual": 100,
+      "expected": 100,
+      "match": true,
+      "returned": true,
+      "instructions": 51
+    },
+    {
+      "code": 138,
+      "level": 2,
+      "actual": 114,
+      "expected": 114,
+      "match": true,
+      "returned": true,
+      "instructions": 1218
+    },
+    {
+      "code": 138,
+      "level": 9,
+      "actual": 281,
+      "expected": 281,
+      "match": true,
+      "returned": true,
+      "instructions": 3777
+    },
+    {
+      "code": 138,
+      "level": 10,
+      "actual": 320,
+      "expected": 320,
+      "match": true,
+      "returned": true,
+      "instructions": 4136
+    },
+    {
+      "code": 138,
+      "level": 11,
+      "actual": 365,
+      "expected": 365,
+      "match": true,
+      "returned": true,
+      "instructions": 4477
+    },
+    {
+      "code": 138,
+      "level": 19,
+      "actual": 1039,
+      "expected": 1039,
+      "match": true,
+      "returned": true,
+      "instructions": 7509
+    },
+    {
+      "code": 138,
+      "level": 20,
+      "actual": 1185,
+      "expected": 1185,
+      "match": true,
+      "returned": true,
+      "instructions": 7874
+    },
+    {
+      "code": 138,
+      "level": 21,
+      "actual": 1351,
+      "expected": 1351,
+      "match": true,
+      "returned": true,
+      "instructions": 9167
+    },
+    {
+      "code": 138,
+      "level": 40,
+      "actual": 13809,
+      "expected": 13809,
+      "match": true,
+      "returned": true,
+      "instructions": 17304
+    },
+    {
+      "code": 138,
+      "level": 50,
+      "actual": 36319,
+      "expected": 36319,
+      "match": true,
+      "returned": true,
+      "instructions": 21290
+    },
+    {
+      "code": 143,
+      "level": 1,
+      "actual": 100,
+      "expected": 100,
+      "match": true,
+      "returned": true,
+      "instructions": 51
+    },
+    {
+      "code": 143,
+      "level": 2,
+      "actual": 112,
+      "expected": 112,
+      "match": true,
+      "returned": true,
+      "instructions": 1219
+    },
+    {
+      "code": 143,
+      "level": 9,
+      "actual": 244,
+      "expected": 244,
+      "match": true,
+      "returned": true,
+      "instructions": 3768
+    },
+    {
+      "code": 143,
+      "level": 10,
+      "actual": 273,
+      "expected": 273,
+      "match": true,
+      "returned": true,
+      "instructions": 4137
+    },
+    {
+      "code": 143,
+      "level": 11,
+      "actual": 309,
+      "expected": 309,
+      "match": true,
+      "returned": true,
+      "instructions": 4488
+    },
+    {
+      "code": 143,
+      "level": 19,
+      "actual": 833,
+      "expected": 833,
+      "match": true,
+      "returned": true,
+      "instructions": 7460
+    },
+    {
+      "code": 143,
+      "level": 20,
+      "actual": 943,
+      "expected": 943,
+      "match": true,
+      "returned": true,
+      "instructions": 7814
+    },
+    {
+      "code": 143,
+      "level": 21,
+      "actual": 1082,
+      "expected": 1082,
+      "match": true,
+      "returned": true,
+      "instructions": 9147
+    },
+    {
+      "code": 143,
+      "level": 40,
+      "actual": 14956,
+      "expected": 14956,
+      "match": true,
+      "returned": true,
+      "instructions": 17262
+    },
+    {
+      "code": 143,
+      "level": 50,
+      "actual": 39340,
+      "expected": 39340,
+      "match": true,
+      "returned": true,
+      "instructions": 21215
+    },
+    {
+      "code": 148,
+      "level": 1,
+      "actual": 100,
+      "expected": 100,
+      "match": true,
+      "returned": true,
+      "instructions": 51
+    },
+    {
+      "code": 148,
+      "level": 2,
+      "actual": 114,
+      "expected": 114,
+      "match": true,
+      "returned": true,
+      "instructions": 1218
+    },
+    {
+      "code": 148,
+      "level": 9,
+      "actual": 296,
+      "expected": 296,
+      "match": true,
+      "returned": true,
+      "instructions": 3709
+    },
+    {
+      "code": 148,
+      "level": 10,
+      "actual": 339,
+      "expected": 339,
+      "match": true,
+      "returned": true,
+      "instructions": 4058
+    },
+    {
+      "code": 148,
+      "level": 11,
+      "actual": 389,
+      "expected": 389,
+      "match": true,
+      "returned": true,
+      "instructions": 4431
+    },
+    {
+      "code": 148,
+      "level": 19,
+      "actual": 1173,
+      "expected": 1173,
+      "match": true,
+      "returned": true,
+      "instructions": 7428
+    },
+    {
+      "code": 148,
+      "level": 20,
+      "actual": 1347,
+      "expected": 1347,
+      "match": true,
+      "returned": true,
+      "instructions": 7793
+    },
+    {
+      "code": 148,
+      "level": 21,
+      "actual": 1536,
+      "expected": 1536,
+      "match": true,
+      "returned": true,
+      "instructions": 9096
+    },
+    {
+      "code": 148,
+      "level": 40,
+      "actual": 15714,
+      "expected": 15714,
+      "match": true,
+      "returned": true,
+      "instructions": 17291
+    },
+    {
+      "code": 148,
+      "level": 50,
+      "actual": 41332,
+      "expected": 41332,
+      "match": true,
+      "returned": true,
+      "instructions": 21267
+    }
+  ]
+}

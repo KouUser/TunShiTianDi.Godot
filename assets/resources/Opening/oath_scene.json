@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "sourceRom": "吞食天地1汉化版.nes",
+  "sourceSha256": "d3b1eaf05069ab82796b66593f7d0b2fe6bf888718fcfa00bf527270d4df9e2e",
+  "resource": "Opening/oath_background",
+  "width": 256,
+  "height": 240,
+  "sourceFrame": 1803,
+  "dialogueId": 128,
+  "dialogueWindow": {
+	"x": 49,
+	"y": 145,
+	"width": 158,
+	"height": 78
+  },
+  "transition": "Display this dedicated scene for every page of dialogue080. After confirmation of its last page, restore the normal world at place05 (454,18); then dialogue081 and its existing F9->F12D continuation082 use the room.",
+  "backgroundIncludes": "Original CG, eight static sprite overlays, and empty original dialogue border. It contains no dialogue glyphs or native map actors.",
+  "bgPatternTable": 1,
+  "spritePatternTable": 0,
+  "paletteCodes": [
+	15,
+	40,
+	32,
+	55,
+	15,
+	40,
+	56,
+	44,
+	15,
+	40,
+	56,
+	41,
+	15,
+	32,
+	52,
+	55,
+	15,
+	40,
+	56,
+	38,
+	15,
+	40,
+	56,
+	32,
+	15,
+	43,
+	55,
+	6,
+	15,
+	41,
+	55,
+	20
+  ],
+  "originalGraphicsLoads": [
+	{
+	  "bank16k": 3,
+	  "cpuPointer": 32768,
+	  "sourceOffset": 49168,
+	  "length": 2048,
+	  "ppuAddress": 6144
+	},
+	{
+	  "bank16k": 3,
+	  "cpuPointer": 47104,
+	  "sourceOffset": 63504,
+	  "length": 416,
+	  "ppuAddress": 5152
+	},
+	{
+	  "bank16k": 3,
+	  "cpuPointer": 47520,
+	  "sourceOffset": 63920,
+	  "length": 128,
+	  "ppuAddress": 2048
+	}
+  ],
+  "setupCpuBank16k": 13,
+  "setupCpuRange": "967A..96E0",
+  "nameTableSources": [
+	{
+	  "cpuPointer": 38777,
+	  "sourceOffset": 219017
+	},
+	{
+	  "cpuPointer": 38917,
+	  "sourceOffset": 219157
+	}
+  ],
+  "attributesSource": {
+	"cpuPointer": 38737,
+	"sourceOffset": 218977
+  },
+  "spriteLayoutSource": {
+	"cpuPointer": 38712,
+	"sourceOffset": 218952
+  },
+  "matchedReferencePixels": 61440,
+  "exportedPngSha256": "23548359f53eecbd8d65d06c6297b373a9f95c3edf15d4a50730b0d3c364a6b0",
+  "scope": "Offline original scene decoding only. No ROM edits, invented map coordinates, or runtime emulator. Runtime transition integration is owned by the parent task."
+}

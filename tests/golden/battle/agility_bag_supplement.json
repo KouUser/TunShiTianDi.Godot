@@ -1,0 +1,467 @@
+{
+  "scope": "Additional bounded original E723..E780/C15F CPU data fixtures; no Unity run or ROM-file/code mutation. For wrap cases only raw9 in private mapped memory is explicitly200.21 at ninth byte belongs to the next physical bag.",
+  "sourceRomSha256": "d3b1eaf05069ab82796b66593f7d0b2fe6bf888718fcfa00bf527270d4df9e2e",
+  "cases": [
+    {
+      "label": "exact21-at-0",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        33,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 286
+    },
+    {
+      "label": "exact21-at-1",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        33,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 293
+    },
+    {
+      "label": "exact21-at-2",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        33,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 300
+    },
+    {
+      "label": "exact21-at-3",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        33,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 307
+    },
+    {
+      "label": "exact21-at-4",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        33,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 314
+    },
+    {
+      "label": "exact21-at-5",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        33,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 321
+    },
+    {
+      "label": "exact21-at-6",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        33,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 328
+    },
+    {
+      "label": "exact21-at-7",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        33
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 335
+    },
+    {
+      "label": "duplicate21-once",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        33,
+        33,
+        33,
+        33,
+        33,
+        33,
+        33,
+        33
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 201,
+      "instructions": 286
+    },
+    {
+      "label": "equipped-A1-is-not21",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        161,
+        161,
+        161,
+        161,
+        161,
+        161,
+        161,
+        161
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 134,
+      "instructions": 334
+    },
+    {
+      "label": "21-ninth-byte-is-next-bag",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        33
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 134,
+      "instructions": 334
+    },
+    {
+      "label": "growth-low-byte-wrap",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 200,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": 200,
+      "actual61b4": 144,
+      "instructions": 334
+    },
+    {
+      "label": "growth-wrap-then-horse",
+      "id": 215,
+      "storyPhase": 8,
+      "physicalSlot": 0,
+      "raw9": 200,
+      "physicalBytes": [
+        33,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": 200,
+      "actual61b4": 216,
+      "instructions": 286
+    },
+    {
+      "label": "enemy-physical7-shared6138",
+      "id": 65,
+      "storyPhase": 8,
+      "physicalSlot": 7,
+      "raw9": 76,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        33
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 228,
+      "instructions": 367
+    },
+    {
+      "label": "D7-story-2",
+      "id": 215,
+      "storyPhase": 2,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 83,
+      "instructions": 334
+    },
+    {
+      "label": "D7-story-3",
+      "id": 215,
+      "storyPhase": 3,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 100,
+      "instructions": 334
+    },
+    {
+      "label": "D7-story-4",
+      "id": 215,
+      "storyPhase": 4,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 117,
+      "instructions": 335
+    },
+    {
+      "label": "D7-story-5",
+      "id": 215,
+      "storyPhase": 5,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 127,
+      "instructions": 336
+    },
+    {
+      "label": "D7-story-7",
+      "id": 215,
+      "storyPhase": 7,
+      "physicalSlot": 0,
+      "raw9": 67,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 134,
+      "instructions": 334
+    },
+    {
+      "label": "additional-whitelist-0x9d",
+      "id": 157,
+      "storyPhase": 6,
+      "physicalSlot": 0,
+      "raw9": 72,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 151,
+      "instructions": 352
+    },
+    {
+      "label": "additional-whitelist-0xac",
+      "id": 172,
+      "storyPhase": 6,
+      "physicalSlot": 0,
+      "raw9": 98,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 205,
+      "instructions": 350
+    },
+    {
+      "label": "additional-whitelist-0xad",
+      "id": 173,
+      "storyPhase": 6,
+      "physicalSlot": 0,
+      "raw9": 100,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 209,
+      "instructions": 346
+    },
+    {
+      "label": "additional-whitelist-0xb0",
+      "id": 176,
+      "storyPhase": 6,
+      "physicalSlot": 0,
+      "raw9": 88,
+      "physicalBytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "explicitRaw9Override": null,
+      "actual61b4": 184,
+      "instructions": 343
+    }
+  ]
+}

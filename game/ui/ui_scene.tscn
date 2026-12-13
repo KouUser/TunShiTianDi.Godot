@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/ui/ui_scene.gd" id="1_ui"]
+[ext_resource type="PackedScene" path="res://game/ui/menu.tscn" id="Menu"]
+[ext_resource type="PackedScene" path="res://game/ui/dialogue_box.tscn" id="DialogueBox"]
+[ext_resource type="PackedScene" path="res://game/ui/shop.tscn" id="Shop"]
+[ext_resource type="PackedScene" path="res://game/ui/records.tscn" id="Records"]
+[ext_resource type="PackedScene" path="res://game/ui/officer_sheet.tscn" id="OfficerSheet"]
+[ext_resource type="PackedScene" path="res://game/ui/battle_hud.tscn" id="BattleHud"]
+[ext_resource type="PackedScene" path="res://game/ui/event_windows.tscn" id="EventWindows"]
+
+[node name="UiControls" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_ui")
+
+[node name="Menu" parent="." instance=ExtResource("Menu")]
+visible = false
+
+[node name="DialogueBox" parent="." instance=ExtResource("DialogueBox")]
+visible = false
+
+[node name="Shop" parent="." instance=ExtResource("Shop")]
+visible = false
+
+[node name="Records" parent="." instance=ExtResource("Records")]
+visible = false
+
+[node name="OfficerSheet" parent="." instance=ExtResource("OfficerSheet")]
+visible = false
+
+[node name="BattleHud" parent="." instance=ExtResource("BattleHud")]
+visible = false
+
+[node name="EventWindows" parent="." instance=ExtResource("EventWindows")]
+visible = false

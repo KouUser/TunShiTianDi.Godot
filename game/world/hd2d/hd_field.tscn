@@ -1,0 +1,142 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/world/hd2d/hd_field.gd" id="1_stage"]
+[ext_resource type="Shader" path="res://game/world/hd2d/landscape.gdshader" id="2_land"]
+[ext_resource type="Shader" path="res://game/world/hd2d/contact.gdshader" id="3_shadow"]
+[ext_resource type="Shader" path="res://game/world/hd2d/petals.gdshader" id="4_petals"]
+[ext_resource type="Script" path="res://game/world/hd2d/hd_lighting.gd" id="5_lights"]
+[ext_resource type="Texture2D" path="res://assets/tilesets/scenery_cutouts.png" id="6_cutouts"]
+[ext_resource type="Script" path="res://game/world/hd2d/hd_atmosphere.gd" id="7_air"]
+[ext_resource type="Shader" path="res://game/world/hd2d/drift.gdshader" id="8_drift"]
+[ext_resource type="Shader" path="res://game/world/hd2d/sunbeams.gdshader" id="9_rays"]
+
+[sub_resource type="Environment" id="Day"]
+background_mode = 1
+background_color = Color(0.05, 0.07, 0.11, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.81, 1, 1)
+ambient_light_energy = 0.64
+reflected_light_source = 1
+tonemap_mode = 3
+tonemap_exposure = 0.91
+tonemap_white = 3.0
+glow_enabled = true
+glow_intensity = 0.36
+glow_blend_mode = 0
+glow_hdr_threshold = 1.05
+
+[sub_resource type="CameraAttributesPractical" id="Focus"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 36.5
+dof_blur_far_transition = 4.0
+dof_blur_near_enabled = true
+dof_blur_near_distance = 26.6
+dof_blur_near_transition = 4.2
+dof_blur_amount = 0.095
+
+[sub_resource type="PlaneMesh" id="Floor"]
+size = Vector2(1, 1)
+
+[sub_resource type="ShaderMaterial" id="Land"]
+resource_local_to_scene = true
+shader = ExtResource("2_land")
+shader_parameter/scenery_atlas = ExtResource("6_cutouts")
+
+[sub_resource type="ShaderMaterial" id="Contact"]
+shader = ExtResource("3_shadow")
+render_priority = -5
+
+[sub_resource type="PlaneMesh" id="Foot"]
+material = SubResource("Contact")
+size = Vector2(1.38, 0.62)
+
+[sub_resource type="ShaderMaterial" id="Petals"]
+resource_local_to_scene = true
+shader = ExtResource("4_petals")
+
+[sub_resource type="QuadMesh" id="Quad"]
+size = Vector2(1, 1)
+
+[sub_resource type="MultiMesh" id="Motes"]
+resource_local_to_scene = true
+transform_format = 1
+mesh = SubResource("Quad")
+
+[sub_resource type="ShaderMaterial" id="Drift"]
+resource_local_to_scene = true
+shader = ExtResource("8_drift")
+
+[sub_resource type="ShaderMaterial" id="Sunbeams"]
+resource_local_to_scene = true
+render_priority = -1
+shader = ExtResource("9_rays")
+
+[node name="HdField" type="SubViewport"]
+own_world_3d = true
+size = Vector2i(1024, 960)
+render_target_update_mode = 0
+positional_shadow_atlas_size = 0
+script = ExtResource("1_stage")
+
+[node name="Stage" type="Node3D" parent="."]
+
+[node name="Daylight" type="WorldEnvironment" parent="Stage"]
+environment = SubResource("Day")
+
+[node name="Sun" type="DirectionalLight3D" parent="Stage"]
+rotation_degrees = Vector3(-51, -69, 0)
+light_color = Color(1, 0.898, 0.743, 1)
+light_energy = 1.29
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.6
+shadow_blur = 1.8
+directional_shadow_mode = 0
+directional_shadow_max_distance = 50.0
+sky_mode = 1
+
+[node name="Ground" type="MeshInstance3D" parent="Stage"]
+material_override = SubResource("Land")
+cast_shadow = 0
+mesh = SubResource("Floor")
+
+[node name="Scenery" type="MeshInstance3D" parent="Stage"]
+
+[node name="Petals" type="MultiMeshInstance3D" parent="Stage"]
+material_override = SubResource("Petals")
+cast_shadow = 0
+extra_cull_margin = 4.0
+
+[node name="Actors" type="Node3D" parent="Stage"]
+
+[node name="Lighting" type="Node3D" parent="Stage"]
+script = ExtResource("5_lights")
+
+[node name="Contact" type="MeshInstance3D" parent="Stage"]
+visible = false
+cast_shadow = 0
+mesh = SubResource("Foot")
+
+[node name="Camera" type="Camera3D" parent="Stage"]
+projection = 1
+size = 15.0
+attributes = SubResource("Focus")
+current = true
+near = 0.1
+far = 64.0
+
+[node name="Atmosphere" type="Node3D" parent="Stage/Camera"]
+visible = false
+position = Vector3(0, 0, -32)
+script = ExtResource("7_air")
+
+[node name="Drift" type="MultiMeshInstance3D" parent="Stage/Camera/Atmosphere"]
+cast_shadow = 0
+material_override = SubResource("Drift")
+multimesh = SubResource("Motes")
+
+[node name="Sunbeams" type="MeshInstance3D" parent="Stage/Camera/Atmosphere"]
+visible = false
+cast_shadow = 0
+material_override = SubResource("Sunbeams")
+mesh = SubResource("Quad")

@@ -1,0 +1,558 @@
+extends SceneTree
+
+const RomDatabaseScript := preload("res://game/data/rom_database.gd")
+const GameStateScript := preload("res://game/state/game_state.gd")
+const Types := preload("res://game/battle/battle_types.gd")
+const BR := preload("res://game/battle/battle_rules.gd")
+const ENG := preload("res://game/battle/battle_engine.gd")
+const SC := preload("res://game/battle/soldier_count.gd")
+const AM := preload("res://game/battle/battle_aftermath.gd")
+const SPD := preload("res://game/battle/battle_speed_rules.gd")
+const BL := preload("res://game/battle/battle_loadout.gd")
+const EN := preload("res://game/world/encounter_rules.gd")
+const OP := preload("res://game/state/progression.gd")
+const LUQ := preload("res://game/battle/level_up_sequence.gd")
+const SW := preload("res://game/data/sanguowai_tactics.gd")
+const FR := preload("res://game/battle/formation_rules.gd")
+const DEP := preload("res://tests/unit/battle/deployment_selfcheck.gd")
+
+const GOLD := "res://tests/golden/battle/"
+# ERRATUM.md（Agility20261118）：仅用户指定 d3b1… ROM 的 36 行为有效速度 oracle。
+const D3B_SHA := "d3b1eaf05069ab82796b66593f7d0b2fe6bf888718fcfa00bf527270d4df9e2e"
+
+var _diffs: int = 0
+var _checks: int = 0
+
+
+func _ok(cond: bool, label: String) -> bool:
+	_checks += 1
+	if not cond:
+		_diffs += 1
+		printerr("DIFF " + label)
+	return cond
+
+
+func _load_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		_ok(false, "golden file missing: " + path)
+		return null
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		_ok(false, "cannot open golden file: " + path)
+		return null
+	var txt: String = f.get_as_text()
+	f.close()
+	var parsed: Variant = JSON.parse_string(txt)
+	if parsed == null:
+		_ok(false, "JSON parse failed: " + path)
+		return null
+	return parsed
+
+
+func _initialize() -> void:
+	var db = RomDatabaseScript.load_data()
+	_ok(db != null, "RomDatabase.Load() != null")
+	if db == null:
+		_finish()
+		return
+
+	_check_battle_speed(db)
+	_check_damage()
+	_check_tactics()
+	_check_soldiers()
+	_check_rewards()
+	_check_defeat()
+
+	_ok(SC.decode(1) == 100 and SC.decode(0x40) == 2024 and SC.enemy(0x7f) == 40972,
+			"Original soldier table decoding failed.")
+	_ok(OP.level_for_experience(19) == 1 and OP.level_for_experience(20) == 2,
+			"Original experience threshold boundary failed.")
+
+	_ok(EN.chapter_at_world_position(311, 121) == 1
+			and EN.resolve_battle_chapter(4, 311, 121, 1) == 4,
+			"Original world-map rank/indoor preservation failed.")
+
+	_ok(BR.retreat_threshold(true, 1) == 4 and BR.retreat_threshold(false, 1) == 30
+			and BR.retreat_threshold(false, 2) == 27 and BR.retreat_threshold(false, 4) == 24
+			and BR.retreat_threshold(false, 8) == 20,
+			"Original retreat thresholds failed.")
+
+	_ok(BL.strategy_points_after_appointment(255, 10, 3) == 7
+			and BL.strategy_points_after_appointment(128, 10, 7) == 0,
+			"Appointing a strategist reset already spent TP.")
+
+	var grass: int = 0
+	var hill: int = 0
+	for a in range(256):
+		for b in range(256):
+			if EN.should_encounter(2, a, b):
+				grass += 1
+			if EN.should_encounter(4, a, b):
+				hill += 1
+	_ok(grass == 2048 and hill == 8192 and not EN.should_encounter(2, 0, 0, 0, 0, true),
+			"Original terrain mask probabilities failed. grass=%d hill=%d" % [grass, hill])
+
+	var strong = Types.BattleUnit.new()
+	strong.name = "Hero"
+	strong.strength = 255
+	strong.intelligence = 255
+	strong.agility = 255
+	strong.weapon_index = 19
+	strong.soldiers = 10000
+	strong.max_soldiers = 10000
+	var weak = Types.BattleUnit.new()
+	weak.name = "Enemy"
+	weak.strength = 1
+	weak.agility = 1
+	weak.soldiers = 1
+	weak.max_soldiers = 1
+	var battle = ENG.new([strong], [weak], 37)
+	var turn = battle.auto_attack_round()
+	_ok(turn.outcome == Types.BattleOutcome.VICTORY and weak.soldiers == 0
+			and turn.logs.size() > 0,
+			"Native battle victory / casualty outcome failed.")
+
+	var runner = Types.BattleUnit.new()
+	runner.name = "Runner"
+	runner.strength = 255
+	runner.agility = 255
+	runner.soldiers = 100
+	runner.max_soldiers = 100
+	var guard = Types.BattleUnit.new()
+	guard.name = "Guard"
+	guard.strength = 1
+	guard.agility = 1
+	guard.soldiers = 100
+	guard.max_soldiers = 100
+	var no_retreat = ENG.new([runner], [guard], 37)
+	no_retreat.allow_retreat = false
+	no_retreat.queue_command(0, Types.BattleCommand.retreat())
+	var retreat_round = no_retreat.advance_round()
+	var retreated: bool = false
+	for ev in retreat_round.events:
+		if ev.side == 0 and ev.amount > 0:
+			retreated = true
+	_ok(not retreated, "Failed party retreat did not consume the allied round.")
+	_ok(guard.soldiers == 100 and not runner.defending,
+			"Failed retreat gained a defense bonus.")
+
+	_check_database_dependent(db)
+
+	_finish()
+
+
+func _check_battle_speed(db) -> void:
+	var base: int = _diffs
+	var kept: int = 0
+	var doc = _load_json(GOLD + "agility_evidence.json")
+	if doc != null:
+		var rows = doc.get("cases", [])
+		for row in rows:
+			if String(row.get("romSha256", "")) != D3B_SHA:
+				continue  # ERRATUM：2d31… 重定位跳板行，非有效 oracle。
+			kept += 1
+			var bag: Array = [0, 0, 0, 0, 0, 0, 0, 0]
+			if bool(row.get("horseExact21", false)):
+				bag[7] = 0x21
+			var actual: int = SPD.resolve(int(row.get("id", 0)), int(row.get("raw9", 0)),
+					int(row.get("storyPhase", 0)), bag)
+			_ok(actual == int(row.get("actual61b4", -1)),
+					"Original d3b E711 speed observation failed: id=%d phase=%d raw9=%d horse=%s got %d want %d" % [
+						int(row.get("id", 0)), int(row.get("storyPhase", 0)), int(row.get("raw9", 0)),
+						str(row.get("horseExact21", false)), actual, int(row.get("actual61b4", -1))])
+	_ok(kept == 36, "Agility evidence: expect 36 valid d3b1 rows, kept %d" % kept)
+
+	var kept2: int = 0
+	var doc2 = _load_json(GOLD + "agility_bag_supplement.json")
+	if doc2 != null:
+		_ok(String(doc2.get("sourceRomSha256", "")) == D3B_SHA,
+				"bag-supplement sourceRomSha256 must be d3b1 fixture")
+		for row in doc2.get("cases", []):
+			kept2 += 1
+			var bag2: Array = []
+			for b in row.get("physicalBytes", []):
+				bag2.append(int(b))
+			var actual2: int = SPD.resolve(int(row.get("id", 0)), int(row.get("raw9", 0)),
+					int(row.get("storyPhase", 0)), bag2)
+			_ok(actual2 == int(row.get("actual61b4", -1)),
+					"Original21 physical bag boundary failed: %s got %d want %d" % [
+						String(row.get("label", "?")), actual2, int(row.get("actual61b4", -1))])
+	_ok(kept2 == 23, "bag-supplement: expect 23 cases, kept %d" % kept2)
+	print("TD speed: evidence=%d + bag-supplement=%d cases, %d diffs" % [kept, kept2, _diffs - base])
+
+	# 敌方 shared 物理包）。逐行照搬。
+	var state = GameStateScript.new_game(true)
+	state.story_phase = 8
+	var member = state.member(0xA9)
+	var raw: int = db.character(member.id).agility
+	_ok(raw == 170 and BL.from_character(db, member.id, 50).agility == raw
+			and BL.from_party(db, state, member).agility == raw,
+			"Guan Yu should retain his reference speed across story phases.")
+	member.inventory.append(0x21)
+	member.soldiers = 0
+	member.zero_soldier_alive = false
+	state.strategist_id = member.id
+	var first = BL.from_party(db, state, member)
+	var second = BL.from_party(db, state, member)
+	_ok(first.agility == 255 and second.agility == 255 and first.soldiers == 0
+			and db.character(member.id).agility == raw,
+			"Dead/strategist speed, repeated initialization or source immutability failed.")
+	member.inventory.erase(0x21)
+	member.inventory.append(0xA1)
+	_ok(BL.from_party(db, state, member).agility == raw,
+			"Native bag masked an equipped/high-bit horse into exact21.")
+	# Source physical7 aliases shared6138. These are explicit local
+	# data fixtures, not a valid save migration or granted live item.
+	state.shared_item_slots[7] = 0x21
+	_ok(BL.initial_speed(db, state, 0x41, 7) == 255 and BL.initial_speed(db, state, 0x41, 8) == 172,
+			"Enemy speed used the wrong shared physical bag.")
+	state.shared_item_slots[7] = 0xA1
+	_ok(BL.initial_speed(db, state, 0x41, 7) == 172,
+			"Enemy shared bag did not compare exact21.")
+
+
+func _check_damage() -> void:
+	var base: int = _diffs
+	var doc = _load_json(GOLD + "original_damage_cases.json")
+	if doc == null:
+		return
+	var rows = doc.get("rows", [])
+	var i: int = 0
+	for row in rows:
+		var input = row.get("input", {})
+		var actor = Types.BattleUnit.new()
+		actor.strength = int(input.get("strength", 0))
+		actor.intelligence = int(input.get("intelligence", 0))
+		actor.soldiers = int(input.get("soldiers", 0))
+		actor.max_soldiers = actor.soldiers
+		actor.weapon_index = int(input.get("weaponIndex", 0))
+		var target = Types.BattleUnit.new()
+		target.soldiers = 65535
+		target.max_soldiers = 65535
+		target.defense = int(input.get("defense", 0))
+		target.defending = bool(input.get("defend", false))
+		var actual: int = BR.physical_damage(actor, target,
+				int(input.get("varianceIndex", 0)), bool(input.get("critical", false)),
+				ENG.castle_factor(int(input.get("fixedBattleId", -1))),
+				bool(input.get("guard", false)), bool(input.get("doubled", false)))
+		_ok(actual == int(row.get("expected", -1)),
+				"Original ROM damage fixture %d: got %d want %d (%s)" % [
+					i, actual, int(row.get("expected", -1)), JSON.stringify(input)])
+		i += 1
+	_ok(i == 276, "damage rows: expect 276, got %d" % i)
+	print("TD damage: %d cases, %d diffs" % [i, _diffs - base])
+
+
+func _check_tactics() -> void:
+	var base: int = _diffs
+	var doc = _load_json(GOLD + "original_tactic_cases.json")
+	if doc == null:
+		return
+	var rows = doc.get("rows", [])
+	var i: int = 0
+	for row in rows:
+		var input = row.get("input", {})
+		var actual: int = BR.tactic_damage(int(row.get("power", 0)), int(input.get("ability", 0)),
+				int(input.get("varianceIndex", 0)), bool(input.get("protection", false)),
+				bool(input.get("defend", false)), bool(input.get("guard", false)))
+		_ok(actual == int(row.get("expected", -1)),
+				"Original ROM tactic fixture %d: got %d want %d (%s)" % [
+					i, actual, int(row.get("expected", -1)), JSON.stringify(input)])
+		i += 1
+	_ok(i == 322, "tactic rows: expect 322, got %d" % i)
+	print("TD tactic: %d cases, %d diffs" % [i, _diffs - base])
+
+
+func _check_soldiers() -> void:
+	var base: int = _diffs
+	var doc = _load_json(GOLD + "original_soldier_cases.json")
+	if doc == null:
+		return
+	var rows = doc.get("rows", [])
+	var i: int = 0
+	for row in rows:
+		var code: int = int(row.get("code", 0))
+		var level: int = int(row.get("level", 1))
+		var actual: int = SC.decode(code, level)
+		_ok(actual == int(row.get("expected", -1)),
+				"Original soldier growth fixture %d: code=%d level=%d got %d want %d" % [
+					i, code, level, actual, int(row.get("expected", -1))])
+		i += 1
+	_ok(i == 50, "soldier rows: expect 50, got %d" % i)
+	print("TD soldier growth: %d cases, %d diffs" % [i, _diffs - base])
+
+
+func _check_rewards() -> void:
+	var base: int = _diffs
+	var doc = _load_json(GOLD + "original_reward_cases.json")
+	if doc == null:
+		return
+	var rows = doc.get("rows", [])
+	var i: int = 0
+	for row in rows:
+		var units: Array = []
+		var triples = row.get("units", [])
+		for j in range(triples.size()):
+			var triple = triples[j]
+			if int(triple[2]) > 0:
+				var u = Types.BattleUnit.new()
+				# 但保持逐字段一致。
+				u.id = 4 + 3 * j
+				u.strength = int(triple[0])
+				u.intelligence = int(triple[1])
+				u.soldiers = int(triple[2])
+				u.max_soldiers = int(triple[2])
+				units.append(u)
+		if units.is_empty():
+			_ok(false, "reward fixture %d: no enemy units in json row" % i)
+			i += 1
+			continue
+		var ally = Types.BattleUnit.new()
+		ally.soldiers = 100
+		ally.max_soldiers = 100
+		var engine = ENG.new([ally], units)
+		engine.chapter = int(row.get("chapter", 0))
+		engine.is_fixed_battle = bool(row.get("fixed", false))
+		var kind: String = String(row.get("kind", "xp"))
+		var actual: int = 0
+		if kind == "xp":
+			actual = engine.experience_reward()
+		elif kind == "gold":
+			actual = engine.gold_reward()
+		elif kind == "food":
+			actual = engine.food_reward()
+		else:
+			_ok(false, "reward fixture %d: unknown kind %s" % [i, kind])
+			i += 1
+			continue
+		_ok(actual == int(row.get("expected", -1)),
+				"Original reward observation failed: fixture %d kind=%s got %d want %d" % [
+					i, kind, actual, int(row.get("expected", -1))])
+		i += 1
+	_ok(i == 144, "reward rows: expect 144, got %d" % i)
+	print("TD reward: %d cases, %d diffs" % [i, _diffs - base])
+
+
+func _check_defeat() -> void:
+	var base: int = _diffs
+	var doc = _load_json(GOLD + "original_defeat_cases.json")
+	if doc == null:
+		return
+	var rows = doc.get("rows", [])
+	var i: int = 0
+	for row in rows:
+		var id: int = int(row.get("id", 0))
+		var cur: int = int(row.get("current", 0))
+		var max_s: int = int(row.get("maximum", 0))
+		var actual: int = AM.soldiers_after_defeat(id, cur, max_s)
+		_ok(actual == int(row.get("expected", -1)),
+				"Original protected-character defeat recovery failed: fixture %d id=%d cur=%d max=%d got %d want %d" % [
+					i, id, cur, max_s, actual, int(row.get("expected", -1))])
+		i += 1
+	_ok(i == 240, "defeat rows: expect 240, got %d" % i)
+	print("TD defeat recovery: %d cases, %d diffs" % [i, _diffs - base])
+
+
+func _check_database_dependent(db) -> void:
+	var base: int = _diffs
+	for chapter in range(1, 9):
+		var candidates = EN.candidate_ids(db, chapter)
+		for cid in candidates:
+			if cid == 0x34 or cid == 0x9e or cid == 0xab or cid == 0xd3:
+				_ok(false, "An unused character entered the original new-game encounter pool: 0x%x ch=%d" % [cid, chapter])
+		var seed_box: Array = [chapter * 719]
+		var party = EN.build_party(db, chapter, 2, seed_box)
+		_ok(party.size() >= 2 and party.size() <= 5,
+				"Original encounter formation size failed: ch=%d size=%d" % [chapter, party.size()])
+		var zero: bool = false
+		for u in party:
+			if u.soldiers <= 0:
+				zero = true
+		_ok(not zero, "Encounter has a zero soldier unit: ch=%d" % chapter)
+
+	var full = BL.available_tactics(db, 0xD5, 50)
+	_ok(full.find(5) >= 0 and full.find(1) < 0
+			and SW.knows_formation(0xD5, 48, FR.FormationId.BAGUA)
+			and not SW.knows_formation(0xD5, 47, FR.FormationId.BAGUA)
+			and BL.available_tactics(db, 0xAA, 50).size() == 0,
+			"FC II officer school, tier replacement or formation unlock failed.")
+
+	var fighter = Types.BattleUnit.new()
+	fighter.name = "SharedStrategistCaster"
+	fighter.strength = 255
+	fighter.intelligence = 7
+	fighter.agility = 255
+	fighter.soldiers = 1
+	fighter.max_soldiers = 1000
+	fighter.weapon_index = 0
+	var foe = Types.BattleUnit.new()
+	foe.name = "Foe"
+	foe.strength = 1
+	foe.agility = 1
+	foe.soldiers = 100
+	foe.max_soldiers = 100
+	var shared = ENG.new([fighter], [foe], 71)
+	shared.database = db
+	shared.allied_sp = 3
+	shared.allied_tactic_ids = [11]
+	shared.queue_command(0, Types.BattleCommand.tactic(11, 0))
+	var shared_turn = shared.advance_round()
+	var healed: bool = false
+	for ev in shared_turn.events:
+		if ev.data_id == 11 and ev.amount < 0:
+			healed = true
+	_ok(healed and shared.allied_sp == 1,
+			"Shared army strategist / SP charging failed.")
+
+	_ok(OP.strategy_point_gain(db, [0xa8], 2, 0) == 3
+			and OP.strategy_point_gain(db, [0xaa], 2, 0) == 0
+			and OP.strategy_point_gain(db, [0xa8], 32, 0) == 3,
+			"Conditional strategy point growth failed.")
+
+	_check_formation_learning(db)
+	_check_seven_star(db)
+
+	var dep = DEP.run(db)
+	for d in dep["detail"]:
+		_ok(false, "deployment: " + String(d))
+	print("TD database-dependent block: %d diffs (incl. deployment %d)" % [_diffs - base, int(dep["diffs"])])
+
+
+func _check_formation_learning(db) -> void:
+	var state = GameStateScript.new_game(true)
+	state.level = 5
+	state.experience = OP.next_level_experience(9)
+	var sequence = LUQ.new(db, state)
+	var learned: Dictionary = {}
+	var repeats: int = 0
+	var guard_count: int = 0
+	while not sequence.finished:
+		guard_count += 1
+		if guard_count > 4000:
+			_ok(false, "formation learning sequence did not finish")
+			break
+		var step = sequence.next()
+		if step == null:
+			_ok(false, "formation learning sequence returned null step")
+			break
+		if step.dialogue_id != 0x02C:
+			continue
+		var skill = db.tactic(step.tactic_id)
+		if skill.category == 4:
+			var key: String = "%d|%d|%d" % [step.actor_id, step.level, skill.sanguowai_id - 0x15]
+			if learned.has(key):
+				repeats += 1
+			learned[key] = true
+	_ok(repeats == 0, "Repeated formation learning notice.")
+	var fid = FR.FormationId
+	var expected_set: Dictionary = {
+		"%d|%d|%d" % [0xA8, 6, fid.CRANE]: true,
+		"%d|%d|%d" % [0xA9, 6, fid.CRANE]: true,
+		"%d|%d|%d" % [0xA8, 10, fid.SQUARE]: true,
+		"%d|%d|%d" % [0xA9, 10, fid.SQUARE]: true,
+	}
+	var same: bool = learned.size() == expected_set.size()
+	if same:
+		for k in learned:
+			if not expected_set.has(k):
+				same = false
+	_ok(sequence.completed_levels == 5 and same,
+			"A consecutive level-up dropped a formation or announced it to the wrong officer. levels=%d learned=%s" % [
+				sequence.completed_levels, str(learned.keys())])
+
+
+static func _seven_star_battle(database, seed: int, defending: bool = false):
+	var user = Types.BattleUnit.new()
+	user.id = 0xa8
+	user.name = "BladeUser"
+	user.strength = 255
+	user.intelligence = 255
+	user.agility = 255
+	user.soldiers = 10000
+	user.max_soldiers = 10000
+	user.inventory.append(0x19)
+	var follower = Types.BattleUnit.new()
+	follower.id = 0xa9
+	follower.name = "Follower"
+	follower.strength = 255
+	follower.agility = 0
+	follower.soldiers = 10000
+	follower.max_soldiers = 10000
+	var lubu = Types.BattleUnit.new()
+	lubu.id = 0xbc
+	lubu.name = "LuBu"
+	lubu.strength = 1
+	lubu.intelligence = 1
+	lubu.agility = 0
+	lubu.soldiers = 1000
+	lubu.max_soldiers = 1000
+	var battle = ENG.new([user, follower], [lubu], seed)
+	battle.database = database
+	battle.queue_command(0, Types.BattleCommand.item(0x19, 0))
+	battle.queue_command(1, Types.BattleCommand.defend() if defending
+			else Types.BattleCommand.attack(0))
+	battle.advance_round()
+	return battle
+
+
+func _check_seven_star(db) -> void:
+	var accepted_seed: int = 0
+	var rejected_seed: int = 0
+	var seed: int = 1
+	while seed <= 128 and (accepted_seed == 0 or rejected_seed == 0):
+		var battle = _seven_star_battle(db, seed)
+		if battle.pending_interaction == null:
+			rejected_seed = seed
+		else:
+			accepted_seed = seed
+		seed += 1
+	_ok(accepted_seed != 0 and rejected_seed != 0,
+			"Seven-Star random offer gate did not cover both branches. accepted=%d rejected=%d" % [
+				accepted_seed, rejected_seed])
+	if accepted_seed == 0 or rejected_seed == 0:
+		return
+	var rejected = _seven_star_battle(db, rejected_seed)
+	_ok(rejected.allies[0].inventory.has(0x19) and rejected.recruited_character_ids.size() == 0,
+			"Rejected Seven-Star offer consumed the blade or recruited LuBu.")
+	for no_stage in range(2):
+		var battle = _seven_star_battle(db, accepted_seed)
+		if no_stage == 1:
+			battle.answer_interaction(true)
+		var result = battle.answer_interaction(false)
+		var attacked: bool = false
+		for ev in result.events:
+			if ev.side == 0 and ev.kind == Types.BattleActionKind.ATTACK:
+				attacked = true
+		_ok(not attacked, "Refused Seven-Star gift did not forfeit remaining allied actions.")
+		_ok(battle.pending_interaction == null and battle.allies[0].inventory.has(0x19)
+				and battle.recruited_character_ids.size() == 0,
+				"Refused Seven-Star dialogue changed recruitment or inventory.")
+	var joined = _seven_star_battle(db, accepted_seed)
+	joined.answer_interaction(true)
+	_ok(joined.pending_interaction != null
+			and joined.pending_interaction.stage == Types.BattleInteractionStage.SEVEN_STAR_JOIN,
+			"Seven-Star offer skipped its second question.")
+	joined.answer_interaction(true)
+	_ok(joined.pending_interaction == null and joined.recruited_character_ids.size() == 1
+			and joined.recruited_character_ids[0] == 0xbc
+			and not joined.allies[0].inventory.has(0x19)
+			and joined.outcome == Types.BattleOutcome.VICTORY,
+			"Two Yes choices failed to recruit LuBu and consume the blade.")
+	var full = _seven_star_battle(db, accepted_seed)
+	full.answer_interaction(true)
+	full.answer_interaction(true, false)
+	_ok(full.recruited_character_ids.size() == 0 and full.allies[0].inventory.has(0x19),
+			"Full party accepted an impossible Seven-Star recruitment.")
+	var no_defense = _seven_star_battle(db, accepted_seed, true)
+	no_defense.answer_interaction(false)
+	_ok(not no_defense.allies[1].defending,
+			"Refused Seven-Star dialogue retained a forfeited defense action.")
+
+
+func _finish() -> void:
+	print("TD golden selfcheck: %d checks, %d diffs" % [_checks, _diffs])
+	if _diffs == 0:
+		print("SMOKE TD OK")
+	else:
+		print("SMOKE TD PARTIAL %d diffs" % _diffs)
+	quit(0)

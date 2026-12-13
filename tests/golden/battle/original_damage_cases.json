@@ -1,0 +1,4787 @@
+{
+  "source": "三国志英杰传(简)[外星科技](JP)[RPG](4Mb).nes",
+  "sourceSha256": "2d31d89989cf0fa69737d39cf83aec49efb1d0e6cd55412015180e9150c35d66",
+  "method": "Run original CPU $97E5 to $9929. Override only variance-table index. No ROM changes. Compare native arithmetic port.",
+  "rows": [
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4810
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4810
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4810
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 26,
+      "actual": 26,
+      "returned": true,
+      "match": true,
+      "instructions": 4841
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 18,
+      "actual": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 4840
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 8,
+      "actual": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 4839
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 374,
+      "actual": 374,
+      "returned": true,
+      "match": true,
+      "instructions": 4885
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4883
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 110,
+      "actual": 110,
+      "returned": true,
+      "match": true,
+      "instructions": 4881
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4810
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4810
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4810
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 26,
+      "actual": 26,
+      "returned": true,
+      "match": true,
+      "instructions": 4841
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 18,
+      "actual": 18,
+      "returned": true,
+      "match": true,
+      "instructions": 4840
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 8,
+      "actual": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 4839
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 374,
+      "actual": 374,
+      "returned": true,
+      "match": true,
+      "instructions": 4885
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1,
+      "actual": 1,
+      "returned": true,
+      "match": true,
+      "instructions": 4883
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 110,
+      "actual": 110,
+      "returned": true,
+      "match": true,
+      "instructions": 4881
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 4,
+      "actual": 4,
+      "returned": true,
+      "match": true,
+      "instructions": 4822
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4822
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4822
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 9,
+      "actual": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 4844
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 7,
+      "actual": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 4844
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4843
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 105,
+      "actual": 105,
+      "returned": true,
+      "match": true,
+      "instructions": 4874
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 72,
+      "actual": 72,
+      "returned": true,
+      "match": true,
+      "instructions": 4872
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 31,
+      "actual": 31,
+      "returned": true,
+      "match": true,
+      "instructions": 4871
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1495,
+      "actual": 1495,
+      "returned": true,
+      "match": true,
+      "instructions": 4887
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4885
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 440,
+      "actual": 440,
+      "returned": true,
+      "match": true,
+      "instructions": 4883
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 4,
+      "actual": 4,
+      "returned": true,
+      "match": true,
+      "instructions": 4823
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4823
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4823
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 9,
+      "actual": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 4845
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 7,
+      "actual": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 4845
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4844
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 105,
+      "actual": 105,
+      "returned": true,
+      "match": true,
+      "instructions": 4875
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 72,
+      "actual": 72,
+      "returned": true,
+      "match": true,
+      "instructions": 4873
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 31,
+      "actual": 31,
+      "returned": true,
+      "match": true,
+      "instructions": 4872
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1495,
+      "actual": 1495,
+      "returned": true,
+      "match": true,
+      "instructions": 4888
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4886
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 99,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 440,
+      "actual": 440,
+      "returned": true,
+      "match": true,
+      "instructions": 4884
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 9,
+      "actual": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 4833
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 7,
+      "actual": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 4833
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4832
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 20,
+      "actual": 20,
+      "returned": true,
+      "match": true,
+      "instructions": 4833
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 14,
+      "actual": 14,
+      "returned": true,
+      "match": true,
+      "instructions": 4833
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 6,
+      "actual": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 4832
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 238,
+      "actual": 238,
+      "returned": true,
+      "match": true,
+      "instructions": 4888
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 4886
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 70,
+      "actual": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 4885
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3362,
+      "actual": 3362,
+      "returned": true,
+      "match": true,
+      "instructions": 4899
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2308,
+      "actual": 2308,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 100,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 989,
+      "actual": 989,
+      "returned": true,
+      "match": true,
+      "instructions": 4893
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 9,
+      "actual": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 4836
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 7,
+      "actual": 7,
+      "returned": true,
+      "match": true,
+      "instructions": 4836
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4835
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 20,
+      "actual": 20,
+      "returned": true,
+      "match": true,
+      "instructions": 4836
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 14,
+      "actual": 14,
+      "returned": true,
+      "match": true,
+      "instructions": 4836
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 6,
+      "actual": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 4835
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 238,
+      "actual": 238,
+      "returned": true,
+      "match": true,
+      "instructions": 4891
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 4889
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 70,
+      "actual": 70,
+      "returned": true,
+      "match": true,
+      "instructions": 4888
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3362,
+      "actual": 3362,
+      "returned": true,
+      "match": true,
+      "instructions": 4902
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2308,
+      "actual": 2308,
+      "returned": true,
+      "match": true,
+      "instructions": 4899
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 999,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 989,
+      "actual": 989,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 17,
+      "actual": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 4835
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 12,
+      "actual": 12,
+      "returned": true,
+      "match": true,
+      "instructions": 4835
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 5,
+      "actual": 5,
+      "returned": true,
+      "match": true,
+      "instructions": 4834
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 36,
+      "actual": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 4866
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 25,
+      "actual": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 4866
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 11,
+      "actual": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 4865
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 422,
+      "actual": 422,
+      "returned": true,
+      "match": true,
+      "instructions": 4918
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 290,
+      "actual": 290,
+      "returned": true,
+      "match": true,
+      "instructions": 4916
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 124,
+      "actual": 124,
+      "returned": true,
+      "match": true,
+      "instructions": 4913
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 5977,
+      "actual": 5977,
+      "returned": true,
+      "match": true,
+      "instructions": 4889
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 6,
+      "actual": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 4887
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1758,
+      "actual": 1758,
+      "returned": true,
+      "match": true,
+      "instructions": 4885
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 17,
+      "actual": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 4840
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 12,
+      "actual": 12,
+      "returned": true,
+      "match": true,
+      "instructions": 4840
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 5,
+      "actual": 5,
+      "returned": true,
+      "match": true,
+      "instructions": 4839
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 36,
+      "actual": 36,
+      "returned": true,
+      "match": true,
+      "instructions": 4871
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 25,
+      "actual": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 4871
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 11,
+      "actual": 11,
+      "returned": true,
+      "match": true,
+      "instructions": 4870
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 422,
+      "actual": 422,
+      "returned": true,
+      "match": true,
+      "instructions": 4923
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 290,
+      "actual": 290,
+      "returned": true,
+      "match": true,
+      "instructions": 4921
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 124,
+      "actual": 124,
+      "returned": true,
+      "match": true,
+      "instructions": 4918
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 5977,
+      "actual": 5977,
+      "returned": true,
+      "match": true,
+      "instructions": 4894
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 6,
+      "actual": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 4892
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 9999,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1758,
+      "actual": 1758,
+      "returned": true,
+      "match": true,
+      "instructions": 4890
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 27,
+      "actual": 27,
+      "returned": true,
+      "match": true,
+      "instructions": 4887
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 19,
+      "actual": 19,
+      "returned": true,
+      "match": true,
+      "instructions": 4886
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 8,
+      "actual": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 4884
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 57,
+      "actual": 57,
+      "returned": true,
+      "match": true,
+      "instructions": 4889
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 39,
+      "actual": 39,
+      "returned": true,
+      "match": true,
+      "instructions": 4887
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 17,
+      "actual": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 4887
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 659,
+      "actual": 659,
+      "returned": true,
+      "match": true,
+      "instructions": 4939
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 452,
+      "actual": 452,
+      "returned": true,
+      "match": true,
+      "instructions": 4937
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 194,
+      "actual": 194,
+      "returned": true,
+      "match": true,
+      "instructions": 4936
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 9339,
+      "actual": 9339,
+      "returned": true,
+      "match": true,
+      "instructions": 4963
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 6409,
+      "actual": 6409,
+      "returned": true,
+      "match": true,
+      "instructions": 4960
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 10000,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2747,
+      "actual": 2747,
+      "returned": true,
+      "match": true,
+      "instructions": 4958
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 0,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 27,
+      "actual": 27,
+      "returned": true,
+      "match": true,
+      "instructions": 4894
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 0,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 19,
+      "actual": 19,
+      "returned": true,
+      "match": true,
+      "instructions": 4893
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 0,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 8,
+      "actual": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 4891
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 1,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 57,
+      "actual": 57,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 1,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 39,
+      "actual": 39,
+      "returned": true,
+      "match": true,
+      "instructions": 4894
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 1,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 17,
+      "actual": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 4894
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 8,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 659,
+      "actual": 659,
+      "returned": true,
+      "match": true,
+      "instructions": 4946
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 452,
+      "actual": 452,
+      "returned": true,
+      "match": true,
+      "instructions": 4944
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 8,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 194,
+      "actual": 194,
+      "returned": true,
+      "match": true,
+      "instructions": 4943
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 19,
+        "defense": 0,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 9339,
+      "actual": 9339,
+      "returned": true,
+      "match": true,
+      "instructions": 4970
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 6409,
+      "actual": 6409,
+      "returned": true,
+      "match": true,
+      "instructions": 4967
+    },
+    {
+      "input": {
+        "strength": 240,
+        "intelligence": 180,
+        "soldiers": 65535,
+        "weaponIndex": 19,
+        "defense": 180,
+        "varianceIndex": 4,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 2747,
+      "actual": 2747,
+      "returned": true,
+      "match": true,
+      "instructions": 4965
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4789
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 2,
+      "actual": 2,
+      "returned": true,
+      "match": true,
+      "instructions": 4792
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 5,
+      "actual": 5,
+      "returned": true,
+      "match": true,
+      "instructions": 4785
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4788
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 12,
+      "actual": 12,
+      "returned": true,
+      "match": true,
+      "instructions": 4800
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 6,
+      "actual": 6,
+      "returned": true,
+      "match": true,
+      "instructions": 4803
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 24,
+      "actual": 24,
+      "returned": true,
+      "match": true,
+      "instructions": 4806
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 12,
+      "actual": 12,
+      "returned": true,
+      "match": true,
+      "instructions": 4809
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 171,
+      "actual": 171,
+      "returned": true,
+      "match": true,
+      "instructions": 4822
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 86,
+      "actual": 86,
+      "returned": true,
+      "match": true,
+      "instructions": 4825
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 349,
+      "actual": 349,
+      "returned": true,
+      "match": true,
+      "instructions": 4839
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 175,
+      "actual": 175,
+      "returned": true,
+      "match": true,
+      "instructions": 4842
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 5,
+      "actual": 5,
+      "returned": true,
+      "match": true,
+      "instructions": 4788
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 3,
+      "actual": 3,
+      "returned": true,
+      "match": true,
+      "instructions": 4791
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 9,
+      "actual": 9,
+      "returned": true,
+      "match": true,
+      "instructions": 4794
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 5,
+      "actual": 5,
+      "returned": true,
+      "match": true,
+      "instructions": 4797
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 24,
+      "actual": 24,
+      "returned": true,
+      "match": true,
+      "instructions": 4818
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 12,
+      "actual": 12,
+      "returned": true,
+      "match": true,
+      "instructions": 4821
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 49,
+      "actual": 49,
+      "returned": true,
+      "match": true,
+      "instructions": 4825
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 25,
+      "actual": 25,
+      "returned": true,
+      "match": true,
+      "instructions": 4828
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 342,
+      "actual": 342,
+      "returned": true,
+      "match": true,
+      "instructions": 4820
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 171,
+      "actual": 171,
+      "returned": true,
+      "match": true,
+      "instructions": 4823
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 698,
+      "actual": 698,
+      "returned": true,
+      "match": true,
+      "instructions": 4837
+    },
+    {
+      "input": {
+        "strength": 20,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 349,
+      "actual": 349,
+      "returned": true,
+      "match": true,
+      "instructions": 4840
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 16,
+      "actual": 16,
+      "returned": true,
+      "match": true,
+      "instructions": 4855
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 8,
+      "actual": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 4858
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 33,
+      "actual": 33,
+      "returned": true,
+      "match": true,
+      "instructions": 4831
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 17,
+      "actual": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 4834
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 42,
+      "actual": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 4870
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 21,
+      "actual": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 4873
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 86,
+      "actual": 86,
+      "returned": true,
+      "match": true,
+      "instructions": 4878
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 43,
+      "actual": 43,
+      "returned": true,
+      "match": true,
+      "instructions": 4881
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 599,
+      "actual": 599,
+      "returned": true,
+      "match": true,
+      "instructions": 4862
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 300,
+      "actual": 300,
+      "returned": true,
+      "match": true,
+      "instructions": 4865
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 1221,
+      "actual": 1221,
+      "returned": true,
+      "match": true,
+      "instructions": 4869
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 611,
+      "actual": 611,
+      "returned": true,
+      "match": true,
+      "instructions": 4872
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 16,
+      "actual": 16,
+      "returned": true,
+      "match": true,
+      "instructions": 4855
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 8,
+      "actual": 8,
+      "returned": true,
+      "match": true,
+      "instructions": 4858
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 33,
+      "actual": 33,
+      "returned": true,
+      "match": true,
+      "instructions": 4831
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 17,
+      "actual": 17,
+      "returned": true,
+      "match": true,
+      "instructions": 4834
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 85,
+      "actual": 85,
+      "returned": true,
+      "match": true,
+      "instructions": 4869
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 43,
+      "actual": 43,
+      "returned": true,
+      "match": true,
+      "instructions": 4872
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 172,
+      "actual": 172,
+      "returned": true,
+      "match": true,
+      "instructions": 4877
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 86,
+      "actual": 86,
+      "returned": true,
+      "match": true,
+      "instructions": 4880
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 1197,
+      "actual": 1197,
+      "returned": true,
+      "match": true,
+      "instructions": 4860
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 599,
+      "actual": 599,
+      "returned": true,
+      "match": true,
+      "instructions": 4863
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 2441,
+      "actual": 2441,
+      "returned": true,
+      "match": true,
+      "instructions": 4867
+    },
+    {
+      "input": {
+        "strength": 70,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 1221,
+      "actual": 1221,
+      "returned": true,
+      "match": true,
+      "instructions": 4870
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 42,
+      "actual": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 4886
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 21,
+      "actual": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 4889
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 86,
+      "actual": 86,
+      "returned": true,
+      "match": true,
+      "instructions": 4894
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 43,
+      "actual": 43,
+      "returned": true,
+      "match": true,
+      "instructions": 4897
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 217,
+      "actual": 217,
+      "returned": true,
+      "match": true,
+      "instructions": 4906
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 109,
+      "actual": 109,
+      "returned": true,
+      "match": true,
+      "instructions": 4909
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 443,
+      "actual": 443,
+      "returned": true,
+      "match": true,
+      "instructions": 4893
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 222,
+      "actual": 222,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3077,
+      "actual": 3077,
+      "returned": true,
+      "match": true,
+      "instructions": 4867
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 1539,
+      "actual": 1539,
+      "returned": true,
+      "match": true,
+      "instructions": 4870
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 6276,
+      "actual": 6276,
+      "returned": true,
+      "match": true,
+      "instructions": 4893
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 7,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 3138,
+      "actual": 3138,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 42,
+      "actual": 42,
+      "returned": true,
+      "match": true,
+      "instructions": 4886
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 21,
+      "actual": 21,
+      "returned": true,
+      "match": true,
+      "instructions": 4889
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 86,
+      "actual": 86,
+      "returned": true,
+      "match": true,
+      "instructions": 4894
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 3,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 43,
+      "actual": 43,
+      "returned": true,
+      "match": true,
+      "instructions": 4897
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 217,
+      "actual": 217,
+      "returned": true,
+      "match": true,
+      "instructions": 4906
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 109,
+      "actual": 109,
+      "returned": true,
+      "match": true,
+      "instructions": 4909
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 443,
+      "actual": 443,
+      "returned": true,
+      "match": true,
+      "instructions": 4893
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 8,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 222,
+      "actual": 222,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": false
+      },
+      "expected": 3077,
+      "actual": 3077,
+      "returned": true,
+      "match": true,
+      "instructions": 4867
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": false,
+        "defend": true
+      },
+      "expected": 1539,
+      "actual": 1539,
+      "returned": true,
+      "match": true,
+      "instructions": 4870
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": false
+      },
+      "expected": 6276,
+      "actual": 6276,
+      "returned": true,
+      "match": true,
+      "instructions": 4893
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 255,
+        "soldiers": 1000,
+        "weaponIndex": 19,
+        "defense": 80,
+        "varianceIndex": 11,
+        "critical": true,
+        "defend": true
+      },
+      "expected": 3138,
+      "actual": 3138,
+      "returned": true,
+      "match": true,
+      "instructions": 4896
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 0
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 1
+      },
+      "expected": 206,
+      "actual": 206,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 2
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 3
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 4
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 5
+      },
+      "expected": 130,
+      "actual": 130,
+      "returned": true,
+      "match": true,
+      "instructions": 5253
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 6
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 7
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 8
+      },
+      "expected": 206,
+      "actual": 206,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 9
+      },
+      "expected": 206,
+      "actual": 206,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 10
+      },
+      "expected": 184,
+      "actual": 184,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 11
+      },
+      "expected": 184,
+      "actual": 184,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 12
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 13
+      },
+      "expected": 184,
+      "actual": 184,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 14
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 15
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 16
+      },
+      "expected": 184,
+      "actual": 184,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 17
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 18
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 19
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 20
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 21
+      },
+      "expected": 184,
+      "actual": 184,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 22
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 23
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 24
+      },
+      "expected": 195,
+      "actual": 195,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 25
+      },
+      "expected": 184,
+      "actual": 184,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 26
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 27
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 28
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 29
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 30
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 31
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 32
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 33
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 34
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 35
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 36
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 37
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 38
+      },
+      "expected": 163,
+      "actual": 163,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 39
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 40
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 41
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 42
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 43
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 44
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 45
+      },
+      "expected": 130,
+      "actual": 130,
+      "returned": true,
+      "match": true,
+      "instructions": 5253
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 46
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 47
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 48
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 49
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 50
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 51
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 52
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 53
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 54
+      },
+      "expected": 173,
+      "actual": 173,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 55
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 56
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 57
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 58
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 59
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 60
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 61
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 62
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 63
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 64
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 65
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 66
+      },
+      "expected": 141,
+      "actual": 141,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 67
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 68
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 69
+      },
+      "expected": 152,
+      "actual": 152,
+      "returned": true,
+      "match": true,
+      "instructions": 5254
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 70
+      },
+      "expected": 130,
+      "actual": 130,
+      "returned": true,
+      "match": true,
+      "instructions": 5253
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 71
+      },
+      "expected": 130,
+      "actual": 130,
+      "returned": true,
+      "match": true,
+      "instructions": 5253
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 72
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 73
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 74
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 75
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 76
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 77
+      },
+      "expected": 130,
+      "actual": 130,
+      "returned": true,
+      "match": true,
+      "instructions": 5253
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 78
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": false,
+        "fixedBattleId": 79
+      },
+      "expected": 216,
+      "actual": 216,
+      "returned": true,
+      "match": true,
+      "instructions": 5255
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": true,
+        "guard": false,
+        "doubled": false
+      },
+      "expected": 109,
+      "actual": 109,
+      "returned": true,
+      "match": true,
+      "instructions": 4922
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": true,
+        "guard": false,
+        "doubled": true
+      },
+      "expected": 217,
+      "actual": 217,
+      "returned": true,
+      "match": true,
+      "instructions": 4924
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": true,
+        "guard": true,
+        "doubled": false
+      },
+      "expected": 55,
+      "actual": 55,
+      "returned": true,
+      "match": true,
+      "instructions": 4925
+    },
+    {
+      "input": {
+        "strength": 180,
+        "intelligence": 20,
+        "soldiers": 1000,
+        "weaponIndex": 7,
+        "defense": 110,
+        "varianceIndex": 0,
+        "critical": false,
+        "defend": true,
+        "guard": true,
+        "doubled": true
+      },
+      "expected": 109,
+      "actual": 109,
+      "returned": true,
+      "match": true,
+      "instructions": 4927
+    }
+  ]
+}

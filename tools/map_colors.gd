@@ -1,0 +1,404 @@
+extends RefCounted
+## 接好山脊、屋檐和水岸后，按材质给原像素分色。仅用于地图烘焙，运行时不逐像素处理。
+## 每个源色的三档颜色依次是受光边、固有色和背光边。角色与界面的色板独立。
+
+enum Scene { FIELD, ROOM, CAVE, HALL, CAMP, TOWN, RUIN, VILLAGE, CELL }
+enum Part { BASE, ROOF, TILE, FACADE, KEEP, RAMPART, GATE, PEAK, PINES, SNOW, PLANK, LOOT, LADDER, TORCH, SOIL }
+const OUTPUT := "res://assets/tilesets/colored/"
+const SIZE := 16
+const STRIDE := SIZE + 2
+const INK := 0x000000
+const WHITE := 0xf8f8f8
+const LIME := 0x75e300
+const LEAF := 0x038c00
+const GOLD := 0xf7b400
+const EARTH := 0xb15400
+const DARK := 0x401800
+const STRAW := 0xffda9a
+const WALL := preload("res://tools/fc2_settlements.gd").WALLS
+
+const PAVING := {
+	0xe7d5c4: [0xe2d7c0, 0xcabea8, 0xa59c91], 0x525252: [0x736765, 0x736765, 0x514b51],
+	WHITE: [0xffebc6, 0xf3dbb4, 0xd3af87], STRAW: [0xffdc94, 0xf1bd79, 0xc78150],
+	GOLD: [0xd6a463, 0xd6a463, 0xcd955e], EARTH: [0xb07b4e, 0xa56b44, 0x885138],
+	DARK: [0x7e5036, 0x6d412f, 0x492c29], 0xff49df: [0xe76a7a, 0xae3549, 0x802746],
+	0xffc3ff: [0xffdaa4, 0xfbbd80, 0xe88861],
+}
+const ROOF := {
+	WHITE: [0xb3dfd2, 0x91ccc7, 0x6aa6b2], GOLD: [0x7298a1, 0x548499, 0x41617a],
+	EARTH: [0x39566a, 0x2b425b, 0x203048],
+}
+const TILE := {
+	WHITE: [0xffd095, 0xf1ac6d, 0xe48951], GOLD: [0xe28247, 0xc36139, 0xa04630],
+	EARTH: [0x934132, 0x79342b, 0x53262a],
+}
+const KEEP := {
+	WHITE: [0xffedb0, 0xffe294, 0xffc058], GOLD: [0xffd667, 0xf5af39, 0xe38231],
+	EARTH: [0xd87b2e, 0xba5a25, 0x903a20],
+}
+const WOOD := {
+	WHITE: [0xffedcb, 0xf9e5bc, 0xdcb187], GOLD: [0xea9d52, 0xd17a39, 0xb74e2a],
+	EARTH: [0xa8442c, 0x87322a, 0x582425], STRAW: [0xe29c55, 0xc47740, 0x914333],
+	DARK: [0x69412d, 0x54352c, 0x392327],
+}
+const RAMPART := {
+	WHITE: [0xd4e3da, 0xbed0cb, 0x98aeaf], 0x18e2e5: [0x91abaf, 0x7f969f, 0x5e7787],
+	0x0072a4: [0x4a6375, 0x42576e, 0x334157],
+}
+const ROCK := {
+	WHITE: [0xd8e3dc, 0xb4c6c5, 0x879eac], 0x525252: [0x718399, 0x596580, 0x46506c],
+	INK: [0x38425d, 0x2b334c, 0x20283f], GOLD: [0xffcc72, 0xe69945, 0xbf6234],
+	EARTH: [0xb96635, 0x914527, 0x602d24],
+}
+const FIELD := {
+	WHITE: [0xffedca, 0xf8deb5, 0xd8b987], 0x525252: [0x758398, 0x44536a, 0x2a344e],
+	STRAW: [0xeecd94, 0xeecd94, 0xd7aa70], EARTH: [0xbd8755, 0x995336, 0x723633],
+	GOLD: [0xe6a654, 0xd28342, 0xb85533],
+}
+const ROOM := {
+	WHITE: [0xffefd3, 0xedcfaa, 0xc39e7d], 0xe7d5c4: [0xeac498, 0xd4a37e, 0xb8805d],
+	0x525252: [0x875241, 0x71493f, 0x503331], 0xffe000: [0xd79c5c, 0xc7884d, 0xa66a40],
+	GOLD: [0xc88754, 0xb47449, 0x95543c], EARTH: [0x995d41, 0x94553c, 0x784034],
+	DARK: [0x653c34, 0x573532, 0x40272c], STRAW: [0xffdb8e, 0xefae58, 0xbe6836],
+	0x00882c: [0x4e887b, 0x3e756e, 0x305964], 0x2eb878: [0x91b9a2, 0x6d9c84, 0x588475],
+	0xff6d47: [0xf19c68, 0xcb5e42, 0x974039], 0xb0ffff: [0xffedcf, 0xe8dac2, 0xb2bfc2],
+	0xff49df: [0xcf7370, 0xad4346, 0x812a35], 0x3cabff: [0x7ec0cb, 0x5396ad, 0x37608a],
+}
+const HALL := {
+	WHITE: [0xfff2d0, 0xe8d6b8, 0xc3a887], 0xc55bff: [0xc6b498, 0xa29b94, 0x787885],
+	0x6b47ff: [0x6e6c7b, 0x4f546e, 0x343e58], 0x00882c: [0x377a75, 0x306d6d, 0x255560],
+	0x2eb878: [0x679887, 0x558c7c, 0x477d74], 0xbc1900: [0xb32a35, 0x9b2132, 0x7f1b2d],
+	0xff49df: [0xc5463c, 0x922131, 0x69192d], 0xffc3ff: [0xffba6d, 0xe76b44, 0xb7322c],
+	GOLD: [0xffce65, 0xe9a445, 0xad592d], STRAW: [0xffeaaf, 0xfac574, 0xe68c3a],
+}
+const CAVE := {
+	0xffe000: [0x9eac94, 0x798f88, 0x5f7475],
+	0x102f00: [0x434b5e, 0x414a5c, 0x3b4355], 0x5b6a00: [0x73798a, 0x5b6779, 0x444959],
+	0x004212: [0x355353, 0x294348, 0x1e333e], 0x00882c: [0x599070, 0x3f7165, 0x305161],
+	0x038c00: [0x6d9567, 0x5e865a, 0x436556], 0xe7d5c4: [0xc4c5c4, 0x9fa5ac, 0x878b9b],
+	GOLD: [0xa7a6ae, 0x868394, 0x63647c], EARTH: [0x68647b, 0x4e4d66, 0x383b54],
+	DARK: [0x36354c, 0x282d42, 0x1e2036], 0xd70a68: [0xe07952, 0xb5463f, 0x83323c],
+}
+const CELL := {
+	GOLD: [0x99a6ac, 0x7e858d, 0x555f71], EARTH: [0x727582, 0x595e71, 0x3c4156],
+	DARK: [0x44495a, 0x3a3f50, 0x2b3044], 0xffe000: [0xb5cad0, 0x8eacb7, 0x718598],
+	WHITE: [0xe4edf1, 0xb3d1df, 0x7e9aae], STRAW: [0xdebd86, 0xa8896f, 0x706060],
+}
+const CAMP := {
+	WHITE: [0xffebbd, 0xf5d7a2, 0xe1ae71], GOLD: [0xd0904b, 0xb4713c, 0x985236],
+	DARK: [0x6b412d, 0x593326, 0x3f2628], EARTH: [0xad734a, 0xad734a, 0xa96945],
+	0x00882c: [0x367572, 0x316666, 0x294b5e], 0x2eb878: [0x689987, 0x599482, 0x497873],
+	0xff49df: [0xba5f47, 0x973d36, 0x732731], 0xffc3ff: [0xeeae73, 0xda835a, 0xbd5744],
+	0xd70a68: [0x802d33, 0x621f2a, 0x4b1b25], 0xf8ed88: [0xffdfa0, 0xf2c07e, 0xd28c47],
+}
+const VILLAGE := {
+	WHITE: [0xffedcd, 0xf6e3c3, 0xdebe9e], STRAW: [0xfacd7e, 0xecad55, 0xc77834],
+	EARTH: [0xb97f51, 0xb97f51, 0xb2784d], GOLD: [0xe7bb77, 0xe7bb77, 0xdeaf6a],
+	DARK: [0x906041, 0x865539, 0x724536],
+}
+const THATCH := {
+	STRAW: [0xf9d58a, 0xe7b057, 0xc08242], EARTH: [0xb06b35, 0x92522f, 0x683a29],
+}
+const HEARTH := {
+	LEAF: [0xffed9c, 0xffcf52, 0xffa730], EARTH: [0xff922d, 0xf45f26, 0xd13a1d],
+	GOLD: [0xffc167, 0xe78337, 0x8a4331],
+}
+const ASH := 0x5b6a00
+const RUIN_GROUND := [0x887567, 0x695955, 0xaa8e72]
+const RUIN := {
+	0x102f00: [0x5b4942, 0x493c3b, 0x382f33], GOLD: [0xc49162, 0xa77450, 0x865e48],
+	INK: [0x362b2a, 0x201e26, 0x17171f], WHITE: [0xd4c09d, 0xb5a48e, 0x8e8177],
+	0xe7d5c4: [0x9d9190, 0x7c7273, 0x625962], 0x525252: [0x534953, 0x443942, 0x302b35],
+}
+const LOOT := {
+	GOLD: [0xffdf7d, 0xe2a047, 0xad5d31], EARTH: [0xbd6639, 0x8f402d, 0x602329],
+	DARK: [0x60352e, 0x462730, 0x261d29], 0xffe000: [0xffec8f, 0xffc146, 0xd87a30],
+	WHITE: [0xfff4d7, 0xe8dbbb, 0xb5aca6], 0x0072a4: [0x5d8799, 0x395e7c, 0x2b365c],
+	0x18e2e5: [0xabe1dc, 0x72b7c1, 0x4494aa],
+}
+
+const PALETTES := [FIELD, ROOM, CAVE, HALL, CAMP, PAVING, RUIN, VILLAGE, CELL]
+var cache := {}
+
+const CAVERNS := preload("res://tools/fc2_caverns.gd")
+
+
+## 拼好的整页和可独立替换的图块共用色表。取一圈邻居，避免在 16 像素格边缘画假接缝。
+func paint(image: Image, place: int, category: int, ids: PackedByteArray, cell := false) -> void:
+	var scene := scene_for(place, category, cell)
+	var margin := TerrainPage.wall_margin(place, category) if place >= 0 else 0
+	var grid := image.get_size() / SIZE
+	var parts := PackedByteArray()
+	parts.resize(grid.x * grid.y)
+	for i in ids.size():
+		parts[i + margin * grid.x] = _part(scene, ids[i])
+	if scene == Scene.CAVE and place >= 0:
+		for tile in HdLighting.torch_positions(ids, grid):
+			parts[tile.y * grid.x + tile.x] = Part.TORCH
+	if scene == Scene.VILLAGE:
+		for i in ids.size():
+			if ids[i] in [0x35, 0x36]:
+				for dx in range(-2, 2):
+					parts[i - grid.x + dx] = Part.ROOF if ids[i] == 0x35 else Part.TILE
+					parts[i + dx] = Part.FACADE
+	if scene == Scene.TOWN and place >= 0:
+		# 殿顶与住宅在布局里共用了几段屋瓦，按殿门回溯整幢楼。
+		for i in ids.size():
+			if ids[i] != 0x31:
+				continue
+			for dy in range(-3, 1):
+				for dx in range(-2, 4):
+					var slot := i + (dy + margin) * grid.x + dx
+					if slot >= 0 and slot < parts.size():
+						parts[slot] = Part.KEEP if dy % 2 != 0 else Part.FACADE
+	image.convert(Image.FORMAT_RGBA8)
+	var padded := Image.create_empty(image.get_width() + 2, image.get_height() + 2, false, Image.FORMAT_RGBA8)
+	padded.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i.ONE)
+	for y in grid.y:
+		for x in grid.x:
+			var profile := scene
+			var part := int(parts[y * grid.x + x])
+			if category == -1:
+				profile = _bank_scene(y)
+				var slot := (y * SIZE - WorldVisualRules.WORLD_SNOW_RIM) + x
+				if slot >= 0 and slot < WorldVisualRules.WORLD_SNOW_TILES.size():
+					profile = Scene.FIELD
+					part = _part(profile, WorldVisualRules.WORLD_SNOW_TILES[slot])
+					if part == Part.BASE:
+						part = Part.SNOW
+			var start := Vector2i(x, y) * SIZE
+			if profile == Scene.TOWN and part == Part.SOIL:
+				profile = Scene.VILLAGE
+				part = Part.BASE
+			var key := Vector2i(profile, part)
+			if not cache.has(key):
+				cache[key] = {}
+			var pieces: Dictionary = cache[key]
+			var source := padded.get_region(Rect2i(start, Vector2i(STRIDE, STRIDE)))
+			if place < 0:
+				_isolate(source, category, y * grid.x + x)
+			var pixels := source.get_data()
+			if not pieces.has(pixels):
+				pieces[pixels] = _tile(source, profile, part)
+			image.blit_rect(pieces[pixels], Rect2i(0, 0, SIZE, SIZE), start)
+
+
+## 独立图块不能读到图集里的其他物件。补景用地表会平铺，按自身首尾取邻色。
+static func _isolate(source: Image, category: int, id: int) -> void:
+	var repeat := (category == Scene.TOWN and id in [0x3a, 0x82, 0x83, 0xb9, 0xba]) \
+			or (category == Scene.FIELD and id in [0x02, 0x54]) \
+			or (category == Scene.CAMP and id == MapSceneryRules.PASS_SOIL)
+	for i in STRIDE:
+		source.set_pixel(i, 0, source.get_pixel(i, SIZE) if repeat else Color.TRANSPARENT)
+		source.set_pixel(i, SIZE + 1, source.get_pixel(i, 1) if repeat else Color.TRANSPARENT)
+		source.set_pixel(0, i, source.get_pixel(SIZE, i) if repeat else Color.TRANSPARENT)
+		source.set_pixel(SIZE + 1, i, source.get_pixel(1, i) if repeat else Color.TRANSPARENT)
+
+
+static func scene_for(place: int, category: int, cell: bool) -> int:
+	if place == 127:
+		return Scene.VILLAGE
+	if place == 17:
+		return Scene.CAVE
+	if cell:
+		return Scene.CELL
+	return category
+
+
+static func _bank_scene(row: int) -> int:
+	match row * 16:
+		WorldVisualRules.CAVE_RIM, WorldVisualRules.EARTH_RIM:
+			return Scene.CAVE
+		WorldVisualRules.VILLAGE_BRIDGE_N, WorldVisualRules.VILLAGE_BRIDGE_S:
+			return Scene.VILLAGE
+		WorldVisualRules.RUINS_RIM:
+			return Scene.RUIN
+		WorldVisualRules.WORLD_RIM, WorldVisualRules.WORLD_SNOW_RIM:
+			return Scene.FIELD
+	return Scene.TOWN
+
+
+static func _part(scene: int, id: int) -> int:
+	if id == 1 and scene in [Scene.ROOM, Scene.CAVE, Scene.CAMP, Scene.HALL]:
+		return Part.LOOT
+	match scene:
+		Scene.FIELD:
+			if id in WorldVisualRules.WORLD_PEAKS:
+				return Part.PEAK
+			if id in [0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x56, 0x57, 0x58, 0x5c]:
+				return Part.GATE
+			if id in [0x06, 0x39, 0x53]:
+				return Part.PINES
+			if id == 0x54:
+				return Part.SNOW
+			if id in [0x0a, 0x0b]:
+				return Part.PLANK
+		Scene.TOWN:
+			if id in WALL:
+				return Part.RAMPART
+			if id in [0x24, 0x25, 0x26, 0xbf, 0xc4]:
+				return Part.ROOF
+			if id in [0x4f, 0x21, 0x22]:
+				return Part.TILE
+			if id in [0x27, 0x2c, 0x2d, 0x2e, 0x35, 0x36, 0xc3]:
+				return Part.FACADE
+			if id in [0x82, 0x83]:
+				return Part.SOIL
+		Scene.VILLAGE:
+			if id == 0x7d:
+				return Part.PLANK
+		Scene.CAVE:
+			if id in CAVERNS.STAIRS:
+				return Part.LADDER
+			if id in HdTerrain.CAVE_FLOOR:
+				return Part.SOIL
+		Scene.CELL, Scene.HALL, Scene.ROOM:
+			if id == 0x03:
+				return Part.LADDER
+	return Part.BASE
+
+
+static func _tile(source: Image, scene: int, part: int) -> Image:
+	var result := source.get_region(Rect2i(1, 1, SIZE, SIZE))
+	var pixels := PackedInt32Array()
+	pixels.resize(STRIDE * STRIDE)
+	var has_ink := false
+	for y in STRIDE:
+		for x in STRIDE:
+			var color := source.get_pixel(x, y)
+			pixels[y * STRIDE + x] = (color.to_rgba32() >> 8) if color.a > 0 else -1
+			if x > 0 and y > 0 and x <= SIZE and y <= SIZE and color == Color.BLACK:
+				has_ink = true
+	# 顶墙和南墙的砖面会向相邻一格延伸。仅墙砖有连续的蓝白配色，水岸有黑色岸影。
+	if scene == Scene.TOWN and not has_ink and pixels.has(WHITE) and pixels.has(0x18e2e5):
+		part = Part.RAMPART
+	for y in SIZE:
+		for x in SIZE:
+			var i := (y + 1) * STRIDE + x + 1
+			var c := pixels[i]
+			if c < 0:
+				continue
+			var n := pixels[i - STRIDE]
+			var s := pixels[i + STRIDE]
+			var w := pixels[i - 1]
+			var e := pixels[i + 1]
+			var rgb := _shade(scene, part, c, n if n >= 0 else c, w if w >= 0 else c,
+					s if s >= 0 else c, e if e >= 0 else c)
+			if rgb != c:
+				result.set_pixel(x, y, Color.hex((rgb << 8) | result.get_pixel(x, y).a8))
+	return result
+
+
+static func _shade(scene: int, part: int, c: int, n: int, w: int, s: int, e: int) -> int:
+	var lit := (n != c and s == c) or (w != c and e == c and n == c)
+	var shade := (s != c and n == c) or (e != c and w == c and s == c)
+	var tone := 0 if lit else (2 if shade else 1)
+	var table: Dictionary = PALETTES[scene]
+	if part == Part.TORCH and HEARTH.has(c):
+		return HEARTH[c][tone]
+	if scene in [Scene.FIELD, Scene.VILLAGE, Scene.TOWN, Scene.CAMP]:
+		if c == LIME or c == LEAF:
+			# 细草点和树梢共用绿色。只有相连的暗色、轮廓和高光参与树叶分色。
+			if part == Part.SNOW or (c == LIME and part != Part.PINES and 0xffffff in [n, w, s, e]):
+				return 0xafc6d6
+			var dark := int(n == LEAF) + int(s == LEAF) + int(w == LEAF) + int(e == LEAF)
+			var edge := INK in [n, w, s, e]
+			if c == LEAF:
+				if not edge and dark == 0 and part != Part.PINES:
+					return 0x779e51
+				return [0x46894e, 0x32724d, 0x235744][tone]
+			if dark >= 2 or edge or part == Part.PINES:
+				return [0xb2ce63, 0x85b743, 0x659e42][tone]
+			return 0x99c661
+		if c == 0xffffff:
+			return 0xe5eff5
+		if scene == Scene.VILLAGE and c in [0xff49df, 0xffc3ff]:
+			if c == 0xffc3ff:
+				return [0xffe5dd, 0xffc7c6, 0xf397a7][tone]
+			return [0xf2849a, 0xdf5e80, 0xae405e][tone]
+	if scene == Scene.FIELD:
+		if part == Part.PEAK:
+			table = ROCK
+		elif part == Part.GATE:
+			if c == WHITE:
+				return [0xe5cea7, 0xc3ae90, 0x988779][tone]
+			if c == 0x525252:
+				return [0x527583, 0x3c576a, 0x2a3e53][tone]
+		elif part == Part.PLANK:
+			table = WOOD
+	if scene == Scene.TOWN:
+		if part == Part.RAMPART:
+			table = RAMPART
+		elif part in [Part.ROOF, Part.TILE, Part.FACADE, Part.KEEP]:
+			# 瓦片外的黄土院落也在建筑格内，只有连续的瓦、梁和檐线才换色。
+			var details := INK in [n, s, w, e] or WHITE in [n, s, w, e]
+			if c == WHITE or details or (c == EARTH and c in [n, s, w, e]):
+				match part:
+					Part.ROOF: table = ROOF
+					Part.TILE: table = TILE
+					Part.FACADE: table = WOOD
+					Part.KEEP: table = KEEP
+	if scene == Scene.RUIN:
+		# 4F 图页的灰土、炭末和焦梁共用一组颜色。孤立的小点属于地面，不参与立体投影。
+		if c == ASH:
+			return RUIN_GROUND[0]
+		var ash := int(n == ASH) + int(s == ASH) + int(w == ASH) + int(e == ASH)
+		if ash >= 3 and c in [INK, 0x102f00, GOLD]:
+			return RUIN_GROUND[2 if c == GOLD else 1]
+	if scene in [Scene.CAMP, Scene.VILLAGE]:
+		# 降低重复地面碎点的对比，只保留相连的深色笔画。
+		var soil := int(n == EARTH) + int(s == EARTH) + int(w == EARTH) + int(e == EARTH)
+		if c in [INK, DARK] and soil >= 3:
+			return 0x975e40 if scene == Scene.VILLAGE else 0x895437
+		if c == GOLD and soil >= 2:
+			return 0xd29b5e if scene == Scene.VILLAGE else 0xc58b53
+		if c == EARTH and n == GOLD and s == GOLD and (w == GOLD or e == GOLD):
+			return 0xc9945b if scene == Scene.VILLAGE else 0xa47451
+		if scene == Scene.VILLAGE:
+			if part in [Part.PLANK, Part.FACADE]:
+				table = WOOD
+			if part == Part.ROOF and (c != EARTH or WHITE in [n, s, e, w] or STRAW in [n, s, e, w] or INK in [n, s, e, w]):
+				if c == STRAW:
+					return 0x7397a5
+				table = ROOF
+			elif part == Part.TILE and (c != EARTH or STRAW in [n, s, e, w]):
+				table = THATCH
+	if scene == Scene.CAVE and part == Part.SOIL:
+		if c == DARK:
+			return 0x504556
+		if c == INK and n in [0x102f00, DARK] and s == n:
+			return 0x30364a
+	if part in [Part.LOOT, Part.LADDER] and LOOT.has(c):
+		table = LOOT
+	if c == INK and not table.has(INK):
+		# 室内画布外侧和门洞仍用纯黑。
+		if scene in [Scene.ROOM, Scene.HALL, Scene.CELL, Scene.CAVE]:
+			return INK
+		return 0x181b29
+	return table[c][tone] if table.has(c) else c
+
+
+## 补景、开箱、剧情变化和动画岸线由独立 TileMapLayer 叠加。源图仍供下次烘焙使用。
+func overlays() -> bool:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT))
+	var files := {WorldVisualRules.RIDGE_ATLAS: Scene.FIELD, WorldVisualRules.SHORE_ATLAS: -1}
+	for category in 7:
+		files[RomArt.MAP_ROOT + "maps_%d.png" % category] = category
+	for path: String in files:
+		var image := Image.new()
+		if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+			push_error("Cannot read " + path)
+			return false
+		var grid := image.get_size() / SIZE
+		var ids := PackedByteArray()
+		var category: int = files[path]
+		if path == WorldVisualRules.RIDGE_ATLAS:
+			ids.resize(grid.x * grid.y)
+			ids.fill(0x09)
+		elif path != WorldVisualRules.SHORE_ATLAS:
+			for i in grid.x * grid.y:
+				ids.append(i)
+		paint(image, -1, category, ids)
+		if image.save_png(OUTPUT + path.get_file()) != OK:
+			return false
+	return true

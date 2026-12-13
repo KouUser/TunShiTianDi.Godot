@@ -1,0 +1,144 @@
+extends RefCounted
+class_name CampaignContracts
+
+
+## The game session owns state; campaign rules only read it and return commands.
+##   HasItem/Flag/IsBattleWon —— 由 GameState 鸭子类型满足。）
+##   HasPhysicalItem/RemovePhysicalItemReverse。）
+
+
+enum CampaignActionKind {
+	SHOW_DIALOGUE = 0,
+	GIVE_GOLD = 1,
+	GIVE_FOOD = 2,
+	JOIN_PARTY = 3,
+	REMOVE_PARTY = 4,
+	GIVE_ITEM = 5,
+	TAKE_ITEM = 6,
+	SET_FLAG = 7,
+	SET_CHAPTER = 8,
+	START_BATTLE = 9,
+	OPEN_SHOP = 10,
+	INN = 11,
+	HEAL_PARTY = 12,
+	SAVE = 13,
+	TELEPORT = 14,
+	WAIT_FRAMES = 15,
+	PROMPT_YES_NO = 16,
+	UNHANDLED = 17,
+	SET_RETURN_POINT = 18,
+	SCALE_PARTY_SOLDIERS = 19,
+	REMOVE_PHYSICAL_SLOT = 20,
+	RECOVER_LIVING_PARTY = 21,
+	SET_EXPERIENCE = 22,
+	OPEN_ROSTER = 23,
+	REMOVE_FROM_FORMATION = 24,
+	OPEN_RECORD_OFFICER = 25,
+	NIGHT_REST = 26,
+	NIGHT_BATTLE_REDRAW = 27,
+	NIGHT_VICTORY_POSITION = 28,
+	NIGHT_VICTORY_STEP = 29,
+	INCREMENT_CITY_BYTE = 30,
+	YUAN_SHANG_DEPARTURE = 31,
+	KONG_MING_PATIENT_WAIT = 32,
+	KONG_MING_WAKE = 33,
+	KONG_MING_RETURN_WAIT = 34,
+	ZHOU_CANG_PASSAGE = 35,
+	OPEN_BOHAI_BRIDGE_PASS = 36,
+	TRY_JOIN_PARTY = 37,
+	RETAIN_NPC_DIALOGUE = 38,
+	TRY_GIVE_ITEM = 39,
+	WAIT_DIALOGUE_INPUT = 40,
+	FLOOD_PLAN = 41,
+	NPC_EXIT = 42,
+	TIMED_DIALOGUE_INPUT = 43,
+	FIELD_QUAKE = 44,
+	GUAN_ZHANG_DEPARTURE = 45,
+	SILVER_KEY = 46,
+}
+
+enum CampaignDepartureInventory { UNEQUIP = 0, PRESERVE = 1 }
+
+
+class CampaignAction extends RefCounted:
+	var kind: int = 0  # CampaignActionKind 标量
+	var id: int = 0
+	var value: int = 0
+	var x: int = 0
+	var y: int = 0
+	var place: int = 0
+	var text = null
+	var complete_callback: int = 0
+	var dialogue_speaker_id: int = -1
+
+	func _init(kind_: int, id_: int = 0, value_: int = 0, text_ = null) -> void:
+		kind = kind_
+		id = id_
+		value = value_
+		text = text_
+
+
+class CampaignFlags extends RefCounted:
+	const STARTING_GIFT: int = 0xA1A0
+	const TAO_QIAN_SUCCESSION: int = 0xA279
+	const XUZHOU_ENVOY_PRESENTED: int = 0xA300
+	const YUAN_SHU_COMMISSION: int = 0xA569
+	const KONG_MING_FIRST_VISIT: int = 0xAABB
+	const KONG_MING_SECOND_VISIT: int = 0xAAD7
+	const KONG_MING_JOINED: int = 0xAA39
+
+	static func place_changed(place: int) -> int:
+		return 0x6700 + (place & 127)
+
+	static func place_entered(place: int) -> int:
+		return ((0x6700 + (place & 127)) << 8) | 2
+
+	static func place_exited(place: int) -> int:
+		return ((0x6700 + (place & 127)) << 8) | 4
+
+	static func story_bit(bit: int) -> int:
+		return 0x10000 + bit
+
+	static func npc_consumed(place: int, slot: int) -> int:
+		return 0x30000 + (place & 127) * 16 + slot
+
+	static func npc_spoken(place: int, slot: int) -> int:
+		return 0x40000 + (place & 127) * 16 + slot
+
+	static func map_variant(slot: int) -> int:
+		return 0x6570 + slot
+
+	static func general_available(id: int) -> int:
+		return 0x6300 + id
+
+
+## Ported from bank 0D $9587-$95F3 and its $96F3-$9737 data, not guessed defaults.
+class InitialGameSetup extends RefCounted:
+	const SPAWN_X: int = 454
+	const SPAWN_Y: int = 18
+	const SPAWN_PLACE: int = 0x05
+	const SPAWN_DIRECTION: int = 0
+	const CHAPTER: int = 0
+	const LEVEL: int = 1
+	const GOLD: int = 0
+	const FOOD: int = 0
+	const SP: int = 0
+	const MAXIMUM_SP: int = 10
+	const PARTY_IDS: Array = [0xA8, 0xA9, 0xAA]
+
+	static func soldiers_for(id: int) -> int:
+		return 314 if id == 0xA8 else 100
+
+	static func inventory_for(id: int) -> Array:
+		return [0x41, 0x40 if id == 0xA8 else 0x59]
+
+	static func opening(split_house_continuation: bool = false) -> Array:
+		var actions: Array = [
+			CampaignAction.new(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x080),
+			CampaignAction.new(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x081),
+		]
+		# The selected translation splits the old combined house text at
+		# F9/F12D. Keep its visible continuation without executing font code.
+		if split_house_continuation:
+			actions.append(CampaignAction.new(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x082))
+		return actions

@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/battle/battle_unit.gd" id="1_unit"]
+[ext_resource type="PackedScene" path="res://game/world/field_actor.tscn" id="2_body"]
+[ext_resource type="Script" path="res://game/ui/hud_section.gd" id="3_section"]
+[ext_resource type="Theme" path="res://assets/ui/game_theme.tres" id="4_theme"]
+[ext_resource type="Texture2D" path="res://assets/resources/Presentation/NostalgicUi/HpBar.png" id="5_gauge"]
+[ext_resource type="Shader" path="res://game/battle/health_bar.gdshader" id="6_color"]
+
+[sub_resource type="AtlasTexture" id="Atlas_hp"]
+resource_local_to_scene = true
+atlas = ExtResource("5_gauge")
+region = Rect2(158, 3, 157, 21)
+
+[sub_resource type="ShaderMaterial" id="Shader_hp"]
+shader = ExtResource("6_color")
+
+[node name="BattleUnit" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_unit")
+
+[node name="Body" parent="." instance=ExtResource("2_body")]
+position = Vector2(88, 9)
+animation = &"side"
+flip_h = true
+
+[node name="Readout" type="Control" parent="."]
+mouse_filter = 2
+theme = ExtResource("4_theme")
+script = ExtResource("3_section")
+
+[node name="OfficerName" type="Label" parent="Readout"]
+offset_right = 48.0
+offset_bottom = 14.0
+text = "刘备"
+
+[node name="TroopCount" type="Label" parent="Readout"]
+offset_top = 15.0
+offset_right = 48.0
+offset_bottom = 28.0
+theme_override_font_sizes/font_size = 9
+text = "250"
+
+[node name="Health" type="TextureProgressBar" parent="."]
+material = SubResource("Shader_hp")
+offset_left = 98.0
+offset_top = 19.0
+offset_right = 255.0
+offset_bottom = 40.0
+scale = Vector2(-0.318471, 0.238095)
+value = 75.0
+texture_progress = SubResource("Atlas_hp")

@@ -1,0 +1,97 @@
+[gd_scene load_steps=5 format=3 uid="uid://c1titlescene0"]
+
+[ext_resource type="Script" path="res://game/title/title_scene.gd" id="1_main"]
+[ext_resource type="Texture2D" path="res://assets/resources/Opening/title_card.png" id="2_title"]
+[ext_resource type="Theme" path="res://assets/ui/game_theme.tres" id="3_theme"]
+[ext_resource type="Script" path="res://game/ui/game_panel.gd" id="4_panel"]
+
+[node name="TitleScene" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Art" type="Node2D" parent="."]
+texture_filter = 1
+
+[node name="Logo" type="Sprite2D" parent="Art"]
+position = Vector2(8, 8)
+texture = ExtResource("2_title")
+centered = false
+region_enabled = true
+region_rect = Rect2(8, 8, 240, 72)
+
+[node name="Caption" type="Sprite2D" parent="Art"]
+position = Vector2(8, 80)
+texture = ExtResource("2_title")
+centered = false
+region_enabled = true
+region_rect = Rect2(8, 80, 240, 16)
+
+[node name="Scanlines" type="Node2D" parent="Art"]
+visible = false
+
+[node name="Portraits" type="Node2D" parent="Art"]
+visible = false
+
+[node name="First" type="Sprite2D" parent="Art/Portraits"]
+position = Vector2(16, 32)
+centered = false
+region_enabled = true
+
+[node name="Second" type="Sprite2D" parent="Art/Portraits"]
+position = Vector2(192, 96)
+centered = false
+flip_h = true
+region_enabled = true
+
+[node name="Third" type="Sprite2D" parent="Art/Portraits"]
+position = Vector2(16, 160)
+centered = false
+region_enabled = true
+
+[node name="Headings" type="Control" parent="."]
+offset_right = 256.0
+offset_bottom = 240.0
+theme = ExtResource("3_theme")
+script = ExtResource("4_panel")
+
+[node name="StartPrompt" type="Label" parent="Headings"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 0
+offset_left = 8.0
+offset_top = 124.0
+offset_right = 248.0
+offset_bottom = 144.0
+theme_override_font_sizes/font_size = 13
+text = "按 J 开始"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Copyright" type="Label" parent="Headings"]
+custom_minimum_size = Vector2(0, 15)
+layout_mode = 0
+offset_left = 8.0
+offset_top = 174.0
+offset_right = 248.0
+offset_bottom = 189.0
+theme_override_font_sizes/font_size = 9
+text = "© 本宫企划／集英社"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Year" type="Label" parent="Headings"]
+custom_minimum_size = Vector2(0, 15)
+layout_mode = 0
+offset_left = 8.0
+offset_top = 200.0
+offset_right = 248.0
+offset_bottom = 215.0
+theme_override_font_sizes/font_size = 9
+text = "© CAPCOM 1989"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Introduction" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")

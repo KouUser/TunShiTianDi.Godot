@@ -1,0 +1,461 @@
+[gd_scene load_steps=17 format=3 uid="uid://c1endingscene0"]
+
+[ext_resource type="Script" path="res://game/ending/ending_scene.gd" id="1_ending"]
+[ext_resource type="Script" path="res://game/ui/game_panel.gd" id="2_page"]
+[ext_resource type="Theme" path="res://assets/ui/game_theme.tres" id="3_theme"]
+[ext_resource type="Texture2D" path="res://assets/resources/Rom/Ending/card_8.png" id="4_logo"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_5021e0da9c00_native.png" id="p170"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_9501777de3b9_native.png" id="p188"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_6d3505af8cf2_native.png" id="p176"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_0386fb930922_native.png" id="p136"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_6615b6a3ff2a_native.png" id="p169"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_2be323845519_native.png" id="p215"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_16e7253c97f5_native.png" id="p173"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_323e35d2c234_native.png" id="p172"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_68d636fb6b61_native.png" id="p213"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_273894d0068f_native.png" id="p212"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_3ad70b2de4c3_native.png" id="p168"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_logo"]
+atlas = ExtResource("4_logo")
+region = Rect2(76, 96, 104, 16)
+
+[node name="EndingScene" type="Node2D"]
+script = ExtResource("1_ending")
+
+[node name="Design" type="Control" parent="."]
+visible = true
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="Design"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "游戏设计"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="Design"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 77.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p170")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="Design"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 20)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait2" type="TextureRect" parent="Design"]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 77.0
+offset_right = 216.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p188")
+expand_mode = 1
+flip_h = true
+
+[node name="CharacterDesign1" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="CharacterDesign1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "角色设计"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="CharacterDesign1"]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 77.0
+offset_right = 156.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p176")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="CharacterDesign1"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 18)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CharacterDesign2" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="CharacterDesign2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "场景美术"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="CharacterDesign2"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 77.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p136")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="CharacterDesign2"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 20)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait2" type="TextureRect" parent="CharacterDesign2"]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 77.0
+offset_right = 216.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p169")
+expand_mode = 1
+flip_h = true
+
+[node name="CharacterDesign3" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="CharacterDesign3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "动画制作"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="CharacterDesign3"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 77.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p215")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="CharacterDesign3"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 20)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait2" type="TextureRect" parent="CharacterDesign3"]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 77.0
+offset_right = 216.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p173")
+expand_mode = 1
+flip_h = true
+
+[node name="Sound" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="Sound"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "音效制作"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="Sound"]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 77.0
+offset_right = 156.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p172")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="Sound"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 18)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Programming" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="Programming"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "程序开发"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="Programming"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 77.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p213")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="Programming"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 20)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait2" type="TextureRect" parent="Programming"]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 77.0
+offset_right = 216.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p212")
+expand_mode = 1
+flip_h = true
+
+[node name="Edition" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="Edition"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 42.0
+offset_right = 242.0
+offset_bottom = 65.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "版本制作"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Portrait1" type="TextureRect" parent="Edition"]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 77.0
+offset_right = 156.0
+offset_bottom = 133.0
+mouse_filter = 2
+texture = ExtResource("p168")
+expand_mode = 1
+flip_h = false
+
+[node name="Name1" type="Label" parent="Edition"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 148.0
+offset_right = 241.0
+offset_bottom = 166.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 18)
+theme_override_font_sizes/font_size = 11
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Producer" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Heading" type="Label" parent="Producer"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 79.0
+offset_right = 244.0
+offset_bottom = 102.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 23)
+theme_override_font_sizes/font_size = 15
+text = "制作人"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name1" type="Label" parent="Producer"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 122.0
+offset_right = 241.0
+offset_bottom = 145.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 17)
+theme_override_font_sizes/font_size = 14
+text = "林克斯"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Farewell" type="Control" parent="."]
+visible = false
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+script = ExtResource("2_page")
+
+[node name="Logo" type="TextureRect" parent="Farewell"]
+layout_mode = 0
+offset_left = 76.0
+offset_top = 96.0
+offset_right = 180.0
+offset_bottom = 112.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_logo")
+expand_mode = 1
+
+[node name="Thanks" type="Label" parent="Farewell"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 145.0
+offset_right = 244.0
+offset_bottom = 165.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 20)
+theme_override_font_sizes/font_size = 12
+text = "感谢你一路相伴，"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Conclusion" type="Label" parent="Farewell"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 167.0
+offset_right = 244.0
+offset_bottom = 187.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 20)
+theme_override_font_sizes/font_size = 12
+text = "玩到最后！"
+horizontal_alignment = 1
+vertical_alignment = 1

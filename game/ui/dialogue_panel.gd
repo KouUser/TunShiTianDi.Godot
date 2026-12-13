@@ -1,0 +1,216 @@
+class_name DialoguePanel
+extends RefCounted
+## 对话分页、逐字显示和等待输入。野外对话框随当前画布宽度调整位置。
+
+var parts: Array = []  # Queue<string>：每页已 Wrap 拼 "\n" 的文本
+var completion: Callable = Callable()
+var glyph_sound: Callable = Callable()
+var portrait: bool = false
+var automatic_completion: bool = false
+var formatter: RomTextFormatter = null
+var text_speed_raw: int = 0
+var newline_frames: int = 8
+var completed: bool = false
+var speaker: int = 0
+var speaker_name = null
+var field_canvas_width: int = GameDisplay.LOGICAL_WIDTH
+static var field_name_color := Color8(226, 226, 226, 255)
+const FIELD_BODY_LINE_HEIGHT: float = 129.33 * 42.0 / 90.0
+
+# Source record-officer body: its finalD442 has no generic footer
+# prompt. Other existing field/CG dialogue callers keep their style.
+var source_record_window: bool = false
+# Legacy opt-in retained for callers without typed source controls.
+# Source field consumers configure FC/FD individually below.
+var source_retain_page_rows: bool = false
+var source_page_continuations = null  # Array[bool] 或 null（HasSourcePageControls 判据）
+var source_trailing_pages: int = 0
+
+var source_held_confirmation: bool = false
+# Some original callers own their final D456 delay themselves.
+var source_final_held_confirmation: bool = false
+var source_confirmation_ticks: int = 0
+var current: String = ""
+var revealed: int = 0
+var elapsed: float = 0.0
+
+var has_source_page_controls: bool:
+	get: return source_page_continuations != null
+
+func set_source_page_continuations(continuations) -> void:
+	# The legacy constructor trims terminal form feeds. In a typed
+	# source stream they are real FC/FD waits, even with no following
+	# visible glyph, so restore those empty continuation parts.
+	if continuations != null and continuations.size() == parts.size() + source_trailing_pages:
+		while source_trailing_pages > 0:
+			parts.append("")
+			source_trailing_pages -= 1
+	if continuations == null or continuations.size() != parts.size():
+		push_error("ArgumentException: Source field page count mismatch. (continuations)")
+		return
+	source_page_continuations = continuations.duplicate()
+
+var is_typing: bool:
+	get: return revealed < current.length()
+
+var is_last_page: bool:
+	get: return parts.size() == 0
+
+var actor_window_bounds: Rect2i:
+	get: return field_frame(field_canvas_width)
+
+var field_portrait_bounds:
+	get:
+		return field_profile(field_frame(field_canvas_width), field_scale(field_canvas_width)) if portrait else null
+
+# Dialogue Panel's CanvasScaler matches width and height against 1920×1080 with a 0.2 height weight.
+static func field_scale(canvas_width: int) -> float:
+	return GameDisplay.LOGICAL_HEIGHT / 1080.0 * pow(float(canvas_width) / (float(GameDisplay.LOGICAL_HEIGHT) * (1920.0 / 1080.0)), 0.8)
+
+static func field_profile(frame: Rect2i, scale: float) -> Rect2i:
+	var size := roundi(230.0 * scale)
+	return Rect2i(frame.position.x + roundi(35.0 * scale), frame.position.y - roundi(60.0 * scale), size, size)
+
+static func field_frame(canvas_width: int) -> Rect2i:
+	var scale := field_scale(canvas_width)
+	var width := roundi(1400.0 * scale)
+	var height := roundi(240.0 * scale)
+	var bottom: int = GameDisplay.LOGICAL_HEIGHT - roundi(13.0 * scale)
+	@warning_ignore("integer_division")
+	return Rect2i((GameDisplay.LOGICAL_WIDTH - width) / 2, bottom - height, width, height)
+
+static func draw_field_frame(screen) -> void:
+	UiSkin.frame(screen, field_frame(screen.canvas_width))
+
+static func field_choice_bounds(canvas_width: int) -> Rect2i:
+	var frame := field_frame(canvas_width)
+	var scale := field_scale(canvas_width)
+	return Rect2i(frame.position.x + roundi(1127.0 * scale), frame.position.y - roundi(163.0 * scale),
+		roundi(240.0 * scale), roundi(200.0 * scale))
+
+static func _is_white_space(unicode: int) -> bool:
+	if unicode >= 9 and unicode <= 13:
+		return true
+	if unicode == 32 or unicode == 0x85 or unicode == 0xA0 or unicode == 0x1680:
+		return true
+	if unicode >= 0x2000 and unicode <= 0x200A:
+		return true
+	return unicode == 0x2028 or unicode == 0x2029 or unicode == 0x202F or unicode == 0x205F or unicode == 0x3000
+
+func _init(text, speaker: int, completion_: Callable, formatter_: RomTextFormatter,
+	portrait_: bool, glyph_sound_: Callable, automatic_completion_: bool = false,
+	text_speed_raw_: int = TextSpeedRules.DEFAULT_RAW, newline_frames_: int = 8) -> void:
+	formatter = formatter_
+	text_speed_raw = TextSpeedRules.validate_raw(text_speed_raw_)
+	if newline_frames_ < 0:
+		push_error("ArgumentOutOfRangeException: newlineFrames")
+	newline_frames = newline_frames_
+	completion = completion_
+	portrait = portrait_
+	glyph_sound = glyph_sound_
+	self.speaker = speaker
+	automatic_completion = automatic_completion_
+	var normalized: String = "" if text == null else text
+	var trimmed: String = normalized.rstrip("\f")
+	source_trailing_pages = normalized.length() - trimmed.length()
+	var segments: Array = [""] if trimmed == "" else trimmed.split("\f", true)
+	for part in segments:
+		if formatter.database is RomDatabase and not formatter.database.revised_dialogues.is_empty():
+			# 头像右侧可用 1060，旁白可用 1320。按 42 号字在右侧留出翻页提示。
+			parts.append("\n".join(FieldTextLayout.wrap_chinese(part, 24 if portrait else 30)))
+		else:
+			parts.append("\n".join(formatter.wrap_text(part, 144)))
+	if parts.is_empty():
+		parts.append("……")
+	current = parts.pop_front()
+
+func tick(delta_time: float) -> void:
+	elapsed += delta_time
+	while is_typing:
+		var next: int = current.unicode_at(revealed)
+		var delay: float = float(newline_frames) / 60.0 if next == 10 else \
+			float(TextSpeedRules.glyph_frames(text_speed_raw, formatter.advance(next), next == 32)) / 60.0
+		if elapsed < delay:
+			break
+		elapsed -= delay
+		revealed += 1
+		if not _is_white_space(next) and glyph_sound.is_valid():
+			glyph_sound.call()
+	if not is_typing and parts.size() == 0 and automatic_completion and not completed:
+		completed = true
+		if completion.is_valid():
+			completion.call()
+
+func complete_typing_for_validation() -> void:
+	revealed = current.length()
+	elapsed = 0.0
+
+# Source append callers retain printed rows and reveal only new text.
+func reveal_source_prefix(count: int) -> void:
+	revealed = maxi(0, mini(count, current.length()))
+	elapsed = 0.0
+
+func continue_page() -> void:
+	if is_typing or completed:
+		return
+	if parts.size() != 0:
+		var next: String = parts.pop_front()
+		var append: bool = source_page_continuations.pop_front() if source_page_continuations != null else source_retain_page_rows
+		if append:
+			var lines: Array = current.split("\n", true)
+			var first: int = maxi(0, lines.size() - 3)
+			var prefix: String = "\n".join(lines.slice(first, lines.size()))
+			current = prefix + "\n" + next
+			# The joining newline is already revealed. The source
+			# renderer holds old rows until the first new glyph.
+			revealed = prefix.length() + 1
+		else:
+			current = next
+			revealed = 0
+		elapsed = 0.0
+	else:
+		completed = true
+		if completion.is_valid():
+			completion.call()
+
+func draw(screen, art: RomArt, clock: float) -> void:
+	# 对话作为菜单背景时，画完后把后续选项交还给原界面。
+	var previous: HudSection = screen.section if screen is UiScene else null
+	if screen is UiScene:
+		screen.use_section(&"DialogueBox")
+		if not portrait or speaker_name == null or speaker_name.is_empty():
+			screen.section.reserve("Label")
+		if not portrait:
+			screen.section.reserve("TextureRect")
+	var scale := field_scale(screen.canvas_width)
+	var frame := field_frame(screen.canvas_width)
+	UiSkin.frame(screen, frame)
+	if portrait:
+		UiSkin.framed_portrait(screen, art, speaker, field_profile(frame, scale), true)
+		if speaker_name != null and not speaker_name.is_empty():
+			UiSkin.text(screen, speaker_name, frame.position.x + roundi(40.0 * scale),
+				frame.position.y + roundi(168.65 * scale), roundi(223.5 * scale),
+				roundi(58.7 * scale), roundi(36.0 * scale), field_name_color, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+
+	var visible: String = current.substr(0, mini(revealed, current.length()))
+	if source_record_window and revealed < current.length() and visible.ends_with("\n"):
+		visible = visible.substr(0, visible.length() - 1)
+	var lines: Array = visible.split("\n", true)
+	var first: int = maxi(0, lines.size() - 3)
+	var left: int = frame.position.x + roundi((295.0 if portrait else 35.0) * scale)
+	var width: int = frame.end.x - left - roundi(45.0 * scale)
+	var line_height := roundi(FIELD_BODY_LINE_HEIGHT * scale)
+	var font_size := roundi(42.0 * scale)
+	# 预留三行，短对白同样从首行开始。
+	var top := UiSkin.centered_rows_top(frame, 3, line_height)
+	for i in range(first, lines.size()):
+		UiSkin.text(screen, lines[i], left, top + (i - first) * line_height,
+			width, line_height, font_size, null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
+
+	var show_prompt: bool = (source_held_confirmation and (source_confirmation_ticks & 16) == 0) if source_record_window \
+		else (not is_typing and (int(clock * 2.0) & 1) == 0)
+	if show_prompt:
+		UiSkin.get_down_cursor(screen, Rect2i(frame.end.x - roundi(84.0 * scale),
+			frame.end.y - roundi(38.0 * scale), roundi(34.0 * scale), roundi(20.0 * scale)))
+	if previous != null:
+		screen.section = previous

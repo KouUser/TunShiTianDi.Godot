@@ -1,0 +1,249 @@
+## 装备后的军师、饰品、目标校验和协同选招。
+extends SceneTree
+
+const C := BattleTypes.BattleCommand
+const K := BattleTypes.BattleActionKind
+const T := preload("res://game/data/sanguowai_tactics.gd")
+const L := preload("res://game/data/officer_loot.gd")
+
+var db: RomDatabase
+var failures := 0
+var checks := 0
+
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(label)
+
+
+func equipped(id: int, item: int):
+	var state := GameState.new_game(true)
+	state.level = 50
+	if state.member(id) == null:
+		state.recruit(id, db)
+	NostalgicOfficer.restore_party_caps(state, db)
+	state.heal_party()
+	var member = state.member(id)
+	check(member.add_item(item) and member.toggle_equipment(OfficerInventory.SPARES + member.equipment_bag.size() - 1), "佩戴饰品")
+	var unit = BattleLoadout.from_party(db, state, member)
+	check(unit.accessory == item, unit.name + " 战斗配装")
+	return unit
+
+
+func guard(id: int):
+	return BattleLoadout.from_character(db, id, 1, true, 50)
+
+
+func fight(us, them, fixed := true) -> BattleEngine:
+	var b := BattleEngine.new(us, them, 2717)
+	b.database = db
+	b.chapter = 8
+	b.is_fixed_battle = fixed
+	b.fixed_battle_id = 0x41 if fixed else -1
+	b.allied_sp = 208
+	b.allied_strategist_id = 213
+	b.allied_tactic_ids = T.player_tactics(213, 50)
+	b.formation_level = 50
+	b.initialize_enemy_tactics()
+	b.use_enhanced_enemy_ai = true
+	return b
+
+
+func cast(b, side: int, id: int, index: int, caster := 0):
+	var turn := BattleEngine.Turn.new()
+	turn.side = side
+	turn.index = caster
+	turn.command = C.tactic(id, index)
+	var result := BattleTypes.BattleRoundResult.new()
+	b.use_tactic(result, turn)
+	return result
+
+
+func _initialize():
+	db = RomDatabase.load_data()
+	check_field_revival()
+	check_costs_and_power()
+	check_bind_protection()
+	check_planning()
+	print("SMOKE tactic balance checks=", checks, " FAILS=", failures)
+	quit(1 if failures else 0)
+
+
+func check_field_revival():
+	var state := GameState.new_game(true)
+	state.level = 50
+	state.recruit(213, db)
+	state.strategist_id = 213
+	state.maximum_sp = 208
+	NostalgicOfficer.restore_party_caps(state, db)
+	state.heal_party()
+	for pair in [[169, L.TIGER_TALLY], [213, L.MENGDE_BOOK]]:
+		var member = state.member(pair[0])
+		check(member.add_item(pair[1]) and member.toggle_equipment(OfficerInventory.SPARES + member.equipment_bag.size() - 1), "行军配装")
+	var general = state.member(169)
+	general.soldiers = 0
+	var app := {"database": db, "state": state}
+	var result := GameFieldTactics.check_field_tactic(app, T.REVIVAL, 169)
+	check(result[0] == null and result[1] == T.revival_soldiers(general.maximum_soldiers), "野外招魂按虎符兵力计算")
+	state.spent_sp = 208
+	check(GameFieldTactics.check_field_tactic(app, T.REVIVAL, 169)[0] != null, "野外策略点不足时拦截招魂")
+
+
+func check_costs_and_power():
+	var z = equipped(213, L.TAIPING_ART)
+	var pang = equipped(157, L.MENGDE_BOOK)
+	var guan = equipped(169, L.TIGER_TALLY)
+	var zhang = equipped(170, L.QINGNANG_BOOK)
+	var target = guard(0x88)
+	var b := fight([z, pang, guan, zhang], [target, guard(0x71), guard(0x0D), guard(0x65), guard(0xCB)])
+	check(pang.intelligence == 255 and target.accessory == L.DUNJIA_BOOK, "孟德新书和司马懿天书")
+	check(guan.max_soldiers == BattleLoadout.troop_limit(NostalgicOfficer.army_cap(db.character(169), 50, false), L.TIGER_TALLY), "虎符兵力")
+	check(db.tactic(14).sp_cost == 8 and db.tactic(T.REVIVAL).sp_cost == 20, "金仙与招魂耗点")
+	for formation in [0, 4, 9]:
+		b.set_formation(1, formation, 0)
+		var previous := 0
+		for intelligence in range(1, 256):
+			var threshold := b.tactic_threshold(0, intelligence, target.intelligence, 5)
+			check(threshold >= previous and threshold >= 1, "提高智力不能降低命中")
+			previous = threshold
+	check(b.tactic_threshold(0, 251, 253, 5) == 2 and b.tactic_threshold(0, 251, 253, 112) == 5, "八卦抗计不影响解阵")
+	check(b.tactic_threshold(0, 255, 253, 112) == 6, "解阵不被减半")
+	check(b.tactic_threshold(0, guan.intelligence, 253, T.ESCAPE) >= 12, "固定战血路至少四分之三")
+	b.allow_retreat = false
+	cast(b, 0, T.ESCAPE, 0)
+	check(b.allied_sp == 208 and b.outcome == BattleTypes.BattleOutcome.ONGOING, "禁退不可绕过且不扣点")
+	b.allow_retreat = true
+	b.set_formation(0, 7, -1)
+	cast(b, 0, T.ESCAPE, 0)
+	check(b.allied_sp == 208 and b.outcome == BattleTypes.BattleOutcome.ONGOING, "背水禁退")
+	b.set_formation(0, 0, -1)
+	var rng := b.random_state
+	cast(b, 0, T.REFLECT, 1, 3)
+	check(b.effects[0].tactic_reflections.has(1) and b.random_state == rng, "低智张飞给满智庞统策返必成")
+	cast(b, 0, T.REFLECT, 1)
+	check(b.allied_sp == 200, "不重复消耗策返")
+	cast(b, 1, 5, 1)
+	check(not b.effects[0].tactic_reflections.has(1), "单次反弹后消失")
+	guan.soldiers = 0
+	cast(b, 0, T.REVIVAL, 2)
+	check(guan.soldiers == mini(4000, guan.max_soldiers / 10) and b.allied_sp == 180, "按佩戴虎符后的上限招魂")
+	var old: int = guan.soldiers
+	cast(b, 0, 14, 2)
+	check(guan.soldiers - old == 9960 and b.allied_sp == 172, "金仙单体实际治疗")
+	check(T.revival_soldiers(300) == 300 and T.revival_soldiers(1700) == 400 and T.revival_soldiers(50000) == 4000, "招魂边界")
+	zhang.soldiers = 0
+	b.recover_accessories(BattleTypes.BattleRoundResult.new())
+	check(zhang.soldiers == ItemDetails.healing_amount(0x30) and zhang.soldiers == 400, "青囊书与招魂丹仍为400")
+	var jade = b.enemies[1]
+	check(jade.accessory == L.JADE_GUI and T.trap_damage(50000, false) == 9000 and T.trap_damage(50000, true) == 4500, "陷井上限与减策")
+	check(b.adjusted_tactic_damage(db.tactic(T.TRAP), z, jade, 1, T.trap_damage(30000, false)) == 8505, "陷井计先封顶再算太平要术与玉圭")
+	var zhou = guard(0x66)
+	check(zhou.accessory == L.WHITE_FEATHER_FAN, "周瑜装备白羽扇")
+	check(BattleEnemyAi.expected_tactic_damage(b, zhou, jade, db.tactic(T.TRAP), 1, 30000) == 8910, "白羽扇与玉圭同时生效")
+	jade.soldiers = jade.max_soldiers
+	var forecast: int = BattleEnemyAi.expected_tactic_damage(b, jade, z, db.tactic(T.TRAP), 1, z.soldiers)
+	check(forecast == b.adjusted_tactic_damage(db.tactic(T.TRAP), jade, z, 0, T.trap_damage(z.soldiers, false)), "敌方陷井预估一致")
+	b.is_fixed_battle = false
+	cast(b, 0, T.ESCAPE, 0, 2)
+	check(b.outcome == BattleTypes.BattleOutcome.ESCAPED, "普通战血路必退")
+
+
+func check_bind_protection():
+	var general = equipped(213, L.TAIPING_ART)
+	var setup := {"database": db, "state": GameState.new_game(true)}
+	var guarded := 0
+	var ordinary := 0
+	for record in db.data.battles:
+		var troops := GameBattle.build_garrison(setup, record)
+		if troops.is_empty():
+			continue
+		var b := fight([general], troops)
+		b.fixed_battle_id = record.id
+		for i in troops.size():
+			var unit = troops[i]
+			if unit.id <= 4 or unit.id == 0xB4:
+				continue
+			# 换戴玉圭，排除天书免疫掩盖身份保护。
+			unit.accessory = L.JADE_GUI
+			if i == 0 or T.assassination_immune(unit.id) or GameBattle.is_lu_bu(unit.id) or L.boss_weapon(record.id, unit.id) != 0:
+				check(b.enemy_bind_immune(unit), unit.name + " 关键武将")
+			if b.enemy_bind_immune(unit):
+				guarded += 1
+				var before := b.allied_sp
+				cast(b, 0, 0x67, i)
+				check(b.allied_sp == before and not b.effects[1].bound_officers.has(i), unit.name + " 缚杀拦截")
+			else:
+				ordinary += 1
+	check(guarded > 70 and ordinary > 0, "覆盖主将和普通副将")
+	print("守将及特殊武将 ", guarded, " 普通副将 ", ordinary)
+	var boss = guard(0x88)
+	boss.accessory = L.JADE_GUI
+	var regular = guard(0x7F)
+	regular.accessory = L.BROCADE_BRACER
+	var b := fight([general], [boss, regular])
+	boss.tactic_ids.append(0x67)
+	b.effects[0].tactic_reflections.append(0)
+	cast(b, 1, 0x67, 0)
+	check(b.effects[0].tactic_reflections.is_empty() and b.effects[1].bound_officers.is_empty(), "缚杀反弹到敌方大将仍免疫")
+	for i in 128:
+		b.allied_sp = 208
+		cast(b, 0, 0x67, 1)
+		if b.effects[1].bound_officers.has(1):
+			break
+	check(b.effects[1].bound_officers.has(1), "普通副将仍可缚杀")
+	check(b.effects[1].bound_officers.size() == 1, "无重复状态")
+
+
+func check_planning():
+	var ward = equipped(170, L.DUNJIA_BOOK)
+	var brace = equipped(169, L.BROCADE_BRACER)
+	var jade = equipped(168, L.JADE_GUI)
+	var auto = equipped(157, L.QINGNANG_BOOK)
+	var heal = equipped(213, L.QINGLING_BOOK)
+	var b := fight([ward, brace, jade, auto, heal], [guard(0x88), guard(0x97), guard(0x0D), guard(0x65), guard(0xCB)])
+	var plan := BattleEnemyAi.EnemyRoundPlan.new(b)
+	for id in [0x16, 0x17, 0x1A, 0x67]:
+		check(BattleEnemyAi.score_opponent_tactic(b, 0, 0, db.tactic(id), plan) == 0, "不对天书浪费控制计")
+	check(BattleEnemyAi.score_opponent_tactic(b, 0, 3, db.tactic(0x1A), plan) == 0, "暗杀避开待复归的青囊书")
+	var amount := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
+	var plain := T.elemental_damage(db.tactic(5), b.enemies[0].intelligence, 7, 1, false, 0, 0)
+	check(amount == roundi(plain * 0.90), "AI 按玉圭实际减伤预估")
+	var regen = b.enemies[2]
+	regen.soldiers -= 1
+	check(BattleEnemyAi.healing_value(b, plan, regen, regen.soldiers, 5000) == 0, "太平清领道足以回满时不补兵")
+	b.enemies[3].soldiers = 0
+	check(BattleEnemyAi.score_friendly_tactic(b, 0, 3, db.tactic(T.REVIVAL), plan) == 0, "青囊书待复归时不招魂")
+	b.enemies[1].soldiers = 1
+	b.enemies[4].soldiers = 0
+	b.effects[1].tactic_immunity = 1
+	var before := b.random_state
+	var actions = b.plan_enemy_round()
+	check(b.random_state == before, "计划不推进战斗随机数")
+	check(actions.filter(func(cmd): return cmd.kind == K.TACTIC and cmd.data_id == 0x19).size() == 1, "封策后安排一人解策")
+	b.effects[1].tactic_immunity = 0
+	b.enemies[0].tactic_ids = [14, T.REVIVAL]
+	b.enemies[1].tactic_ids = [14, T.REVIVAL]
+	b.effects[0].physical_immunity = 1
+	actions = b.plan_enemy_round()
+	check(actions.any(func(cmd): return cmd.kind == K.TACTIC and cmd.data_id == T.REVIVAL and cmd.target_index == 4), "分工救起阵亡队友")
+	check(actions.any(func(cmd): return cmd.kind == K.TACTIC and cmd.data_id == 14 and cmd.target_index == 1), "分工治疗濒危智将")
+	b.enemies[0].tactic_ids = [0x16, 0x17, 5, 0x6C]
+	b.enemies[1].tactic_ids = [0x16, 0x17, 5, 0x6C]
+	b.effects[0].tactic_reflections.append(1)
+	actions = b.plan_enemy_round()
+	check(actions.filter(func(cmd): return cmd.kind == K.TACTIC and BattleEnemyAi.is_control(cmd.data_id)).size() <= 1, "同队避免重复控制")
+	for cmd in actions:
+		if cmd.kind == K.TACTIC and cmd.data_id in [0x16, 0x17]:
+			check(cmd.target_index not in [0, 1], "控制避开天书和反弹")
+	b.enemies[0].tactic_ids = [14, 0x17, 5]
+	b.enemies[2].soldiers = b.enemies[2].max_soldiers
+	var replacement = BattleEnemyAi.recheck_target(b, 0, C.tactic(14, 2))
+	check(replacement.kind == K.TACTIC and replacement.data_id == 14 and replacement.target_index == 1, "转救其他濒危同伴")
+	b.enemies[1].soldiers = b.enemies[1].max_soldiers
+	replacement = BattleEnemyAi.recheck_target(b, 0, C.tactic(14, 2))
+	check(replacement.kind in [K.ATTACK, K.DEFEND], "没有伤员时不改用其他计策")
+	# 晚于计划施加的策返仍然生效。
+	var committed = C.tactic(5, 1)
+	check(BattleEnemyAi.recheck_target(b, 0, committed) == committed, "不预判玩家新施加的策返")

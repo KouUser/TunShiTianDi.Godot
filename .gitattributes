@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.png binary
+*.wav binary
+*.mp3 binary
+*.otf binary
+*.bytes binary
+*.ufo binary
+*.res binary
+*.ogg binary
+*.webp binary
+*.mp4 binary
+*.zip binary

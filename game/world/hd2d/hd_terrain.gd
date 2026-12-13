@@ -1,0 +1,136 @@
+class_name HdTerrain
+extends HdScenery
+## 使用遮挡、剧情和开箱状态结算后的地块。大地图和多层洞窟只建镜头范围内的几何。
+
+const CAVE_STONE := [0x04, 0xb8, 0xdb, 0x2c, 0x32, 0x33, 0x4a, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5,
+	0xb6, 0xb9, 0xba, 0xbb, 0xc0, 0xc7, 0xc8, 0xca, 0xcb, 0xd2, 0xd3, 0xdd, 0xde,
+	0xe3, 0xed, 0xee, 0xef, 0xf0, 0xf1, 0xf2]
+const CAVE_FLOOR := [0xb7, 0xbc, 0xbd, 0xbe, 0xc4, 0xc5, 0xc6, 0xc9, 0xcc, 0xcd, 0xcf, 0xd1, 0xd6,
+	0xd7, 0xd8, 0xe4, 0xe5, 0xe6]
+
+
+static func build(category: int, blocks: Dictionary[Vector2i, int], base: Vector2) -> ArrayMesh:
+	var relief := HdTerrain.new()
+	for tile in blocks:
+		var id := blocks[tile]
+		if id == 0:
+			continue
+		var p := Vector2(tile) - base
+		match category:
+			0:
+				relief._land(p, id)
+			1:
+				relief._room(p, id)
+			2:
+				if id in CAVE_STONE:
+					var lip: bool = blocks.get(tile + Vector2i.DOWN, 0) not in CAVE_STONE
+					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.83, 0.11 if lip else 0.83)
+				elif id == 1:
+					relief._prop(p)
+			3:
+				if is_brazier(tile, blocks):
+					relief._prop(p)
+				else:
+					relief._hall(p, id)
+			4:
+				# 小帐和粮堆的外缘可以伸进旁边的土格。仅补相邻格，透明处仍显示地面。
+				if id == 0x90:
+					if _beside_tent(blocks, tile):
+						relief.strip(Surface.CANVAS, Rect2(p, Vector2.ONE), 0.46, 0.06)
+				else:
+					relief._camp(p, id)
+			6:
+				relief._ruins(p, id)
+	return relief.finish()
+
+
+func _land(p: Vector2, id: int) -> void:
+	var r := Rect2(p, Vector2.ONE)
+	if id in WorldVisualRules.WORLD_PEAKS:
+		# 山峰与洞口共用岩面，沿原来的轮廓筛掉绿地和白雪。
+		var peak := 1.15 + 0.19 * sin(p.x * 3.7 + p.y * 0.8)
+		strip(Surface.RIDGE, r, peak, 0.08)
+	elif id in [0x06, 0x39, 0x53]:
+		strip(Surface.LEAVES, r, 0.74, 0.08)
+	elif id == 0x08:
+		strip(Surface.RIDGE, r, 0.38, 0.05)
+	elif id in [0x0c, 0x0d, 0x11, 0x56, 0x58]:
+		strip(Surface.ROOF, r, 1.55, 0.88)
+	elif id in [0x0e, 0x0f, 0x10, 0x57, 0x5c]:
+		strip(Surface.WALL, r, 0.88, 0.06)
+	elif id in [0x2c, 0x2d, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x63, 0x64, 0x65, 0x66]:
+		strip(Surface.WALL, r, 0.70, 0.06)
+	elif id in [0x0a, 0x0b]:
+		strip(Surface.BRIDGE, r, 0.12, 0.12)
+
+
+func _prop(p: Vector2) -> void:
+	strip(Surface.FURNITURE, Rect2(p + Vector2(0.06, 0.04), Vector2(0.88, 0.9)), 0.50, 0.07)
+
+
+func _room(p: Vector2, id: int) -> void:
+	if (id >= 0x16 and id <= 0x21) or id in [0xa1, 0xa2, 0xa3, 0xa6, 0xa7]:
+		strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.86, 0.45)
+	elif id in [0x04, 0x05, 0x06, 0x07, 0x08, 0x22, 0x23]:
+		strip(Surface.FURNITURE, Rect2(p, Vector2.ONE), 0.55, 0.12)
+	elif id in [0x01, 0x0a, 0x0b, 0x14, 0x15, 0x6c, 0x6d, 0x9e]:
+		_prop(p)
+
+
+## 火盆和殿墙共用编号，投影和点光源按同一条规则定位。
+static func is_brazier(tile: Vector2i, blocks: Dictionary[Vector2i, int]) -> bool:
+	return blocks.get(tile) == 0x25 and blocks.get(tile + Vector2i.UP) == 0x7b \
+			and blocks.get(tile + Vector2i.DOWN) == 0x7b
+
+
+func _hall(p: Vector2, id: int) -> void:
+	match id:
+		0x25, 0x26, 0x27, 0x28, 0xf4:
+			strip(Surface.STONE, Rect2(p, Vector2.ONE), 1.0, 0.64)
+		0x0b:
+			strip(Surface.PILLAR, Rect2(p, Vector2.ONE), 1.86, 0.98)
+		0x24:
+			strip(Surface.PILLAR, Rect2(p, Vector2.ONE), 0.98, 0.04)
+		0x2c, 0x38, 0x39, 0x3a, 0x13:
+			_prop(p)
+
+
+static func _beside_tent(blocks: Dictionary[Vector2i, int], tile: Vector2i) -> bool:
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if blocks.get(tile + Vector2i(x, y), 0) in [0x05, 0x06, 0x07, 0x0c, 0x0d]:
+				return true
+	return false
+
+
+func _camp(p: Vector2, id: int) -> void:
+	var r := Rect2(p, Vector2.ONE)
+	match id:
+		0x08, 0x10, 0x51:
+			strip(Surface.LEAVES, r, 0.93, 0.08)
+		0x09, 0x0a, 0x0b:
+			strip(Surface.CANVAS, r, 1.55, 0.88)
+		0x11, 0x12, 0x13:
+			strip(Surface.CANVAS, r, 0.88, 0.05)
+		0x05, 0x06, 0x07, 0x91, 0x92:
+			strip(Surface.CANVAS, r, 0.69, 0.05)
+		0x0c, 0x0d:
+			strip(Surface.PILLAR, r, 1.68 if id == 0x0c else 0.9, 0.9 if id == 0x0c else 0.08)
+		0x0e, 0x0f, 0x14, 0x15, 0x16:
+			strip(Surface.RAMPART, r, 0.64, 0.06)
+		0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d:
+			strip(Surface.CANVAS, r, 1.0, 0.38)
+		0x01, 0x84, 0x64, 0x61, 0x88, 0x1e:
+			_prop(p)
+
+
+func _ruins(p: Vector2, id: int) -> void:
+	match id:
+		0x5a, 0x5b, 0x5c, 0x98, 0x99:
+			strip(Surface.FURNITURE, Rect2(p, Vector2.ONE), 0.18, 0.05)
+		0x24, 0x57, 0x59, 0x26:
+			strip(Surface.WALL, Rect2(p, Vector2.ONE), 0.72, 0.42)
+		0x1e, 0x2e, 0x27, 0x58, 0x20, 0x45, 0x22, 0x35, 0x36:
+			strip(Surface.WALL, Rect2(p, Vector2.ONE), 0.42, 0.05)
+		0x53, 0x55, 0x38, 0x3f, 0x3c, 0x4d, 0x56, 0x5e, 0x5f:
+			strip(Surface.RAMPART, Rect2(p, Vector2.ONE), 0.64, 0.28)

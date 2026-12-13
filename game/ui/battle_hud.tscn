@@ -1,0 +1,164 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://assets/ui/game_theme.tres" id="1_ci1es"]
+[ext_resource type="Script" path="res://game/ui/hud_section.gd" id="2_82lks"]
+[ext_resource type="Texture2D" path="res://assets/resources/Presentation/NostalgicUi/PortraitBoard.png" id="3_gwonf"]
+[ext_resource type="Texture2D" path="res://assets/resources/SanguowaiArt/Portraits/portrait_second_3ad70b2de4c3_native.png" id="4_a548d"]
+[ext_resource type="Texture2D" path="res://assets/resources/Presentation/NostalgicUi/Board.png" id="5_ojg04"]
+
+[sub_resource type="Image" id="Image_m8ov8"]
+data = {
+"data": PackedByteArray(0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"format": "RGBA8",
+"height": 13,
+"mipmaps": false,
+"width": 8
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_ukwe7"]
+resource_name = "v1.0.5 right cursor"
+image = SubResource("Image_m8ov8")
+
+[node name="BattleHud" type="Control" unique_id=1440398753]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
+offset_right = 428.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("1_ci1es")
+script = ExtResource("2_82lks")
+reference_width = 428
+center_ideographs = true
+
+[node name="Frame1" type="NinePatchRect" parent="." unique_id=1383547455]
+z_index = 15
+layout_mode = 0
+offset_left = 55.0
+offset_top = 162.0
+offset_right = 159.0
+offset_bottom = 266.0
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("3_gwonf")
+patch_margin_left = 10
+patch_margin_top = 10
+patch_margin_right = 10
+patch_margin_bottom = 10
+metadata/reference_rect = Rect2(55, 162, 104, 104)
+
+[node name="Portrait1" type="TextureRect" parent="." unique_id=634320623]
+z_index = 14
+layout_mode = 0
+offset_left = 55.0
+offset_top = 162.0
+offset_right = 107.0
+offset_bottom = 214.0
+mouse_filter = 2
+texture = ExtResource("4_a548d")
+expand_mode = 1
+metadata/reference_rect = Rect2(55, 162, 52, 52)
+
+[node name="Frame2" type="NinePatchRect" parent="." unique_id=1377507345]
+z_index = 16
+layout_mode = 0
+offset_left = 160.0
+offset_top = 162.0
+offset_right = 356.16663
+offset_bottom = 283.0
+scale = Vector2(0.54545456, 0.54545456)
+texture = ExtResource("5_ojg04")
+patch_margin_left = 11
+patch_margin_top = 11
+patch_margin_right = 11
+patch_margin_bottom = 11
+metadata/reference_rect = Rect2(160, 162, 196.16663, 121)
+
+[node name="Cursor2" type="TextureRect" parent="." unique_id=1131867149]
+z_index = 17
+layout_mode = 0
+offset_left = 174.0
+offset_top = 172.0
+offset_right = 178.0
+offset_bottom = 179.0
+mouse_filter = 2
+texture = SubResource("ImageTexture_ukwe7")
+expand_mode = 1
+metadata/reference_rect = Rect2(174, 172, 4, 7)
+
+[node name="Attack" type="Label" parent="." unique_id=84329036]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 18
+layout_mode = 0
+offset_left = 181.0
+offset_top = 167.0
+offset_right = 225.0
+offset_bottom = 187.0
+theme_override_font_sizes/font_size = 9
+text = "攻击"
+metadata/reference_size = 9
+metadata/reference_rect = Rect2(181, 167, 44, 20)
+
+[node name="Auto" type="Label" parent="." unique_id=2049198237]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 19
+layout_mode = 0
+offset_left = 225.0
+offset_top = 167.0
+offset_right = 269.0
+offset_bottom = 187.0
+theme_override_font_sizes/font_size = 9
+text = "总攻"
+metadata/reference_size = 9
+metadata/reference_rect = Rect2(225, 167, 44, 20)
+
+[node name="Tactics" type="Label" parent="." unique_id=1566501689]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 20
+layout_mode = 0
+offset_left = 181.0
+offset_top = 187.0
+offset_right = 225.0
+offset_bottom = 207.0
+theme_override_font_sizes/font_size = 9
+text = "谋略"
+metadata/reference_size = 9
+metadata/reference_rect = Rect2(181, 187, 44, 20)
+
+[node name="Officers" type="Label" parent="." unique_id=1279248341]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 21
+layout_mode = 0
+offset_left = 225.0
+offset_top = 187.0
+offset_right = 269.0
+offset_bottom = 207.0
+theme_override_font_sizes/font_size = 9
+text = "部将"
+metadata/reference_size = 9
+metadata/reference_rect = Rect2(225, 187, 44, 20)
+
+[node name="Items" type="Label" parent="." unique_id=2093251195]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 22
+layout_mode = 0
+offset_left = 181.0
+offset_top = 207.0
+offset_right = 225.0
+offset_bottom = 227.0
+theme_override_font_sizes/font_size = 9
+text = "宝物"
+metadata/reference_size = 9
+metadata/reference_rect = Rect2(181, 207, 44, 20)
+
+[node name="Retreat" type="Label" parent="." unique_id=1092572596]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 23
+layout_mode = 0
+offset_left = 225.0
+offset_top = 207.0
+offset_right = 269.0
+offset_bottom = 227.0
+theme_override_font_sizes/font_size = 9
+text = "撤退"
+metadata/reference_size = 9
+metadata/reference_rect = Rect2(225, 207, 44, 20)

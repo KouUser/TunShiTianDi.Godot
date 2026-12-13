@@ -1,0 +1,23 @@
+{
+  "sourceSha256": "8c2d24803049a9a834a81050137cab17734eec6943e3a3a3ab41946796768c94",
+  "fallbackGlyphSource": "GNU Unifont 16.0.04 (SIL Open Font License 1.1, existing bundled pixel font), for normalized glyphs with sourceOffset -1",
+  "glyphs": [
+    {"unicode":20943,"width":16,"height":16,"advance":16,"sourceOffset":632848,"romCode":48192,"rowBits":[20,18,36862,26640,11216,2064,3024,2642,10834,19026,52180,19018,18454,20578,0,0]},
+    {"unicode":32538,"width":16,"height":16,"advance":16,"sourceOffset":633200,"romCode":48203,"rowBits":[8260,12286,16448,38908,62532,10236,17476,38908,62532,4094,12808,57608,16424,16,0,0]},
+    {"unicode":22066,"width":16,"height":16,"advance":16,"sourceOffset":633264,"romCode":48205,"rowBits":[516,574,61348,41508,44988,43172,44964,43172,44988,57892,40932,548,580,652,0,0]},
+    {"unicode":39554,"width":16,"height":16,"advance":16,"sourceOffset":633296,"romCode":48206,"rowBits":[32508,17028,32508,32,16368,32,2080,2084,4094,4,36,65524,40,16,0,0]},
+    {"unicode":20117,"width":16,"height":16,"advance":16,"sourceOffset":633584,"romCode":48215,"rowBits":[2080,2080,2080,32764,2080,2080,2084,65534,2080,2080,4128,4128,8224,16416,0,0]},
+    {"unicode":27602,"width":16,"height":16,"advance":16,"sourceOffset":633616,"romCode":48216,"rowBits":[256,32764,256,16376,256,65534,0,16376,8456,65534,8712,32764,144,96,0,0]},
+    {"unicode":40548,"width":16,"height":16,"advance":16,"sourceOffset":632304,"romCode":48175,"rowBits":[4112,65060,37502,41540,18516,65108,18504,32382,18434,32274,18682,18434,32266,16388,0,0]},
+    {"unicode":40060,"width":16,"height":16,"advance":16,"sourceOffset":632496,"romCode":48181,"rowBits":[1024,4064,4160,8328,32764,41224,8456,16376,8456,8456,16376,0,0,65534,0,0]},
+    {"unicode":38745,"width":16,"height":16,"advance":16,"sourceOffset":632720,"romCode":48188,"rowBits":[2080,32316,2116,16008,2300,65316,16382,8740,15908,8956,15908,8736,8864,9792,0,0]},
+    {"unicode":21350,"width":16,"height":16,"advance":16,"sourceOffset":632816,"romCode":48191,"rowBits":[2112,2624,32576,2112,2400,65488,2120,32580,2112,2112,3904,30784,8256,64,0,0]},
+    {"unicode":30690,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[2048,2048,2048,8184,4352,8448,16640,256,65534,256,640,640,1088,2080,12312,49158]},
+    {"unicode":22411,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[4,32644,4644,4644,4644,65444,4644,8708,8724,16648,33024,16376,256,256,65534,0]},
+    {"unicode":40158,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[16416,16676,30888,35838,4264,63780,43554,43268,63748,43486,43588,64852,158,6404,57860,17412]},
+    {"unicode":38381,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[8192,6140,4,16516,16516,24564,16516,16772,17028,17540,18564,20612,17028,16644,16404,16392]},
+    {"unicode":25490,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[4240,4240,4240,6046,63632,4240,4240,7068,12432,53392,4240,6046,4240,4240,20624,8336]},
+    {"unicode":31661,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[8256,16254,18576,34056,4112,2080,65534,0,15944,8776,15944,8776,15880,8712,10792,9232]},
+    {"unicode":32553,"width":16,"height":16,"advance":16,"sourceOffset":-1,"romCode":-1,"rowBits":[8256,8224,10238,17410,20736,61950,8720,9760,19068,62020,16964,636,12868,49732,636,580]}
+  ]
+}

@@ -1,0 +1,78 @@
+[gd_scene load_steps=4 format=3 uid="uid://c1battlescene0"]
+
+[ext_resource type="Script" path="res://game/battle/battle_scene.gd" id="1_main"]
+
+[ext_resource type="PackedScene" path="res://game/battle/battle_unit.tscn" id="2_unit"]
+[ext_resource type="PackedScene" path="res://game/battle/hd_battlefield.tscn" id="3_field"]
+
+[node name="BattleScene" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_main")
+field_scene = ExtResource("3_field")
+
+[node name="Allies" type="Node2D" parent="."]
+
+[node name="Officer1" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 20)
+metadata/reference_position = Vector2(8, 20)
+
+[node name="Officer2" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 52)
+metadata/reference_position = Vector2(8, 52)
+
+[node name="Officer3" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 84)
+metadata/reference_position = Vector2(8, 84)
+
+[node name="Officer4" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 116)
+metadata/reference_position = Vector2(8, 116)
+
+[node name="Officer5" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 148)
+metadata/reference_position = Vector2(8, 148)
+
+[node name="Officer6" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 180)
+metadata/reference_position = Vector2(8, 180)
+
+[node name="Officer7" parent="Allies" instance=ExtResource("2_unit")]
+position = Vector2(8, 212)
+metadata/reference_position = Vector2(8, 212)
+
+[node name="Enemies" type="Node2D" parent="."]
+
+[node name="Officer1" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 20)
+metadata/reference_position = Vector2(150, 20)
+
+[node name="Officer2" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 52)
+metadata/reference_position = Vector2(150, 52)
+
+[node name="Officer3" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 84)
+metadata/reference_position = Vector2(150, 84)
+
+[node name="Officer4" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 116)
+metadata/reference_position = Vector2(150, 116)
+
+[node name="Officer5" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 148)
+metadata/reference_position = Vector2(150, 148)
+
+[node name="Officer6" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 180)
+metadata/reference_position = Vector2(150, 180)
+
+[node name="Officer7" parent="Enemies" instance=ExtResource("2_unit")]
+position = Vector2(150, 212)
+metadata/reference_position = Vector2(150, 212)
+
+[node name="SpriteRoot" type="Node2D" parent="."]
+
+[node name="Terrain" type="Sprite2D" parent="."]
+visible = false
+centered = false
+texture_filter = 1

@@ -1,0 +1,120 @@
+extends RefCounted
+class_name BattleTypes
+
+enum BattleActionKind { ATTACK, DEFEND, TACTIC, ITEM, RETREAT, NOTICE, FORMATION }
+enum BattleOutcome { ONGOING, VICTORY, DEFEAT, ESCAPED }
+enum BattleInteractionStage { SEVEN_STAR_GIFT, SEVEN_STAR_JOIN }
+
+
+class BattleInteraction extends RefCounted:
+	var stage: int = 0  # BattleInteractionStage
+	var actor_index: int = 0
+	var target_index: int = 0
+	var speaker_id: int = 0
+	var dialogue_id: int = 0
+	var prompt: String = ""
+
+
+class BattleUnit extends OfficerInventory:
+	var name: String = ""
+	var level: int = 1
+	var strength: int = 0
+	var intelligence: int = 0
+	var agility: int = 0
+	var soldiers: int = 0
+	# Source609C can retain80/C0 at current0. Only explicit imports or
+	# a real zero-maximum revival set this narrow exception; old fixtures
+	# continue to use Soldiers>0 by default. Completed damage clears it.
+	var zero_soldier_alive: bool = false
+	var max_soldiers: int = 0
+	# WeaponIndex is the original $60C0 index (0 = unarmed, 1 = club).
+	var weapon_index: int = 0
+	var loot_weapon_id: int = 0
+	var loot_weapon_strikes_twice: bool = false
+	var is_veteran: bool = false
+	var can_reappear_in_field: bool = false
+	var attack: int = 0
+	var defense: int = 0
+	var armor_defense: int = 0
+	var helmet_defense: int = 0
+	var tactic_ids: Array = []
+	var defending: bool = false
+	var suspicion_turns: int = 0
+	var confusion_turns: int = 0
+	var has_fled: bool = false
+
+	var strikes_twice: bool:
+		get:
+			return (weapon_index == 8 or weapon_index == 12) if loot_weapon_id == 0 else loot_weapon_strikes_twice
+
+	var is_alive: bool:
+		get:
+			return not has_fled and (soldiers > 0 or soldiers == 0 and zero_soldier_alive)
+
+
+class BattleCommand extends RefCounted:
+	const ALL_TARGETS: int = -1
+	var kind: int = 0  # BattleActionKind
+	var target_index: int = 0
+	var data_id: int = 0
+
+	func _init(kind_: int = 0, target_index_: int = 0, data_id_: int = 0) -> void:
+		kind = kind_
+		target_index = target_index_
+		data_id = data_id_
+
+	static func attack(target: int):
+		return new(BattleTypes.BattleActionKind.ATTACK, target)
+
+	static func defend():
+		return new(BattleTypes.BattleActionKind.DEFEND)
+
+	static func tactic(tactic: int, target: int):
+		return new(BattleTypes.BattleActionKind.TACTIC, target, tactic)
+
+	static func item(item: int, target: int):
+		return new(BattleTypes.BattleActionKind.ITEM, target, item)
+
+	static func retreat():
+		return new(BattleTypes.BattleActionKind.RETREAT)
+
+	static func change_formation(formation, gate: int = -1):
+		return new(BattleTypes.BattleActionKind.FORMATION, gate, formation)
+
+
+class BattleEvent extends RefCounted:
+	var side: int = 0
+	var actor_index: int = 0
+	var target_side: int = 0
+	var target_index: int = 0
+	var kind: int = 0  # BattleActionKind
+	var data_id: int = 0
+	var amount: int = 0
+	var critical: bool = false
+	# A28C uses033E for the6230 follow-up, replacing the normal32/33
+	# declaration. Negative keeps every existing attack caller unchanged.
+	var attack_declaration_dialogue_id: int = -1
+	var source_dialogue_id: int = -1
+	var source_hold_frames: int = 0
+	var failed: bool = false
+	var target_left_battle: bool = false
+	# Captured when this event resolves, before subsequent turns mutate
+	# the same target. Counts alone cannot distinguish live0 from dead0.
+	var has_target_life: bool = false
+	var target_alive: bool = false
+	var has_formation_change: bool = false
+	var formation_side: int = 0
+	var active_formation: int = 0  # FormationId
+	var formation_turns: int = 0
+	var formation_gate: int = -1
+	var continues_strike: bool = false
+	var physical_gate_blocked: bool = false
+	var physical_miss: bool = false
+	var text: String = ""
+
+
+class BattleRoundResult extends RefCounted:
+	var round_number: int = 0
+	var outcome: int = 0  # BattleOutcome
+	var logs: Array = []
+	var events: Array = []

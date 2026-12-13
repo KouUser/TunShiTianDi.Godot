@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://assets/ui/game_theme.tres" id="1_d642e"]
+[ext_resource type="Script" path="res://game/ui/hud_section.gd" id="2_2spdb"]
+[ext_resource type="Texture2D" path="res://assets/resources/Presentation/NostalgicUi/Board.png" id="3_bw82u"]
+
+[sub_resource type="Image" id="Image_vgyxv"]
+data = {
+"data": PackedByteArray(0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 180, 180, 180, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"format": "RGBA8",
+"height": 13,
+"mipmaps": false,
+"width": 8
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_ukwe7"]
+resource_name = "v1.0.5 right cursor"
+image = SubResource("Image_vgyxv")
+
+[node name="EventWindows" type="Control" unique_id=1017552652]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
+offset_right = 256.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme = ExtResource("1_d642e")
+script = ExtResource("2_2spdb")
+
+[node name="Frame1" type="NinePatchRect" parent="." unique_id=1295891530]
+z_index = 1
+layout_mode = 0
+offset_left = 168.0
+offset_top = 128.0
+offset_right = 270.66663
+offset_bottom = 216.0
+scale = Vector2(0.54545456, 0.54545456)
+texture = ExtResource("3_bw82u")
+patch_margin_left = 11
+patch_margin_top = 11
+patch_margin_right = 11
+patch_margin_bottom = 11
+metadata/reference_rect = Rect2(168, 128, 102.666626, 88)
+
+[node name="Accept" type="Label" parent="." unique_id=1798425335]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 2
+layout_mode = 0
+offset_left = 192.0
+offset_top = 137.0
+offset_right = 248.0
+offset_bottom = 160.0
+theme_override_font_sizes/font_size = 8
+text = "是"
+metadata/reference_size = 8
+metadata/reference_rect = Rect2(192, 137, 56, 23)
+
+[node name="Cursor1" type="TextureRect" parent="." unique_id=2064299959]
+z_index = 3
+layout_mode = 0
+offset_left = 176.0
+offset_top = 138.0
+offset_right = 179.0
+offset_bottom = 143.0
+mouse_filter = 2
+texture = SubResource("ImageTexture_ukwe7")
+expand_mode = 1
+metadata/reference_rect = Rect2(176, 138, 3, 5)
+
+[node name="Decline" type="Label" parent="." unique_id=1068646227]
+modulate = Color(1, 0.9843137, 0.972549, 1)
+z_index = 4
+layout_mode = 0
+offset_left = 192.0
+offset_top = 159.0
+offset_right = 248.0
+offset_bottom = 182.0
+theme_override_font_sizes/font_size = 8
+text = "否"
+metadata/reference_size = 8
+metadata/reference_rect = Rect2(192, 159, 56, 23)

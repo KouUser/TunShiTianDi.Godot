@@ -1,0 +1,258 @@
+extends SceneTree
+
+const RomDatabaseScript := preload("res://game/data/rom_database.gd")
+
+var _fails := 0
+var _checks := 0
+
+
+func _ok(cond: bool, what: String) -> void:
+	_checks += 1
+	if cond:
+		print("  ok  " + what)
+	else:
+		_fails += 1
+		printerr("FAIL: " + what)
+
+
+func _make_engine(db) -> Array:
+	var enemies = EncounterRules.build_party(db, 1, 2, [20261204])
+	var allies = EncounterRules.build_party(db, 1, 2, [987654321])
+	var engine = BattleEngine.new(allies, enemies, 1337)
+	engine.database = db
+	return [engine, allies]
+
+
+func _label_center_y(label: Label) -> float:
+	var font := label.get_theme_font("font")
+	var size := label.get_theme_font_size("font_size")
+	return label.position.y + font.get_ascent(size) - 0.38 * size
+
+
+func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
+	var allies := []
+	var enemies := []
+	for id in [0xA8, 0xA9, 0xAA, 0xB0, 0xD7]:
+		allies.append(BattleLoadout.from_character(app.database, id, 40))
+	for id in [0x70, 0x71, 0x78, 0x83, 0x88]:
+		enemies.append(BattleLoadout.from_character(app.database, id, 40, true))
+	var battle := BattleEngine.new(allies, enemies)
+	battle.database = app.database
+	var ui := app.ui_scene
+	var scene := app.battle_scene
+	var state := BattleViewState.new()
+	state.phase = BattlePhase.FIRST_COMMAND
+	for terrain in BattleBackdrop.TERRAIN_COUNT:
+		state.backdrop = terrain
+		for spec in [[256, 4.0], [428, 3.0], [428, 4.5], [428, 6.0]]:
+			var width: int = spec[0]
+			var ratio: float = spec[1]
+			var hd := ratio == 4.5
+			ui.begin(width, &"BattleHud", scene)
+			ui.ratio = ratio
+			scene.begin(ui.position, ratio, width)
+			view.draw(ui, battle, state)
+			ui.finish()
+			var tag := "%s %d x%s " % [BattleBackdrop.TERRAIN_NAMES[terrain], width, ratio]
+			if hd:
+				var backdrop := BattleBackdrop.panorama(terrain)
+				var coverage := Rect2()
+				for sprite: Sprite2D in scene.get_node("SpriteRoot").get_children():
+					if sprite.visible and sprite.texture == backdrop.source_texture:
+						var tile := Rect2(sprite.position + sprite.offset * sprite.scale,
+								sprite.region_rect.size * sprite.scale)
+						coverage = coverage.merge(tile) if coverage.has_area() else tile
+				_ok(coverage.grow(0.001).encloses(Rect2(0, 0, width, GameDisplay.LOGICAL_HEIGHT)),
+						tag + "extended terrain covers the frame")
+			var dock := BattleView.battle_dock_bounds(ui)
+			for side in 2:
+				var first := scene.unit(side, 0).body.position.y - 8.0
+				# 以调整后最高的背景边界校验所有阵位，人物坐标不能随背景移动。
+				var upper_gap := first + 8.0 * (1.0 - scene.art_factor) - 34 * scene.art_factor
+				var last_end := 0
+				var clear := true
+				var aligned := true
+				for index in FormationRules.SLOT_COUNT:
+					var unit := scene.unit(side, index)
+					var top := roundi(unit.body.position.y) - 8
+					var bar_top := roundi(unit.bar.position.y)
+					var height := roundi(unit.bar.size.y * unit.bar.scale.y)
+					clear = clear and unit.body.visible and unit.bar.visible \
+							and top == 39 + index * 26 and top >= last_end + 4 \
+							and bar_top + height == top + 22 and height == (6 if hd else 5) \
+							and is_equal_approx(unit.body.global_scale.x, 4.0 if hd else ratio) \
+							and roundi(absf(unit.bar.size.x * unit.bar.scale.x)) == (52 if hd else 50)
+					var officer: Label = unit.readout.get_node("OfficerName")
+					var count: Label = unit.readout.get_node("TroopCount")
+					var bar_center := bar_top + height * 0.5
+					aligned = aligned and count.get_theme_font_size("font_size") == roundi((9 if hd else 8) * ratio) \
+							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= 0.5 \
+							and absf(_label_center_y(count) - bar_center * ui.ratio) <= 0.5
+					last_end = bar_top + height
+				_ok(aligned, tag + "name on actor and count on gauge, side %d" % side)
+				var portrait := BattleView.battle_portrait_bounds(ui, side)
+				var lower_gap := mini(dock.position.y, portrait.position.y) - last_end
+				_ok(clear and upper_gap >= 5.0 and lower_gap == 16,
+						tag + "fixed rows clear terrain and controls, side %d" % side)
+			_ok(dock.end.y <= GameDisplay.LOGICAL_HEIGHT and
+					BattleView.battle_message_bounds(ui, false).size.y == dock.size.y and
+					BattleView.battle_message_bounds(ui, true).position.y == dock.position.y,
+					tag + "command and message area")
+
+
+func _check_target_hand(app: GameApplication, view: BattleView) -> void:
+	var team := []
+	for id in [0xA8, 0xA9, 0xAA]:
+		team.append(BattleLoadout.from_character(app.database, id, 40))
+	var battle := BattleEngine.new(team, [BattleLoadout.from_character(app.database, 0x70, 40, true)])
+	battle.database = app.database
+	var ui := app.ui_scene
+	var scene := app.battle_scene
+	var state := BattleViewState.new()
+	state.backdrop = BattleBackdrop.BackdropTerrain.HILLS
+	for side in 2:
+		state.phase = BattlePhase.ALLY_TARGET if side == 0 else BattlePhase.ENEMY_TARGET
+		state.selected_target = 2 if side == 0 else 0
+		ui.begin(428, &"BattleHud", scene)
+		ui.ratio = 4.5
+		ui.section.begin(ui.ratio)
+		scene.begin(ui.position, ui.ratio, 428)
+		view.draw(ui, battle, state)
+		ui.finish()
+		var leader := scene.unit(0, 0).body
+		_ok(leader.position.y == 47 and leader.position.y == scene.unit(1, 0).body.position.y
+				and scene.unit(0, 2).body.position.y == 99,
+				"three vs one keeps the same slots as five vs five")
+		var center := scene.unit(side, state.selected_target).body.position * ui.ratio
+		var found := false
+		for hand: TextureRect in ui.section.find_children("*", "TextureRect", false, false):
+			if hand.visible and hand.texture == UiSkin.BATTLE_TARGET:
+				var offset := hand.position + hand.size * 0.5 - center
+				found = hand.size.is_equal_approx(Vector2(64, 64)) and hand.flip_h == (side == 0) \
+						and offset.is_equal_approx(Vector2(76 if side == 0 else -76, 0))
+		_ok(found, "target hand follows actor scale and faces side %d" % side)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var app: GameApplication = load("res://game/main/main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	app.set_process(false)
+	var pair := _make_engine(app.database)
+	var engine = pair[0]
+	var view := BattleView.new(app.database, app.art)
+	var scene := app.battle_scene
+	var ui := app.ui_scene
+	scene.set_native_active(true)
+	ui.set_native_active(true)
+	const Terrain = BattleBackdrop.BackdropTerrain
+	for spec in [[BattlePhase.FIRST_COMMAND, Terrain.PLAINS, 428],
+			[BattlePhase.MESSAGE, Terrain.WATER, 428],
+			[BattlePhase.FIRST_COMMAND, Terrain.HILLS, 256],
+			[BattlePhase.FIRST_COMMAND, Terrain.NONE, 428]]:
+		var state := BattleViewState.new()
+		state.phase = spec[0]
+		state.backdrop = spec[1]
+		if state.phase == BattlePhase.MESSAGE:
+			state.message = "火计发动"
+			state.speaker_id = engine.allies[0].id
+			state.message_side = 0
+		var width: int = spec[2]
+		var source := PixelScreen.new(width, width > 256)
+		source.rasterize = false
+		view.draw(source, engine, state)
+		ui.begin(width, &"BattleHud", scene)
+		# 逐精灵对比使用和旧画布一致的视野。上面的满编用例另测扩展视野。
+		ui.ratio = 4.0
+		scene.begin(ui.position, ui.ratio, width)
+		view.draw(ui, engine, state)
+		ui.finish()
+		var tag := "phase %d terrain %d width %d " % spec
+		_ok(scene.position.is_equal_approx(ui.position) and scene.scale.x == ui.ratio, tag + "layout")
+		_ok(scene.has_backdrop == (spec[1] != Terrain.NONE), tag + "panorama")
+		var sprites := []
+		var labels := []
+		var bars := []
+		for node in scene.find_children("*", "", true, false):
+			if not node.is_visible_in_tree():
+				continue
+			if node is Sprite2D or node is AnimatedSprite2D:
+				sprites.append(node)
+			if node is Label:
+				labels.append(node.text)
+			if node is TextureProgressBar:
+				bars.append(node)
+		for node in ui.find_children("*", "Label", true, false):
+			if node.is_visible_in_tree():
+				labels.append(node.text)
+		sprites.sort_custom(func(a,b): return a.z_index < b.z_index)
+		var expected := []
+		var expected_text := []
+		var expected_bars := 0
+		for c in source.commands:
+			if c.texture != null and scene.accepts(c.layer):
+				expected.append(c)
+			if c.text != "":
+				expected_text.append(c.text)
+			if c.layer == "Battle Readout" and c.texture != null:
+				expected_bars += 1
+		labels.sort()
+		expected_text.sort()
+		_ok(labels == expected_text, tag + "all readouts and controls")
+		_ok(expected_bars == bars.size(), tag + "native strength bars")
+		_ok(sprites.size() == expected.size(), tag + "all actors and background strips")
+		for i in mini(sprites.size(), expected.size()):
+			var c = expected[i]
+			var node = sprites[i]
+			var origin: Vector2 = node.position
+			if node is AnimatedSprite2D:
+				origin -= Vector2(8, 8)
+				var region := Rect2i(c.source_x, c.source_y, 16, 16)
+				var expected_frame: Image = c.texture.get_image().get_region(region)
+				var actual: Image = node.current_texture().get_image()
+				_ok(actual.get_size() == region.size and actual.get_data() == expected_frame.get_data(),
+						tag + "original walk frame")
+			else:
+				origin += node.offset * node.scale
+				_ok(node.texture == c.texture and node.region_rect == Rect2(c.source_x,c.source_y,c.width,c.height), tag + "source")
+			_ok(origin == Vector2(c.x,c.y) and node.flip_h == c.flip_x, tag + "position and facing")
+			_ok(node.modulate.is_equal_approx(c.color), tag + "tint")
+		source.dispose()
+	_check_full_ranks(app, view)
+	_check_target_hand(app, view)
+	# 两侧兵力条只绘制原分格，不在填充区域外围铺黑底。
+	for side in 2:
+		var unit := scene.unit(side, 0)
+		_ok(not unit.has_node("Outline"), "no gauge outline")
+		for troops in [100, 30, 1, 0]:
+			unit.reset()
+			unit.show_strength("兵士", troops, 100, side == 1,
+				Rect2(0, 0, 48, 14), 11, Rect2(0, 16, 48, 12), 9,
+				Rect2i(50, 16, 50, 8), 1.0, 1)
+			var length := UiSkin.soldier_bar_fill(troops, 100, 50)
+			_ok(unit.bar.visible == (troops > 0), "troops %d visible" % troops)
+			if troops > 0:
+				var mode := TextureProgressBar.FILL_LEFT_TO_RIGHT if side == 1 else TextureProgressBar.FILL_RIGHT_TO_LEFT
+				_ok(unit.bar.position == Vector2(100, 16) and unit.bar.fill_mode == mode
+						and unit.bar.value == length, "troops %d alignment and length" % troops)
+	ui.begin(256, &"BattleHud", scene)
+	var tex: PixelImage = app.art.characters.walk(engine.allies[0].id)
+	ui.draw_layer = "Actor"
+	ui.blit(tex,0,0,16,16,66,44,true,null,true)
+	ui.blit(tex,80,0,16,16,90,44,false,null,true)
+	ui.finish()
+	_ok(scene.used_sprites == 2, "two transposed sprites")
+	for i in 2:
+		var sprite: Sprite2D = scene.get_node("SpriteRoot").get_child(i)
+		_ok(sprite.texture.get_size() == Vector2(16, 96)
+				and sprite.region_rect == Rect2(0, 80 * i, 16, 16), "transposed sheet region")
+		_ok(sprite.texture == TransposedTexture.variant(tex.source_texture) and sprite.flip_v == (i == 0), "transposed texture and facing")
+	_ok(not scene.unit(0,0).body.is_visible_in_tree(), "unused actors invisible")
+	scene.set_native_active(false)
+	_ok(not scene.is_visible_in_tree(), "disabled battle")
+	print("SMOKE NATIVE-BATTLE ", "OK" if _fails == 0 else "FAIL", " CHECKS=", _checks, " FAILS=", _fails)
+	quit(0 if _fails == 0 else 1)
