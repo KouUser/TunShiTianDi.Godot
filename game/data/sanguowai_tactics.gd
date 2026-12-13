@@ -435,7 +435,7 @@ static func enemy_strategy_points(officer: int, level: int, intelligence: int = 
 	if wisdom < ENEMY_FORMATION_INT[1]:
 		return 0
 	if wisdom < NostalgicOfficerScript.ADVISER_INTELLIGENCE:
-		# 只会基础阵型的武将，最多可重整一次。
+		# 只会基础阵型的武将仍可被心乱计削弱。
 		return 0 if level < 6 else mini(16, 8 + level - 6)
 	return mini(wisdom - 100, 10 + 4 * maxi(0, level - 1))
 

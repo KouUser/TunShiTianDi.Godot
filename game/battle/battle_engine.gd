@@ -41,20 +41,18 @@ var enemy_sp: int = 0
 var enemy_officer_sp = null
 
 
-# 我方共享计策点。敌将按个人分配并限制上限，避免多名军师连续使用高阶恢复计。
-const OFFICER_SP_CAP := [0, 6, 10, 16, 24, 32, 42, 52, 64]
 # 在设置倍率生效前，按章节分配野战与攻城的基础经验。将主要成长放在沿途野战。
 const FIELD_XP_PERCENT := [100, 250, 275, 425, 450, 525, 375, 250, 225]
 const SIEGE_XP_PERCENT := [300, 80, 140, 200, 340, 300, 220, 100, 70]
 
+
+## 敌将施计和布阵不耗点。各自的谋略只受心乱计影响，不参与全队的行动预扣。
 func initialize_enemy_tactics() -> void:
 	enemy_sp = 0
 	enemy_officer_sp = []
 	for i in range(enemies.size()):
 		var officer = enemies[i]
 		var points := SanguowaiTactics.enemy_strategy_points(officer.id, officer.level, officer.intelligence)
-		if chapter > 0 and chapter < OFFICER_SP_CAP.size():
-			points = mini(points, OFFICER_SP_CAP[chapter])
 		enemy_officer_sp.append(points)
 		enemy_sp += points
 
@@ -65,10 +63,12 @@ func enemy_points(slot: int) -> int:
 	return enemy_sp
 
 
-func spend_enemy_points(slot: int, amount: int) -> void:
+func _drain_enemy_points(slot: int) -> int:
+	var amount := mini(enemy_points(slot), 20)
 	if enemy_officer_sp != null:
 		enemy_officer_sp[slot] -= amount
 	enemy_sp -= amount
+	return amount
 
 
 var allied_tactic_ids: Array = []
@@ -733,14 +733,10 @@ func use_tactic(result, turn) -> void:
 		if not error.is_empty():
 			log_message(result, turn, error, true)
 			return
-	# The legacy fixture path has the original free enemy tactics.
-	# Enhanced opponents reserve and pay from a finite team budget.
 	if turn.side == 0:
 		allied_sp -= tactic.sp_cost
 		allied_sp_spent += tactic.sp_cost
-	elif enemy_officer_sp != null or use_enhanced_enemy_ai:
-		spend_enemy_points(turn.index, tactic.sp_cost)
-	if turn.side == 1:
+	else:
 		if BattleEnemyAi.is_control(tactic.id):
 			last_enemy_control_round = round_number
 			enemy_control_targets[turn.command.target_index] = round_number
@@ -916,9 +912,9 @@ func apply_sanguowai_target_tactic(result, turn, tactic, actor,
 				allied_sp -= removed
 				allied_sp_spent += removed
 			else:
-				removed = mini(enemy_points(target_index), 20)
-				spend_enemy_points(target_index, removed)
-			message = target.name + " 一方损失 " + str(removed) + " 点计谋值。"
+				removed = _drain_enemy_points(target_index)
+			var affected: String = "我方" if target_side == 0 else target.name
+			message = affected + "损失 " + str(removed) + " 点计谋值。"
 		0x2E:
 			if not effects[target_side].tactic_reflections.has(target_index):
 				effects[target_side].tactic_reflections.append(target_index)
@@ -1109,7 +1105,7 @@ func enemy_command(index: int):
 	var actor = enemies[index]
 	# CPU $A6F7-$A958: intelligence threshold, round modifier,
 	# remaining-HP ratio and category thresholds, then six-slot lookup.
-	if database != null and actor.tactic_ids != null and actor.tactic_ids.size() > 0 and enemy_sp > 0:
+	if database != null and actor.tactic_ids != null and actor.tactic_ids.size() > 0 and enemy_points(index) > 0:
 		@warning_ignore("integer_division")
 		var threshold: int = maxi(0, mini(6, actor.intelligence / 40))
 		var intellectual: bool = actor.intelligence >= actor.strength

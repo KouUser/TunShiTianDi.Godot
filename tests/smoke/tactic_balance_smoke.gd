@@ -67,6 +67,7 @@ func _initialize():
 	check_costs_and_power()
 	check_bind_protection()
 	check_planning()
+	check_enemy_endurance()
 	print("SMOKE tactic balance checks=", checks, " FAILS=", failures)
 	quit(1 if failures else 0)
 
@@ -194,6 +195,83 @@ func check_bind_protection():
 			break
 	check(b.effects[1].bound_officers.has(1), "普通副将仍可缚杀")
 	check(b.effects[1].bound_officers.size() == 1, "无重复状态")
+
+
+func check_enemy_endurance():
+	var leader = guard(0x88)
+	var ally = guard(0x71)
+	var b := fight([ally], [leader])
+	leader.tactic_ids = [5]
+	b.effects[0].physical_immunity = 1
+	var accepted := 0
+	for i in 48:
+		b.round_number = i + 1
+		ally.soldiers = ally.max_soldiers
+		var command = b.plan_enemy_round()[0]
+		b.last_tactic_id = 0
+		cast(b, 1, 5, 0)
+		if b.last_tactic_id == 5:
+			accepted += 1
+		if i == 47:
+			check(command.kind == K.TACTIC and command.data_id == 5, "持久战后仍可选火神计")
+	check(accepted == 48 and b.allied_sp == 208, "敌方连续施计不耗尽谋略点，也不扣我方点数")
+	ally.soldiers = ally.max_soldiers
+	b = fight([ally], [leader, guard(0x97), guard(0x0D), guard(0x65), guard(0xCB)])
+	b.effects[1].tactic_immunity = 1
+	b.last_tactic_id = 0
+	cast(b, 1, 5, 0)
+	check(b.last_tactic_id == 0 and b.formation_error(1, 0, 1) != null, "封策仍阻止敌方施计和布阵")
+	b.effects[1].tactic_immunity = 0
+	b.water_nearby = true
+	cast(b, 1, 5, 0)
+	check(b.last_tactic_id == 0, "水边仍然禁止火计")
+	b.water_nearby = false
+	leader.tactic_ids = []
+	cast(b, 1, 5, 0)
+	check(b.last_tactic_id == 0, "未学会的计策仍不可用")
+	var changed := 0
+	for i in 20:
+		b.start_formation_round()
+		var turn := BattleEngine.Turn.new()
+		turn.side = 1
+		turn.index = 0
+		var form := FormationRules.FormationId.BAGUA if i % 2 == 0 else FormationRules.FormationId.CRANE
+		turn.command = C.change_formation(form, 2)
+		b.apply_formation(BattleTypes.BattleRoundResult.new(), turn)
+		if b.formation(1) == form:
+			changed += 1
+	check(changed == 20 and b.allied_sp == 208, "敌方多轮换阵不耗点")
+	b.allied_tactic_ids = [5]
+	b.allied_sp = db.tactic(5).sp_cost
+	cast(b, 0, 5, 0)
+	check(b.allied_sp == 0 and b.allied_sp_spent == db.tactic(5).sp_cost, "我方仍按费用扣点")
+	b.last_tactic_id = 0
+	cast(b, 0, 5, 0)
+	check(b.last_tactic_id == 0, "我方点数不足时禁止再施计")
+
+	# 用首章初始化，覆盖旧章节点数上限，确认心乱计只影响选中的敌将。
+	var victim = guard(0x88)
+	var other = guard(0x97)
+	b = fight([ally], [victim, other])
+	b.chapter = 1
+	b.initialize_enemy_tactics()
+	var full := b.enemy_points(0)
+	var untouched := b.enemy_points(1)
+	check(full == T.enemy_strategy_points(victim.id, victim.level, victim.intelligence) and full > 6, "取消按章截断敌将谋略点")
+	b.allied_tactic_ids = [0x6C]
+	b.random_state = 17
+	cast(b, 0, 0x6C, 0)
+	check(b.enemy_points(0) == full - 20 and b.enemy_points(1) == untouched and b.allied_sp == 208 - db.tactic(0x6C).sp_cost, "心乱计只削减目标谋略点")
+	for i in 10:
+		b.random_state = 17
+		cast(b, 0, 0x6C, 0)
+	victim.tactic_ids = [5]
+	b.last_tactic_id = 0
+	cast(b, 1, 5, 0)
+	check(b.last_tactic_id == 0 and b.enemy_points(0) == 0 and b.enemy_sp == untouched, "谋略被耗尽后不能借同伴的点数施计")
+	other.tactic_ids = [5]
+	cast(b, 1, 5, 0, 1)
+	check(b.last_tactic_id == 5 and b.enemy_points(1) == untouched, "同伴仍可正常出招")
 
 
 func check_planning():

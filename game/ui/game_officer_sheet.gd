@@ -100,7 +100,7 @@ static func draw_officer_sheet(app, target, enemy = null) -> void:
 	else:
 		var values: Array = [unit.strength, unit.intelligence, unit.agility, unit.attack, unit.defense,
 			int(BattleLoadout.restored_strategy_points(unit.intelligence, app.state.maximum_sp)) if enemy == null
-			else int(SanguowaiTactics.enemy_strategy_points(id, unit.level, unit.intelligence))]
+			else app.battle.enemy_points(app.battle.enemies.find(enemy))]
 		var labels := "武智速攻防谋"
 		for i in values.size():
 			var y: float = 413 - i * 62.5 if enemy == null else 451 - i * 56.0

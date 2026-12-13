@@ -157,12 +157,10 @@ static func _apply_formation(engine, result, turn) -> void:
 	if error != null:
 		engine.log_message(result, turn, error, true)
 		return
-	var cost: int = FormationRules.cost(formation)
 	if turn.side == 0:
+		var cost: int = FormationRules.cost(formation)
 		engine.allied_sp -= cost
 		engine.allied_sp_spent += cost
-	else:
-		engine.spend_enemy_points(turn.index, cost)
 	_set_formation(engine, turn.side, formation, turn.command.target_index)
 	engine.formations[turn.side].changed_this_round = true
 	var unit_name: String = engine.units(turn.side)[turn.index].name

@@ -1,5 +1,12 @@
 # 《吞食天地》HD-2D 版发行说明
 
+## [v0.9.1](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/tag/v0.9.1) · 修复敌将谋略点消耗
+
+- 修复敌将在持久战中用尽谋略点、无法继续施计或布阵的问题。取消按章节设置的点数上限，敌将之间不再共用施计额度。
+- 敌将施计和换阵不再扣点，也没有新增施计间隔。面对能轮流恢复兵力的守军，持久战难度会明显提高。
+- 保留心乱计的作用。每次命中最多削减指定敌将 20 点谋略，战斗中的敌将资料会显示剩余点数。
+- 我方计策和阵法照常扣点。地形、已学招式、封策和阵法限制继续生效。可沿用 v0.9 存档。
+
 ## [v0.9](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/tag/v0.9) · 首次发布
 
 从楼桑村出发，经历黄巾之乱，一路征战至司马懿终战。Windows x64 版解压后运行 `TunShiTianDi.exe`。想先看看村庄和队伍移动，可双击 `play-village.cmd`，试玩进度单独保存。

@@ -5,7 +5,6 @@ const _UINT32_MASK: int = 0xFFFFFFFF
 
 
 class EnemyRoundPlan extends RefCounted:
-	var remaining_sp: int = 0
 	var player_sp: int = 0
 	var player_hp: Array = []
 	var enemy_hp: Array = []
@@ -20,7 +19,6 @@ class EnemyRoundPlan extends RefCounted:
 	var formation: int = 0  # FormationId
 
 	func _init(battle) -> void:
-		remaining_sp = battle.enemy_sp
 		player_sp = battle.allied_sp
 		formation = battle.formation(1)
 		for i in range(battle.allies.size()):
@@ -33,14 +31,12 @@ class EnemyOption extends RefCounted:
 	var kind: int = 0  # BattleActionKind
 	var target: int = 0
 	var id: int = 0
-	var sp: int = 0
 	var score: float = 0.0
 
-	func _init(kind_: int = 0, target_: int = 0, id_: int = 0, sp_: int = 0, score_: float = 0.0) -> void:
+	func _init(kind_: int = 0, target_: int = 0, id_: int = 0, score_: float = 0.0) -> void:
 		kind = kind_
 		target = target_
 		id = id_
-		sp = sp_
 		score = score_
 
 
@@ -108,31 +104,30 @@ static func recheck_target(engine, index: int, command):
 static func choose_enemy_action(engine, index: int, plan, retry_id := -1) -> EnemyOption:
 	var actor = engine.enemies[index]
 	var own_health: float = actor.soldiers / float(maxi(1, actor.max_soldiers))
-	var best = EnemyOption.new(BattleTypes.BattleActionKind.DEFEND, 0, 0, 0, 5.0 if own_health < 0.25 else 0.5)
+	var best = EnemyOption.new(BattleTypes.BattleActionKind.DEFEND, 0, 0, 5.0 if own_health < 0.25 else 0.5)
 	for target in range(engine.allies.size()):
 		if not engine.allies[target].is_alive:
 			continue
 		var attack_score: float = estimate_enemy_attack(engine, index, target, plan, false)[0]
-		consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.ATTACK, target, 0, 0, attack_score)
+		consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.ATTACK, target, 0, attack_score)
 	if engine.database != null:
 		for tactic_id in (actor.tactic_ids if actor.tactic_ids != null else []):
 			if retry_id >= 0 and tactic_id != retry_id:
 				continue
 			var tactic = engine.database.tactic(tactic_id)
-			if tactic == null or not engine.tactic_cast_error(1, tactic, mini(plan.remaining_sp, engine.enemy_points(index))).is_empty() \
+			if tactic == null or not engine.tactic_cast_error(1, tactic, engine.enemy_points(index)).is_empty() \
 					or FormationRules.blocks_tactic(plan.formation, engine.formation(0), tactic_id):
 				continue
 			# 前三章敌军可能先解锁高一阶水火计，限制同轮连续轰击，给玩家留出救援行动。
 			if engine.chapter <= 3 and plan.volley_planned and tactic.category < 3:
 				continue
-			# Adequate reserves allow a decisive spell. A dwindling
-			# pool favors cheaper or higher-value actions.
-			var cost: float = tactic.sp_cost * (0.48 if engine.enemy_points(index) <= 16 else 0.26)
+			# 只用原有招式权重比较收益，不再为敌军预扣或节省谋略点。
+			var cost: float = tactic.sp_cost * 0.26
 			var role: float = 1.25 if actor.intelligence >= actor.strength else 1.0
 			if tactic.cursor_attribute == 0:
 				var side_score = score_side_tactic(engine, index, tactic, plan)
 				if side_score > 0:
-					consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.TACTIC, 0, tactic_id, tactic.sp_cost, side_score * role - cost)
+					consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.TACTIC, 0, tactic_id, side_score * role - cost)
 				continue
 			var friendly: bool = tactic.cursor_attribute == 1
 			var count: int = engine.enemies.size() if friendly else engine.allies.size()
@@ -140,17 +135,17 @@ static func choose_enemy_action(engine, index: int, plan, retry_id := -1) -> Ene
 				var target_score = score_friendly_tactic(engine, index, target2, tactic, plan) if friendly \
 					else score_opponent_tactic(engine, index, target2, tactic, plan)
 				if target_score > 0:
-					consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.TACTIC, target2, tactic_id, tactic.sp_cost, target_score * role - cost)
+					consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.TACTIC, target2, tactic_id, target_score * role - cost)
 			if SanguowaiTactics.group_selectable(tactic.sanguowai_id) and alive_count(engine.enemies if friendly else engine.allies) > 1:
 				var group_score = score_group_healing(engine, actor, tactic, plan) if friendly \
 					else score_damage_tactic(engine, index, BattleTypes.BattleCommand.ALL_TARGETS, tactic, plan)
-				consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.TACTIC, BattleTypes.BattleCommand.ALL_TARGETS, tactic_id, tactic.sp_cost, group_score * role - cost)
+				consider_enemy_option(engine, best, index, BattleTypes.BattleActionKind.TACTIC, BattleTypes.BattleCommand.ALL_TARGETS, tactic_id, group_score * role - cost)
 	if retry_id < 0 and not plan.formation_queued:
 		consider_enemy_formation(engine, best, index, plan)
 	return best
 
 
-static func consider_enemy_option(engine, best: EnemyOption, actor: int, kind: int, target: int, id: int, sp: int, score: float) -> void:
+static func consider_enemy_option(engine, best: EnemyOption, actor: int, kind: int, target: int, id: int, score: float) -> void:
 	if score <= 0:
 		return
 	# Stable, small tactical variation without advancing combat RNG.
@@ -162,7 +157,6 @@ static func consider_enemy_option(engine, best: EnemyOption, actor: int, kind: i
 		best.kind = kind
 		best.target = target
 		best.id = id
-		best.sp = sp
 		best.score = jittered
 
 
@@ -205,7 +199,7 @@ static func consider_enemy_formation(engine, best: EnemyOption, actor: int, plan
 		if FormationRules.white_horse_counter(opponent, candidate):
 			continue
 		var cost: int = FormationRules.cost(candidate)
-		if cost > mini(plan.remaining_sp, engine.enemy_points(actor)) or engine.formation_error(1, actor, candidate) != null:
+		if engine.formation_error(1, actor, candidate) != null:
 			continue
 		var improvement: float = score_formation(engine, candidate) - standing
 		if recover and candidate != FormationRules.FormationId.SCATTER:
@@ -229,8 +223,8 @@ static func consider_enemy_formation(engine, best: EnemyOption, actor: int, plan
 		if incompatible:
 			continue
 		var gate: int = ((engine.random_state ^ ((engine.round_number * 29 + actor * 43) & _UINT32_MASK)) & _UINT32_MASK) % 5 if candidate == FormationRules.FormationId.BAGUA else -1
-		var score: float = 4 + improvement - cost * (0.31 if plan.remaining_sp <= cost + 10 else 0.15)
-		consider_enemy_option(engine, best, actor, BattleTypes.BattleActionKind.FORMATION, gate, candidate, cost, score)
+		var score: float = 4 + improvement - cost * 0.15
+		consider_enemy_option(engine, best, actor, BattleTypes.BattleActionKind.FORMATION, gate, candidate, score)
 
 
 static func score_formation(engine, id: int) -> float:
@@ -625,7 +619,6 @@ static func expected_tactic_damage(engine, actor, target, tactic, divisor: int, 
 
 
 static func reserve_enemy_action(engine, actor_index: int, choice: EnemyOption, plan: EnemyRoundPlan) -> void:
-	plan.remaining_sp -= choice.sp
 	if choice.kind == BattleTypes.BattleActionKind.FORMATION:
 		plan.formation = choice.id
 		plan.formation_queued = true
