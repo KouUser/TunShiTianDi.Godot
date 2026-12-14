@@ -26,12 +26,64 @@ static func gear_power(item) -> String:
 	return ""
 
 
-static func weapon_effect(item) -> String:
+static func weapon_effect(item, compact := false) -> String:
 	if item != null and item.two_attacks:
-		return "连续攻击两次"
+		return "双击" if compact else "连续攻击两次"
 	if item != null and item.id == OfficerLoot.CRITICAL_SPEAR:
-		return "提高会心一击概率"
+		return "提高会心率" if compact else "提高会心一击概率"
 	return ""
+
+
+## 行军物品栏将窄框的分行说明合成一句，堆叠数量只在清单中显示。
+static func inventory_description(item) -> String:
+	if item == null:
+		return ""
+	var id: int = item.id
+	var text: String
+	if OfficerLoot.is_healing_stone(id):
+		text = "单人恢复%d兵，使用后有1/4概率消耗" % healing_amount(id)
+	elif id == OfficerLoot.CRITICAL_STONE:
+		text = "发动会心攻击，使用后有1/3概率消耗"
+	elif id == 0x28 or (id >= 0x31 and id <= 0x38) or OfficerLoot.is_book(id):
+		text = "".join(effects(id))
+	elif id == 0x21:
+		text = "携带者战斗速度提高一半，上限255"
+	else:
+		text = "，".join(effects(id))
+	return item.name + "　" + text
+
+
+## 行军菜单的单行装备说明。无法穿戴时需给右侧提示留出空间。
+static func equipment_description(item, compact := false) -> String:
+	if item == null:
+		return "暂无装备"
+	var effect := gear_power(item)
+	match item.id:
+		OfficerLoot.TIGER_TALLY:
+			effect = "兵力上限提高20%，现有兵力按比例调整"
+		OfficerLoot.FAQIU_SEAL:
+			effect = "上阵时全队掉率提高20%，多枚不叠加"
+		OfficerLoot.TAIPING_ART, OfficerLoot.WHITE_FEATHER_FAN:
+			effect = "造成的计策伤害提高%d%%" % OfficerLoot.TACTIC_DAMAGE_BONUSES[item.id]
+		OfficerLoot.JADE_GUI:
+			effect = "受到的计策伤害降低10%"
+		OfficerLoot.BROCADE_BRACER:
+			effect = "受到的物理伤害降低5%"
+		OfficerLoot.BENHU_TALLY:
+			effect = "会心率增加80个百分点，上限100%"
+		OfficerLoot.DUNJIA_BOOK:
+			effect = "".join(effects(item.id))
+		OfficerLoot.QINGNANG_BOOK:
+			effect = "回合末复活并恢复%d兵，每战一次" % healing_amount(0x30)
+		OfficerLoot.QINGLING_BOOK:
+			effect = "每回合结束时恢复兵力上限的5%"
+		_:
+			if FieldInventoryRules.equipment_group(item.id) == 0:
+				effect = WeaponRules.item_label(item.id) + "类　" + effect
+				var extra := weapon_effect(item, compact)
+				if not extra.is_empty():
+					effect += "　" + extra
+	return item.name + "　" + effect
 
 
 static func change_label(delta: int) -> String:
@@ -51,7 +103,7 @@ static func effects(id: int) -> Array:
 	if id == OfficerLoot.FAQIU_SEAL:
 		return ["上阵全队生效", "掉率乘1.2", "多枚不叠加"]
 	if id == OfficerLoot.DUNJIA_BOOK:
-		return ["免疫暗杀、疑心", "离间、缚杀"]
+		return ["免疫暗杀、疑心、", "离间、叛离、缚杀"]
 	if id == OfficerLoot.QINGNANG_BOOK:
 		return ["阵亡下回合复活", "恢复%d兵" % healing_amount(0x30), "每战限一次"]
 	if OfficerLoot.ACCESSORY_INFO.has(id):

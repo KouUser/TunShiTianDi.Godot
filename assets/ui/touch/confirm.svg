@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fff0bc"/>
+      <stop offset=".4" stop-color="#d6ac66"/>
+      <stop offset=".72" stop-color="#f6d291"/>
+      <stop offset="1" stop-color="#ac7a41"/>
+    </linearGradient>
+    <radialGradient id="ink">
+      <stop stop-color="#7e2a1b" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#311215" stop-opacity=".48"/>
+    </radialGradient>
+  </defs>
+  <circle cx="96" cy="96" r="86" fill="url(#ink)" stroke="#111719" stroke-opacity=".64" stroke-width="9"/>
+  <circle cx="96" cy="96" r="86" fill="none" stroke="url(#gold)" stroke-width="4.5"/>
+  <circle cx="96" cy="96" r="76" fill="none" stroke="#ffdf9a" stroke-width="2" opacity=".76"/>
+  <path fill="#ffe6a9" stroke="#493823" stroke-width="1.6" d="M87 20L96 13 105 20 96 27ZM87 172L96 165 105 172 96 179Z"/>
+  <path fill="#fff2ce" fill-rule="evenodd" stroke="#1d1917" stroke-opacity=".75" stroke-width="3.3" d="M52 136V130L61 127L91 53H101L131 127L140 130V136H103V130L113 127L106 109H78L71 127L81 130V136ZM81 101H103L92 72Z"/>
+</svg>

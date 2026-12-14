@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fff0bc"/>
+      <stop offset=".4" stop-color="#d6ac66"/>
+      <stop offset=".72" stop-color="#f6d291"/>
+      <stop offset="1" stop-color="#ac7a41"/>
+    </linearGradient>
+    <radialGradient id="ink">
+      <stop stop-color="#0e2c30" stop-opacity=".30"/>
+      <stop offset=".8" stop-color="#0c2026" stop-opacity=".37"/>
+      <stop offset="1" stop-color="#08161c" stop-opacity=".46"/>
+    </radialGradient>
+  </defs>
+  <circle cx="200" cy="200" r="182" fill="url(#ink)" stroke="#111719" stroke-width="9" stroke-opacity=".60"/>
+  <circle cx="200" cy="200" r="182" fill="none" stroke="url(#gold)" stroke-width="4.5"/>
+  <circle cx="200" cy="200" r="171" fill="none" stroke="#ffdf9a" stroke-width="2.2" opacity=".74"/>
+  <g fill="#ffe6a9" stroke="#493823" stroke-width="1.6">
+    <path d="M190 29L200 21 210 29 200 37Z"/>
+    <path d="M190 371L200 363 210 371 200 379Z"/>
+    <path d="M21 200L29 190 37 200 29 210Z"/>
+    <path d="M363 200L371 190 379 200 371 210Z"/>
+  </g>
+  <circle cx="200" cy="200" r="32" fill="#0a1c20" fill-opacity=".26" stroke="#f8daa0" stroke-width="2.6" stroke-opacity=".78"/>
+  <path fill="url(#gold)" fill-rule="evenodd" d="M200 178L222 200 200 222 178 200ZM200 188L188 200 200 212 212 200Z"/>
+</svg>

@@ -9,7 +9,7 @@ func _initialize() -> void:
 	app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
-	app.saves = SaveStore.new("user://test_record_officer")
+	app.saves = SaveStore.new("user://test_record_officer/%s" % OS.get_process_id())
 	app.begin_new_game()
 	app.return_to_world()
 	app.active_slot = 2
@@ -66,7 +66,13 @@ func visit(route: String) -> bool:
 		app.state.story_phase = 2
 		if CampaignRuntime.current_court(app.state) == 126:
 			return false
-	app.active_slot = -1 if route == "save_error" else 2
+	app.active_slot = 1
+	var old_hash := FileAccess.get_sha256(app.saves.path_for(2)) if app.saves.exists(2) else ""
+	if route == "save_error":
+		# 只有备份的档位也不允许被覆盖。
+		var backup := FileAccess.open(app.saves.path_for(3) + ".backup", FileAccess.WRITE)
+		backup.store_string("keep")
+		backup.close()
 	app.state.gold += 7
 	await press("fc_confirm")
 	if not await wait_for(ScreenMode.MENU) or app.menu == null or app.menu != app.record_officer_retained_menu:
@@ -80,12 +86,37 @@ func visit(route: String) -> bool:
 		await press("fc_cancel")
 	else:
 		await press("fc_confirm")
-		if not await wait_for(ScreenMode.MENU) or app.menu == null or app.menu.entries[0].menu_label != "是":
+		if not app.menu is RecordPanel or app.menu.slots.size() != 3 or app.menu.selection != 0:
 			return false
-		if route == "no":
+		await press("move_down")
+		if route == "save_error":
 			await press("move_down")
-		await press("fc_cancel" if route == "back" else "fc_confirm")
-	if app.mode not in [ScreenMode.DIALOGUE, ScreenMode.TRANSITION] or not await wait_for(ScreenMode.WORLD):
+		if route != "back":
+			await press("fc_confirm")
+		if route == "save_error":
+			if not app.menu.question.contains("恢复副本") or app.saves.exists(3):
+				return false
+			if FileAccess.get_file_as_string(app.saves.path_for(3) + ".backup") != "keep":
+				return false
+			await press("fc_confirm")
+		elif route != "back" and not old_hash.is_empty():
+			if app.menu.selection != 1 or app.menu.entries[1].menu_label != "取消":
+				return false
+			if route == "save":
+				await press("move_up")
+			await press("fc_confirm")
+		if route == "save":
+			if app.active_slot != 2 or not app.menu.question.contains("已保存"):
+				return false
+			await press("fc_confirm")
+		else:
+			if app.active_slot != 1 or FileAccess.get_sha256(app.saves.path_for(2)) != old_hash:
+				return false
+			await press("fc_cancel")
+			if app.menu == null or app.menu != app.record_officer_retained_menu:
+				return false
+			await press("fc_cancel")
+	if not await wait_for(ScreenMode.WORLD):
 		return false
 	if app.menu != null or app.dialogue != null or app.record_officer_retained_menu != null:
 		return false

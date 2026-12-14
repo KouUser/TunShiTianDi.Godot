@@ -529,10 +529,15 @@ func _initialize() -> void:
 	fight.database = db
 	var turn := BattleEngine.Turn.new()
 	var result := BattleTypes.BattleRoundResult.new()
-	for id in [0x1A, 0x16, 0x17, 0x67]:
+	check(ItemDetails.gear_power(db.item(OfficerLoot.DUNJIA_BOOK)) == "免疫五计", "天书装备说明")
+	check("叛离" in "".join(ItemDetails.effects(OfficerLoot.DUNJIA_BOOK)), "天书详细说明")
+	for id in [0x1A, 0x16, 0x17, 0x66, 0x67]:
+		var tactic = db.tactic(id)
+		check(fight.tactic_target_error(tactic, 0).is_empty(), "选人不提示天书效果 %d" % id)
 		turn.command = BattleTypes.BattleCommand.tactic(id, 0)
-		fight.resolve_tactic_effect(result, turn, a, db.tactic(id))
-		check("遁甲天书" in result.events.back().text, "immune %d" % id)
+		fight.resolve_tactic_effect(result, turn, a, tactic)
+		var event = result.events.back()
+		check(event.failed and event.text == tactic.name + " 未能奏效。", "天书拦截按普通失败显示 %d" % id)
 	a.accessory = OfficerLoot.TAIPING_ART
 	b.accessory = OfficerLoot.JADE_GUI
 	b.max_soldiers = 10000

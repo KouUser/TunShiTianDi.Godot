@@ -1,13 +1,4 @@
-## FC《吞食天地》原版记录官（存档画面）规则：二档 UI 存档位 ↔ 三档原生 JSON 存档、
-## 速度选项原始值、主菜单动作集合。存储仍是原生 JSON，不是 NES SRAM 导入器。
-##
-## - public sealed class RecordSlotInfo → 本文件 inner class（与
-##   ChestMapRules 的 [Serializable] 数据类同法；不新占 class_name，
-##   外部用 RecordRules.RecordSlotInfo.new()）。
-##   `x ?? y` 一律翻译成 `x if not x.is_empty() else y`。
-## - ArgumentOutOfRangeException（ValidateMask / RawTextSpeed）→ GDScript 无异常：
-##   push_error + 早退（MainActions/UiSlots 返回空数组；RawTextSpeed 返回 -1 哨兵）。
-
+## 标题、记录官、行军菜单和 JSON 文件使用相同的三档编号。
 class_name RecordRules
 extends RefCounted
 
@@ -32,6 +23,7 @@ class RecordSlotInfo extends RefCounted:
 	var kind: int = RecordSlotKind.EMPTY
 	var state = null
 	var error: String = ""
+	var saved_at: int = 0
 
 	var is_occupied: bool:
 		get:
@@ -50,13 +42,9 @@ class RecordSlotInfo extends RefCounted:
 			return int(state.level)
 
 
-const UI_SLOT_COUNT: int = 2
-const LEGACY_SLOT_COUNT: int = 3
-const DEFAULT_SPEED_SELECTION: int = 1
-const MAIN_MENU_ID: int = 0x27
-const SUMMARY_MENU_ID: int = 0x28
-const SPEED_MENU_ID: int = 0x29
-const CONFIRMATION_MENU_ID: int = 0x2A
+const UI_SLOT_COUNT := 3
+const LEGACY_SLOT_COUNT := UI_SLOT_COUNT
+const ALL_SLOTS := (1 << UI_SLOT_COUNT) - 1
 
 
 static func is_ui_slot(slot: int) -> bool:
@@ -75,16 +63,16 @@ static func raw_text_speed(selection: int) -> int:
 	return selection * 2
 
 
-## 源: static RecordAction[] MainActions(int occupiedMask)。
-static func main_actions(occupied_mask: int) -> Array:
-	if not validate_mask(occupied_mask):
+## 损坏的档位占用位置，但不能作为复制来源或被覆盖。
+static func main_actions(valid_mask: int, occupied_mask: int) -> Array:
+	if not validate_mask(valid_mask) or not validate_mask(occupied_mask):
 		return []
-	if occupied_mask == 0:
-		return [RecordAction.CREATE]
-	if occupied_mask == 3:
-		return [RecordAction.START, RecordAction.DELETE]
-	return [RecordAction.START, RecordAction.CREATE,
-		RecordAction.DELETE, RecordAction.COPY]
+	var actions := [RecordAction.CREATE, RecordAction.START]
+	if valid_mask != 0:
+		if occupied_mask != ALL_SLOTS:
+			actions.append(RecordAction.COPY)
+		actions.append(RecordAction.DELETE)
+	return actions
 
 
 ## 源: static int[] UiSlots(int mask)。
@@ -99,7 +87,7 @@ static func ui_slots(mask: int) -> Array:
 
 
 static func validate_mask(mask: int) -> bool:
-	if mask < 0 or mask > 3:
+	if mask < 0 or mask > ALL_SLOTS:
 		push_error("ArgumentOutOfRangeException: mask")
 		return false
 	return true

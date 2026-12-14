@@ -19,13 +19,23 @@ const BATTLE_HP_WIDTH: int = 50
 const BATTLE_HP_HEIGHT: int = 8
 const BATTLE_TARGET_SIZE: int = 16
 const MENU_CURSOR_HEIGHT: int = 7
+const DISABLED_CURSOR := Color("777777")
 const FONT: FontFile = preload("res://assets/resources/Presentation/NostalgicUi/SourceHanSerifSC-Heavy.otf")
 static var right_cursor: Texture2D
+static var left_cursor: Texture2D
 static var battle_hp_slices: Array = []
 static var battle_hp_source: Image = null
 
 # v1.0.5 prefixes fallen officers' names in the status and reserve lists.
 const FALLEN_MARKER: String = ":"
+
+## 滚动菜单时通常只有数字改变。重复覆盖字体会让 Godot 重新测量整行文字。
+static func apply_label_font(node: Label, font: Font, size: int) -> void:
+	if not node.has_theme_font_override(&"font") or node.get_theme_font(&"font") != font:
+		node.add_theme_font_override(&"font", font)
+	if not node.has_theme_font_size_override(&"font_size") or node.get_theme_font_size(&"font_size") != size:
+		node.add_theme_font_size_override(&"font_size", size)
+
 
 static func officer_name(name: String, fallen: bool) -> String:
 	return FALLEN_MARKER + name if fallen and name != "" else name
@@ -36,14 +46,18 @@ static func frame(screen, bounds: Rect2i) -> void:
 static func centered_rows_top(bounds: Rect2i, rows: int, row_height: int) -> int:
 	return bounds.position.y + ((bounds.size.y - rows * row_height) >> 1)
 
-static func confirmation(screen, popup: Rect2i, scale: float, yes: String, no: String, selection: int) -> void:
+static func confirmation(screen, popup: Rect2i, scale: float, yes: String, no: String, selection: int,
+		max_row_height := 0) -> void:
 	var padding := roundi(10.0 * scale)
 	var content := popup.grow_individual(0, -padding, 0, -padding)
 	var font_size := roundi(38.0 * scale)
 	frame(screen, popup)
 	for row in 2:
-		choice_row(screen, yes if row == 0 else no, FieldMenuLayout.row(content, row, 2),
-			font_size, row == selection, true)
+		var line := FieldMenuLayout.row(content, row, 2, max_row_height)
+		if max_row_height > 0 and GameplaySettings.pixel_font():
+			# 两字下沿贴齐字格，行高减一使字面中心上移半个逻辑像素。
+			line.size.y -= 1
+		choice_row(screen, yes if row == 0 else no, line, font_size, row == selection, true)
 
 static func choice_row(screen, label: String, row: Rect2i, font_size: int,
 	selected: bool, centered: bool = false, next_page: bool = false) -> void:
@@ -177,7 +191,7 @@ static func cursor(screen, x: int, y: int, down: bool = false) -> void:
 		return
 	get_right_cursor(screen, Rect2i(x, y, 4, MENU_CURSOR_HEIGHT))
 
-static func get_right_cursor(screen, bounds: Rect2i) -> void:
+static func get_right_cursor(screen, bounds: Rect2i, enabled := true) -> void:
 	if right_cursor == null:
 		var image := CURSOR.get_image()
 		if image.is_compressed():
@@ -186,7 +200,17 @@ static func get_right_cursor(screen, bounds: Rect2i) -> void:
 		image.rotate_90(CLOCKWISE)
 		image.flip_x()
 		right_cursor = ImageTexture.create_from_image(image)
-	screen.blit_ui_sprite(right_cursor, 0, bounds, untinted)
+	screen.blit_ui_sprite(right_cursor, 0, bounds, untinted if enabled else DISABLED_CURSOR)
+
+
+static func get_left_cursor(screen, bounds: Rect2i, enabled := true) -> void:
+	if left_cursor == null:
+		var image := CURSOR.get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.rotate_90(CLOCKWISE)
+		left_cursor = ImageTexture.create_from_image(image)
+	screen.blit_ui_sprite(left_cursor, 0, bounds, untinted if enabled else DISABLED_CURSOR)
 
 
 static func get_down_cursor(screen, bounds: Rect2i) -> void:

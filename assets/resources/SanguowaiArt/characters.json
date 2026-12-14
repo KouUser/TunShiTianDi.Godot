@@ -143,20 +143,20 @@
     {
       "id": 17,
       "walking": "walk_3d",
-      "portrait": "Portraits/portrait_first_071dde0bf6dd",
+      "portrait": "Portraits/portrait_fc2_017",
       "match": "direct",
       "sourceId": 61,
       "fieldWalking": "walk_af",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 18,
       "walking": "walk_3a",
-      "portrait": "Portraits/portrait_first_ff76a2fad4ef",
+      "portrait": "Portraits/portrait_fc2_018",
       "match": "direct",
       "sourceId": 58,
       "fieldWalking": "walk_60",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 19,
@@ -223,11 +223,10 @@
     {
       "id": 26,
       "walking": "walk_ae",
-      "portrait": "Portraits/portrait_second_8bf73de849d6",
+      "portrait": "Portraits/portrait_fc2_026",
       "match": "direct",
       "sourceId": 174,
       "fieldWalking": "walk_66",
-      "fullSizePortrait": "Portraits/portrait_second_8bf73de849d6_native",
       "portraitSource": "second"
     },
     {
@@ -251,10 +250,10 @@
     {
       "id": 29,
       "walking": "walk_19",
-      "portrait": "Portraits/portrait_first_7f85d52aa65d",
+      "portrait": "Portraits/portrait_fc2_029",
       "match": "direct",
       "sourceId": 25,
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 30,
@@ -277,29 +276,28 @@
     {
       "id": 32,
       "walking": "walk_1b",
-      "portrait": "Portraits/portrait_first_fe417a047008",
+      "portrait": "Portraits/portrait_fc2_032",
       "match": "alias",
       "sourceId": 27,
       "fieldWalking": "walk_01",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 33,
       "walking": "walk_15",
-      "portrait": "Portraits/portrait_first_a74d8b762f2b",
+      "portrait": "Portraits/portrait_fc2_033",
       "match": "direct",
       "sourceId": 21,
       "fieldWalking": "walk_af",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 34,
       "walking": "walk_1a",
-      "portrait": "Portraits/portrait_second_b1edf24c4982",
+      "portrait": "Portraits/portrait_fc2_034",
       "match": "alias",
       "sourceId": 26,
       "fieldWalking": "walk_97",
-      "fullSizePortrait": "Portraits/portrait_second_b1edf24c4982_native",
       "portraitSource": "second"
     },
     {
@@ -331,12 +329,11 @@
     {
       "id": 38,
       "walking": "walk_d1",
-      "portrait": "Portraits/portrait_second_f7458b8f09f5",
+      "portrait": "Portraits/portrait_fc1_038",
       "match": "similar",
       "sourceId": 209,
       "fieldWalking": "walk_ea",
-      "fullSizePortrait": "Portraits/portrait_second_f7458b8f09f5_native",
-      "portraitSource": "second"
+      "portraitSource": "first"
     },
     {
       "id": 39,
@@ -551,10 +548,10 @@
     {
       "id": 63,
       "walking": "walk_cd",
-      "portrait": "Portraits/portrait_first_b9639e779db4",
+      "portrait": "Portraits/portrait_fc2_063",
       "match": "similar",
       "sourceId": 205,
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 64,
@@ -620,10 +617,9 @@
     {
       "id": 71,
       "walking": "walk_4e",
-      "portrait": "Portraits/portrait_second_57b4e15b062f",
+      "portrait": "Portraits/portrait_fc2_071",
       "match": "direct",
       "sourceId": 78,
-      "fullSizePortrait": "Portraits/portrait_second_57b4e15b062f_native",
       "portraitSource": "second"
     },
     {
@@ -707,10 +703,10 @@
     {
       "id": 81,
       "walking": "walk_4a",
-      "portrait": "Portraits/portrait_first_1e016f09a830",
+      "portrait": "Portraits/portrait_fc2_081",
       "match": "direct",
       "sourceId": 74,
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 82,
@@ -724,20 +720,20 @@
     {
       "id": 83,
       "walking": "walk_4c",
-      "portrait": "Portraits/portrait_first_3aa27be4ecd2",
+      "portrait": "Portraits/portrait_fc2_083",
       "match": "direct",
       "sourceId": 76,
       "fieldWalking": "walk_52",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 84,
       "walking": "walk_4d",
-      "portrait": "Portraits/portrait_first_2053a991267a",
+      "portrait": "Portraits/portrait_fc2_084",
       "match": "direct",
       "sourceId": 77,
       "fieldWalking": "walk_07",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 85,
@@ -758,12 +754,11 @@
     {
       "id": 87,
       "walking": "walk_d7",
-      "portrait": "Portraits/portrait_second_0cbad0cefeef",
+      "portrait": "Portraits/portrait_fc1_087",
       "match": "similar",
       "sourceId": 215,
       "fieldWalking": "walk_06",
-      "fullSizePortrait": "Portraits/portrait_second_0cbad0cefeef_native",
-      "portraitSource": "second"
+      "portraitSource": "first"
     },
     {
       "id": 88,
@@ -889,11 +884,10 @@
     {
       "id": 102,
       "walking": "walk_ef",
-      "portrait": "Portraits/portrait_second_169a53749349",
+      "portrait": "Portraits/portrait_fc1_102",
       "match": "direct",
       "sourceId": 239,
-      "fullSizePortrait": "Portraits/portrait_second_169a53749349_native",
-      "portraitSource": "second"
+      "portraitSource": "first"
     },
     {
       "id": 103,
@@ -907,10 +901,10 @@
     {
       "id": 104,
       "walking": "walk_ed",
-      "portrait": "Portraits/portrait_first_e8f9eef20b2f",
+      "portrait": "Portraits/portrait_fc2_104",
       "match": "direct",
       "sourceId": 237,
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 105,
@@ -985,10 +979,9 @@
     {
       "id": 113,
       "walking": "walk_bb",
-      "portrait": "Portraits/portrait_second_f3c3a34a7566",
+      "portrait": "Portraits/portrait_fc2_113",
       "match": "direct",
       "sourceId": 187,
-      "fullSizePortrait": "Portraits/portrait_second_f3c3a34a7566_native",
       "portraitSource": "second"
     },
     {
@@ -1095,11 +1088,11 @@
     {
       "id": 125,
       "walking": "walk_a7",
-      "portrait": "Portraits/portrait_first_9fb4348611c0",
+      "portrait": "Portraits/portrait_fc2_125",
       "match": "direct",
       "sourceId": 167,
       "fieldWalking": "walk_e3",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 126,
@@ -1177,11 +1170,11 @@
     {
       "id": 134,
       "walking": "walk_d4",
-      "portrait": "Portraits/portrait_first_cb2ea21cc221",
+      "portrait": "Portraits/portrait_fc2_134",
       "match": "direct",
       "sourceId": 212,
       "fieldWalking": "walk_f1",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 135,
@@ -1195,30 +1188,28 @@
     {
       "id": 136,
       "walking": "walk_b1",
-      "portrait": "Portraits/portrait_second_0386fb930922",
+      "portrait": "Portraits/portrait_fc1_136",
       "match": "direct",
       "sourceId": 177,
-      "fullSizePortrait": "Portraits/portrait_second_0386fb930922_native",
-      "portraitSource": "second"
+      "portraitSource": "first"
     },
     {
       "id": 137,
       "walking": "walk_8e",
-      "portrait": "Portraits/portrait_second_d153811da019",
+      "portrait": "Portraits/portrait_fc2_137",
       "match": "direct",
       "sourceId": 142,
       "fieldWalking": "walk_66",
-      "fullSizePortrait": "Portraits/portrait_second_d153811da019_native",
       "portraitSource": "second"
     },
     {
       "id": 138,
       "walking": "walk_29",
-      "portrait": "Portraits/portrait_first_c5bfe1c629f1",
+      "portrait": "Portraits/portrait_fc2_138",
       "match": "direct",
       "sourceId": 41,
       "fieldWalking": "walk_ca",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 139,
@@ -1240,21 +1231,19 @@
     {
       "id": 141,
       "walking": "walk_f7",
-      "portrait": "Portraits/portrait_second_aa176b7c9d9c",
+      "portrait": "Portraits/portrait_fc2_141",
       "match": "direct",
       "sourceId": 247,
       "fieldWalking": "walk_8a",
-      "fullSizePortrait": "Portraits/portrait_second_aa176b7c9d9c_native",
       "portraitSource": "second"
     },
     {
       "id": 142,
       "walking": "walk_f6",
-      "portrait": "Portraits/portrait_second_b20046001365",
+      "portrait": "Portraits/portrait_fc2_142",
       "match": "direct",
       "sourceId": 246,
       "fieldWalking": "walk_10",
-      "fullSizePortrait": "Portraits/portrait_second_b20046001365_native",
       "portraitSource": "second"
     },
     {
@@ -1521,10 +1510,9 @@
     {
       "id": 172,
       "walking": "walk_04",
-      "portrait": "Portraits/portrait_second_323e35d2c234",
+      "portrait": "Portraits/portrait_fc2_172",
       "match": "direct",
       "sourceId": 4,
-      "fullSizePortrait": "Portraits/portrait_second_323e35d2c234_native",
       "portraitSource": "second"
     },
     {
@@ -1539,10 +1527,10 @@
     {
       "id": 174,
       "walking": "walk_0a",
-      "portrait": "Portraits/portrait_first_f1d19a46a5ed",
+      "portrait": "Portraits/portrait_fc2_174",
       "match": "direct",
       "sourceId": 10,
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 175,
@@ -1574,11 +1562,11 @@
     {
       "id": 178,
       "walking": "walk_c3",
-      "portrait": "Portraits/portrait_first_3e8cff3f3564",
+      "portrait": "Portraits/portrait_fc2_178",
       "match": "direct",
       "sourceId": 195,
       "fieldWalking": "walk_53",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 179,
@@ -1740,11 +1728,11 @@
     {
       "id": 197,
       "walking": "walk_40",
-      "portrait": "Portraits/portrait_first_7c9cfb20da01",
+      "portrait": "Portraits/portrait_fc2_197",
       "match": "alias",
       "sourceId": 64,
       "fieldWalking": "walk_60",
-      "portraitSource": "first"
+      "portraitSource": "second"
     },
     {
       "id": 198,
@@ -1801,12 +1789,11 @@
     {
       "id": 204,
       "walking": "walk_2a",
-      "portrait": "Portraits/portrait_second_cc3d07c40dc4",
+      "portrait": "Portraits/portrait_fc1_204",
       "match": "similar",
       "sourceId": 42,
       "fieldWalking": "walk_fc",
-      "fullSizePortrait": "Portraits/portrait_second_cc3d07c40dc4_native",
-      "portraitSource": "second"
+      "portraitSource": "first"
     },
     {
       "id": 205,
@@ -1854,21 +1841,19 @@
     {
       "id": 210,
       "walking": "walk_8c",
-      "portrait": "Portraits/portrait_second_db12c0a194db",
+      "portrait": "Portraits/portrait_fc2_210",
       "match": "direct",
       "sourceId": 140,
       "fieldWalking": "walk_10",
-      "fullSizePortrait": "Portraits/portrait_second_db12c0a194db_native",
       "portraitSource": "second"
     },
     {
       "id": 211,
       "walking": "walk_92",
-      "portrait": "Portraits/portrait_second_660078a8ddae",
+      "portrait": "Portraits/portrait_fc2_211",
       "match": "direct",
       "sourceId": 146,
       "fieldWalking": "walk_07",
-      "fullSizePortrait": "Portraits/portrait_second_660078a8ddae_native",
       "portraitSource": "second"
     },
     {

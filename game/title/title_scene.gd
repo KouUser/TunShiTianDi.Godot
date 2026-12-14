@@ -10,9 +10,12 @@ var _glyphs: Array[Label] = []
 var _scans: Array[Sprite2D] = []
 var _portrait_positions: Array[Vector2] = []
 var _last_size := Vector2i.ZERO
+var _pixel_font := false
 
 
 func _ready() -> void:
+	if GameDisplay.touch_enabled:
+		$Headings/StartPrompt.text = "按 A 开始"
 	if get_tree().current_scene == self:
 		var view := TitleView.new(RomArt.new(RomDatabase.load_game()))
 		present(view, preview_frame, 0.0)
@@ -23,7 +26,9 @@ func _ready() -> void:
 func present(view: TitleView, frame: int, subframe: float) -> void:
 	show()
 	var size := GameDisplay.render_size()
-	if _last_size != size:
+	var pixel := GameplaySettings.pixel_font()
+	if _last_size != size or _pixel_font != pixel:
+		_pixel_font = pixel
 		_last_size = size
 		var area := GameDisplay.frame_rect(size.x, size.y)
 		position = area.position
@@ -152,9 +157,14 @@ func _layout_page(view: TitleView, page: int) -> void:
 			var label := _glyphs[used]
 			used += 1
 			label.text = String.chr(view._art.database.reference_character(glyph.code))
-			label.position = Vector2(glyph.x, glyph.y) * ratio
-			label.add_theme_font_size_override(&"font_size", maxi(1, roundi(UiSkin.BODY_SIZE * ratio)))
-			label.size = Vector2(16, 16) * ratio
+			if _pixel_font:
+				PixelUiFont.layout(label, label.text, Rect2(glyph.x, glyph.y, 16, 16), ratio,
+						UiSkin.BODY_SIZE * ratio, Vector2(0.5, 0.5))
+			else:
+				PixelUiFont.restore(label)
+				label.position = Vector2(glyph.x, glyph.y) * ratio
+				label.add_theme_font_size_override(&"font_size", maxi(1, roundi(UiSkin.BODY_SIZE * ratio)))
+				label.size = Vector2(16, 16) * ratio
 			letters.append({"label":label, "at":maxi(glyph.load_frame, row.fade_frame)})
 		_rows.append({"source":row, "letters":letters, "fade":ScreenFade.new(row.fade_frame, 20, false)})
 	for i in range(used, _glyphs.size()):

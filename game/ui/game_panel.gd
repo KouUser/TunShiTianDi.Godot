@@ -4,6 +4,7 @@ extends Control
 
 var _metrics: Dictionary = {}
 var _ratio: float = 0.0
+var _pixel_font := false
 
 
 func _ready() -> void:
@@ -26,15 +27,21 @@ func remember(node: Control) -> void:
 
 
 func fit(ratio: float) -> void:
-	if is_equal_approx(ratio, _ratio):
+	var pixel := GameplaySettings.pixel_font()
+	if is_equal_approx(ratio, _ratio) and _pixel_font == pixel:
 		return
 	_ratio = ratio
+	_pixel_font = pixel
 	for child in _metrics:
 		var metrics: Array = _metrics[child]
 		var box: Rect2 = metrics[0]
 		var points: int = metrics[1]
 		var origin := box.position * ratio
 		if child is Label:
+			if pixel:
+				PixelUiFont.layout(child, child.text, box, ratio, points * ratio, metrics[2])
+				continue
+			PixelUiFont.restore(child)
 			var size_px := maxi(1, roundi(points * ratio))
 			child.add_theme_font_size_override(&"font_size", size_px)
 			# Label 内置居中会先截断半像素，和贴图的取整方向相反。

@@ -1,3 +1,6 @@
+## 覆盖标题、城市和行军菜单的三档列表、摘要、取消及写入，兼测记录官和剧情 NPC。
+## 只操作 user://selfcheck_records_ui，测试结束清理该目录。
+
 extends SceneTree
 
 const Records := preload("res://game/ui/game_records.gd")
@@ -60,6 +63,7 @@ func _purge(path: String) -> void:
 # --------------------------------------------------------------------------- 主流程
 
 func _run() -> void:
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var database = RomDatabase.load_data()
 	_check(database != null, "RomDatabase.Load()")
 	if database == null:
@@ -67,58 +71,42 @@ func _run() -> void:
 	var app := _new_app(database)
 	var store = Records.record_directory(app)
 
-	# --- 1. 空档主菜单（模板 0x27，帧表几何逐字来自 referenceMenuHeader）-----------
-	_eq(Records.validation_original_records_active(app), false, "初始 ValidationOriginalRecordsActive=false")
+	# 标题不再预先创建文件，空位不能当作已开始的进度。
+	_eq(Records.validation_original_records_active(app), false, "初始记录界面关闭")
 	Records.enter_original_records(app)
-	_eq(Records.validation_original_records_active(app), true, "EnterOriginalRecords 后 active=true")
-	_eq(app.mode, 2, "EnterOriginalRecords 进入 ScreenMode.Menu(=2)")
-	_eq(app.records_retained.size(), 0, "EnterOriginalRecords 清空 retained")
-	var header27: Array = database.reference_menu_header(0x27)
-	_eq(app.configure_calls.size(), 1, "主菜单调用 ConfigureOriginalMenu 一次")
-	_eq(app.configure_calls[0], [((128 + header27[1] * 16) & 255) + 1, ((112 + header27[0] * 16) & 255) + 1,
-			header27[2] * 8 - 2, 1], "主菜单帧表几何（header 0x27 → x/y/width/rows）")
-	_eq(_labels(app), ["建立存档"], "空档主菜单行 = 建立存档（MainActions(0)）")
-	_eq(app.records_window.template, 0x27, "RecordWindow.Template=0x27")
-	_eq(app.records_window.slots, null, "主菜单页无槽位数组")
-	# 取消：代 +1、记录官代 +1、active 归 false。
+	_check(app.records_active and app.mode == ScreenMode.MENU, "进入标题菜单")
+	_eq(_labels(app), ["新的游戏", "读取存档"], "没有存档也可直接新游戏")
+	_press(app, 1)
+	_eq(_labels(app), ["存档 1", "存档 2", "存档 3"], "读档页显示三个位置")
+	_eq(app.menu.slots.size(), 3, "三个空位置")
+	_eq(app.menu.slots[2].empty_text, "存档为空", "空档文字")
+	_press(app, 2)
+	_eq(app.menu.selection, 2, "空档确认留在原位")
+	_eq(store.occupied_mask, 0, "浏览不建档")
+	app.menu.back.call()
+	_eq(app.menu.selection, 1, "返回标题读取项")
 	var generation_before: int = app.records_generation
 	var officer_before: int = app.record_officer_generation
 	Records.cancel_records(app)
-	_eq(app.records_generation, generation_before + 1, "CancelOriginalRecords 递增 records 代")
-	_eq(app.record_officer_generation, officer_before + 1, "CancelOriginalRecords 递增记录官代")
-	_eq(Records.validation_original_records_active(app), false, "CancelOriginalRecords 后 active=false")
+	_eq(app.records_generation, generation_before + 1, "取消后旧转场失效")
+	_eq(app.record_officer_generation, officer_before + 1, "取消后记录官回调失效")
+	_check(not app.records_active and app.menu == null, "关闭后释放选档窗口")
+
+	# 旧版建立但未开始的标记可以继续开局。
+	_check(store.try_create(2)[0], "兼容旧版空白记录")
 	Records.enter_original_records(app)
-
-	# --- 2. 建立存档（UI 全流程：提示 0x294 → 槽位 0x2B → TryCreate）-------------
-	_confirm_current_menu(app)                       # 主菜单 0 → ShowOriginalRecordCreate
-	_eq(app.menu, null, "RecordPrompt 清空 menu")
-	_check(app.records_prompt.length() != 0, "建立存档提示已就绪")
-	_pump_prompt(app)
-	_eq(_labels(app), ["1", "2"], "空档建立槽位 = [1,2]（3^OccupiedMask=3）")
-	_eq(app.records_window.template, 0x2B, "建立槽位页模板 0x2B")
-	_eq(app.configure_calls.back()[3], 2, "建立槽位页 2 行")
-	app.menu.entries[1].selected.call()             # 选槽位 2 → TryCreate(2)
-	_eq(store.get_slot(2).kind, RecordRules.RecordSlotKind.ESTABLISHED_UNSTARTED,
-			"TryCreate(2) → EstablishedUnstarted")
-	_eq(store.get_slot(2).display_level, 0, "establishedUnstarted 显示等级=0")
-	_eq(store.valid_mask, 2, "建档后 ValidMask=2")
-	_eq(store.occupied_mask, 2, "建档后 OccupiedMask=2")
-	_eq(_labels(app), ["开始游戏", "建立存档", "删除存档", "复制存档"], "单槽占用主菜单 4 行")
-	_check(FileAccess.file_exists(store.metadata_path_for(2)), "建档写出 journey-2.record-meta.json")
-
-	# --- 3. 三槽列表枚举 + 摘要行（等级 00）--------------------------------------
-	var slots: Array = RecordRules.ui_slots(store.valid_mask)
-	_eq(slots, [2], "UiSlots(ValidMask)=[2]")
-	Records.show_original_record_slots(app, 0x28, store.valid_mask, true,
-			func(_slot: int) -> void: pass, func() -> void: pass)
-	_eq(_labels(app), ["2   等级 00"], "摘要槽位行 =「2   等级 00」（establishedUnstarted 语义）")
-	_eq(app.records_window.slots, [2], "摘要页 Slots=[2]")
-	Records.show_original_record_slots(app, 0x2B, 3 ^ store.occupied_mask, false,
-			func(_slot: int) -> void: pass, func() -> void: pass)
-	_eq(_labels(app), ["1"], "建立槽位排除已占用（3^2=1 → [1]）")
-	Records.show_original_record_slots(app, 0x28, 0, true,
-			func(_slot: int) -> void: pass, func() -> void: pass)
-	_eq(_labels(app), ["开始游戏", "建立存档", "删除存档", "复制存档"], "空槽位列表回退主菜单")
+	_eq(_labels(app), ["新的游戏", "读取存档", "复制存档", "删除存档"], "空位和存档同时存在")
+	_press(app, 1)
+	_eq(app.menu.selection, 1, "自动选中可开始的记录")
+	_eq(app.menu.slots[1].empty_text, "尚未开始游戏", "旧版标记与空档区分")
+	_press(app, 1)
+	_eq(app.log.back(), "BeginNewGame", "旧版未开始记录进入开场")
+	_eq(app.active_slot, 2, "旧标记保留档位")
+	_eq(store.occupied_mask, 2, "进入开场不预写文件")
+	_eq(RecordPanel.duration(3701.9), "01:01:41", "用时格式")
+	_eq(RecordPanel.duration(-1), "--:--:--", "未记录时长")
+	_eq(RecordPanel.duration(360001), "100:00:01", "允许超过一百小时")
+	Records.cancel_records(app)
 
 	# --- 4. 记录官条件函数（NewGame 基线已知返回）------------------------------
 	_eq(app.state.story_phase, 1, "NewGame 基线 storyPhase=1")
@@ -188,8 +176,25 @@ func _run() -> void:
 	app.state.y = 20
 	app.state.place = 0x0B
 	app.active_slot = 2
-	Officer.save_at_record_officer(app)
-	_eq(app.say_reference_calls.back().id, 0x073, "存档成功说 0x073")
+	app.state.experience = 1920
+	app.state.food = 8500
+	app.state.play_seconds = 4567.5
+	app.state.formation.reverse()
+	Officer.show_record_officer(app)
+	_press(app, 0)
+	_eq(app.menu.title, "保存进度", "记录官打开三档保存页")
+	_eq(app.menu.selection, 1, "定位当前档位")
+	_eq(_labels(app), ["存档 1", "存档 2", "存档 3"], "记录官三个选项")
+	_press(app, 1)
+	_eq(app.menu.question, "已保存到存档 2。", "记录官直接保存未开始记录")
+	_eq(app.menu.slots[1].values, ["1920", "8500", "4321", "01:16:07"], "写后显示新摘要")
+	_eq(app.menu.slots[1].party[0][0], app.state.formation[0], "按阵列顺序展示队伍")
+	_check(app.menu.slots[1].date.length() == 16, "日期精确到分钟")
+	var cave := GameState.new()
+	cave.place = 41
+	_eq(RecordPanel.location(database, cave), "洞窟", "未命名洞窟显示类别")
+	_press(app, 0)
+	_eq(app.log.back(), "PumpActions", "确认后继续剧情队列")
 	_eq(store.get_slot(2).kind, RecordRules.RecordSlotKind.STARTED, "写槽后槽位为 Started")
 	_eq(store.get_slot(2).display_level, 7, "摘要等级取自写回状态")
 	var read_back: Array = store.try_load(2)
@@ -202,41 +207,55 @@ func _run() -> void:
 	_eq(read_back[1].place, 0x0B, "读回地点全等")
 	_check(not FileAccess.file_exists(store.metadata_path_for(2)), "开局后 meta 归档（TrySave 移除 marker）")
 
-	# --- 6. 删档（UI 全流程）+ meta 清理 ----------------------------------------
+	# 行军菜单与记录官共享摘要。确认覆盖默认取消，旧回调不能在返回后生效。
+	app.state.gold = 9800
+	GameMenus.show_field_save(app)
+	_eq(app.menu.slots[1].values[2], "4321", "摘要取自磁盘，不显示当前手上金额")
+	_press(app, 1)
+	_eq(_labels(app), ["覆盖", "取消"], "覆盖二次确认")
+	_eq(app.menu.selection, 1, "默认取消")
+	var obsolete: Callable = app.menu.entries[0].selected
+	_press(app, 1)
+	_eq(app.menu.selection, 1, "取消覆盖保留选中行")
+	obsolete.call()
+	_eq(store.try_load(2)[1].gold, 4321, "取消后旧回调不能写档")
+	_press(app, 1)
+	_press(app, 0)
+	_eq(store.try_load(2)[1].gold, 9800, "明确覆盖后写入新进度")
+	_check(FileAccess.file_exists(app.saves.path_for(2) + ".backup"), "旧进度保留备份")
+	GameMenus.show_field_save(app)
+	_press(app, 2)
+	_eq(app.active_slot, 3, "手动切换第三档")
+	_eq(store.valid_mask, 6, "第二第三档均有效")
 	Records.enter_original_records(app)
-	Records.show_original_record_delete(app)
-	_pump_prompt(app)
-	_eq(_labels(app), ["2   等级 07"], "删除槽位行显示写回后的等级")
-	app.menu.entries[0].selected.call()          # 选槽 → 保留摘要页 + 0x296 提示
-	_eq(app.records_source_slot, 2, "删除流程记录源槽=2")
-	_eq(app.records_retained.size(), 1, "删除确认前保留摘要窗口")
-	_pump_prompt(app)
-	_eq(_labels(app), ["是", "不"], "确认页行取自 referenceMenu 0x2A（是/不）")
-	_eq(app.configure_calls.back()[2], 46, "确认页宽度 = header0x2A[2]*8-2")
-	app.menu.entries[0].selected.call()          # 是 → TryDeleteConfirmed(2)
-	_eq(store.get_slot(2).kind, RecordRules.RecordSlotKind.EMPTY, "删档后槽位回 Empty")
-	_eq(store.occupied_mask, 0, "删档后 OccupiedMask=0")
-	_check(not FileAccess.file_exists(store.metadata_path_for(2)), "删档后 meta 文件不存在")
-	_check(not FileAccess.file_exists(app.saves.path_for(2)), "删档后 journey-2.json 不在原位")
-	_eq(_labels(app), ["建立存档"], "删档后回主菜单")
+	_press(app, 1)
+	_eq(app.menu.slots[2].values[2], "9800", "开局读取同一摘要")
+	_press(app, 2)
+	_eq(app.log.back(), ["load_record", 3], "直接读取第三档，无文字速度中间页")
 
-	# --- 7. 复制槽位（TryCopy 空位 → EstablishedUnstarted）----------------------
-	Records.cancel_records(app)
-	Records.enter_original_records(app)            # 重置 retained / 提示，便于逐条断言
-	Records.show_original_record_create(app)
-	_pump_prompt(app)
-	app.menu.entries[0].selected.call()          # 建到槽位 1
-	_eq(store.get_slot(1).kind, RecordRules.RecordSlotKind.ESTABLISHED_UNSTARTED,
-			"建立槽位 1 → EstablishedUnstarted")
-	Records.show_original_record_copy_source(app)
-	_pump_prompt(app)
-	_eq(_labels(app), ["1   等级 00"], "复制来源列表 = 等级 00")
-	app.menu.entries[0].selected.call()          # 源=1 → 目标提示 0x298
-	_pump_prompt(app)
-	_eq(_labels(app), ["2"], "复制目标排除已占用")
-	_eq(app.records_window.template, 0x2C, "复制目标页模板 0x2C")
-	_eq(app.records_retained.size(), 1, "复制目标页保留来源摘要窗口")
-	_eq(store.get_slot(2).kind, RecordRules.RecordSlotKind.EMPTY, "复制目标页本身不改状态")
+	# 复制只允许写到空位，满档仍可开始新游戏，删除确认默认保留。
+	Records.enter_original_records(app)
+	_press(app, 2)
+	_press(app, 2)
+	_eq(app.menu.title, "复制到空位", "进入复制目标页")
+	_eq(app.menu.selection, 0, "复制默认指向第一空位")
+	_press(app, 1)
+	_eq(store.occupied_mask, 6, "不可向已有档位复制")
+	_press(app, 0)
+	_eq(store.valid_mask, 7, "三个档位都有效")
+	_eq(_labels(app), ["新的游戏", "读取存档", "删除存档"], "满档主菜单")
+	_press(app, 2)
+	_press(app, 1)
+	_eq(app.menu.selection, 1, "删除默认取消")
+	_press(app, 1)
+	_eq(store.valid_mask, 7, "取消删除")
+	_press(app, 1)
+	_press(app, 0)
+	_eq(store.get_slot(2).kind, RecordRules.RecordSlotKind.EMPTY, "删档后槽位回空")
+	_eq(store.occupied_mask, 5, "仅删除第二档")
+	_check(not FileAccess.file_exists(store.metadata_path_for(2)), "删除标记文件")
+	_check(not FileAccess.file_exists(app.saves.path_for(2)), "删除主文件")
+	_check(not FileAccess.file_exists(app.saves.path_for(2) + ".backup"), "备份一起归档")
 
 	# --- 8. 冷续档坐标重建（ApplyOriginalRecordResumeLocation）-----------------
 	var destination = BattleOpeningRules.DefeatDestination.resolve(
@@ -346,8 +365,6 @@ func _run() -> void:
 	app.defer_redraw = false
 
 	# --- 11. 逐字文本 / 数学 helper -------------------------------------------
-	_eq(Records.record_literal_rows("\n快\n中\n慢"), ["快", "中", "慢"], "RecordLiteralRows 去 \r 与空行")
-	_eq(Records.record_literal_rows(null), [], "RecordLiteralRows(null) → []")
 	_eq(Records.apply_original_record_paragraph_indent(app, 0x071, "甲\n乙\n丙"), "甲\n 乙\n丙",
 			"0x071 仅第二段缩进")
 	_eq(Records.apply_original_record_paragraph_indent(app, 0x072, "甲\n乙\n丙"), "甲\n 乙\n 丙",
@@ -359,20 +376,21 @@ func _run() -> void:
 	_eq(Motion._round(0.2), 0, "Math.Round 0.2→0")
 
 	var scale: float = DialoguePanel.field_scale(256)
+	GameplaySettings.settings.pixel_font = true
+	var pixel_frame := DialoguePanel.field_frame(256)
+	_eq(pixel_frame.size.y, 42, "像素对白为两行文字保留高度")
+	_check(pixel_frame.size.x > roundi(1400 * scale) and pixel_frame.size.x <= 252, "像素对白扩宽并保留左右边距")
+	GameplaySettings.settings.pixel_font = false
 	var frame: Rect2i = DialoguePanel.field_frame(256)
+	_eq(pixel_frame.end.y, frame.end.y, "切换字体保持对白框底边不变")
 	_eq(frame.size.x, roundi(1400 * scale), "字段框宽 = 1400*FieldScale")
 	_eq(frame.size.y, roundi(240 * scale), "字段框高 = 240*FieldScale")
 	_eq(frame.end.y, PixelScreen.HEIGHT - roundi(13 * scale),
 			"字段框贴底 = PixelScreen.Height-13*scale")
-	Records.clear_original_record_page(app)
-	app.records_prompt = "一二三\n四五六\n七八九\n〇一二"
-	app.records_revealed = app.records_prompt.length()
-	_eq(_lines_of(app.records_prompt).size(), 4, "提示 4 行（DrawOriginalRecords 取最近 3 行的输入）")
-	_eq(app.records_prompt.substr(0, 3), "一二三", "逐字揭示的前缀截取口径")
-	Records.clear_original_record_page(app)
-	_eq(app.records_prompt, "", "ClearOriginalRecordPage 清提示")
-
 	Records.cancel_records(app)
+	app.input_menu = null
+	app.menu = null
+	app.say_reference_calls.clear()
 	_run_finished = true
 
 
@@ -396,33 +414,17 @@ func _labels(app) -> Array:
 	return labels
 
 
-func _lines_of(text: String) -> Array:
-	return text.split("\n")
-
-
-## 模拟一次“按下 A”：走真实 UpdateOriginalRecords 的按键/确认分支。
-func _confirm_current_menu(app) -> void:
-	_check(app.menu != null, "确认前存在当前菜单")
-	if app.menu == null:
+## 对标题、行军菜单和记录官使用同一输入处理器。
+func _press(app, index: int) -> void:
+	_check(app.menu != null and index < app.menu.entries.size(), "存在可操作菜单项 %d" % index)
+	if app.menu == null or index >= app.menu.entries.size():
 		return
-	var labels: Array = _labels(app)
+	app.menu.selection = index
 	app.held_dialogue_buttons = 0x80
 	app.fresh_dialogue_buttons = 0x80
-	Records.update_original_records(app, 1.0 / 60.0)
+	_check(GameMenus.update_original_menu_input(app, 1.0 / 60.0), "存档菜单处理确认键")
 	app.held_dialogue_buttons = 0
 	app.fresh_dialogue_buttons = 0
-	_check(app.menu == null or _labels(app) != labels, "按 A 后进入下一页（或提示页）")
-
-
-## 用真实 UpdateOriginalRecords 把当前提示逐字放完（完成后自动进入下一页；
-## 页内可能再挂下一条提示，故循环到没有待完成提示为止）。
-func _pump_prompt(app) -> void:
-	var guard := 0
-	while guard < 6000 and app.records_prompt_completed.is_valid():
-		guard += 1
-		Records.update_original_records(app, 1.0 / 60.0)
-	_check(guard < 6000, "_PumpPrompt 在预算内放完提示")
-	_eq(app.records_prompt_completed.is_valid(), false, "提示完成回调已消费")
 
 
 func _exit_action(place: int, slot: int, value: int, x: int) -> RefCounted:
@@ -539,20 +541,10 @@ class FakeApp extends RefCounted:
 	var record_backing = null
 	var records_active: bool = false
 	var records_generation: int = 0
-	var records_menu_epoch: int = 0
-	var records_source_slot: int = 0
-	var records_cursor_ticks: int = 0
-	var records_pending_buttons: int = 0
-	var records_repeat_ticks: int = 0
-	var records_held_direction: int = -1
-	var records_accumulator: float = 0.0
-	var records_glyph_elapsed: float = 0.0
-	var records_prompt: String = ""
-	var records_revealed: int = 0
-	var records_prompt_completed: Callable = Callable()
-	var records_menu = null
-	var records_window = null
-	var records_retained: Array = []
+	var input_menu = null
+	var menu_pending_buttons := 0
+	var menu_repeat_byte := 0
+	var menu_accumulator := 0.0
 
 	var record_officer_generation: int = 0
 	var record_officer_menu_epoch: int = 0
@@ -633,6 +625,7 @@ class FakeApp extends RefCounted:
 			menu.height = rows * 16 + 14
 			menu.visible_rows = rows
 			menu.fc_layout = true
+			menu.source_menu = true
 
 	func configure_confirmation_menu() -> void:
 		log.append("ConfigureOriginalConfirmationMenu")

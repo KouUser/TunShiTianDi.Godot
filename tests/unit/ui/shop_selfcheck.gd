@@ -132,6 +132,61 @@ func _make_app(db) -> FakeApp:
 	return app
 
 
+func _check_shop_footer(app: FakeApp, description: String, message: String) -> void:
+	var screen := PixelScreen.new()
+	screen.rasterize = false
+	app.menu.draw(screen, app.art)
+	var detail_y := -1
+	var prompt_y := -1
+	for cmd in screen.commands:
+		if cmd.text == description:
+			detail_y = cmd.y
+		if cmd.text.contains(message):
+			prompt_y = cmd.y
+	_ok(detail_y >= 0 and prompt_y > detail_y, description + " 在提示「" + message + "」上方")
+
+
+func _check_purchases(db) -> void:
+	var app := _make_app(db)
+	app.state.gold = 5000
+	var recipient = app.state.member(0xA9)
+	var old_armor: int = recipient.armor
+	ShopsMod.open_shop(app, 4, false)
+	var armor = app.shop_session.purchase.items[3]
+	var description := ItemDetails.equipment_description(armor)
+	app.menu.selection = 3
+	_check_shop_footer(app, description, "请选择商品")
+	app.menu.entries[3].selected.call()
+	var buy: Callable = app.menu.entries[1].selected
+	buy.call()
+	buy.call()
+	_check_shop_footer(app, description, "是否立即装备")
+	_ok(app.state.gold == 5000 - armor.price and recipient.armor == old_armor,
+		"购买只收一次款，确认换装前保留原装备")
+	app.menu.entries[0].selected.call()
+	_ok(recipient.armor == armor.id and recipient.equipment_bag.has(old_armor)
+			and app.menu.selection == 3, "确认后换装，旧甲入备用栏并回到原商品")
+	for cancel in [false, true]:
+		app.menu.entries[3].selected.call()
+		app.menu.entries[1].selected.call()
+		if cancel:
+			app.menu.back.call()
+		else:
+			app.menu.entries[1].selected.call()
+	_ok(recipient.equipment_bag.count(armor.id) == 2 and app.state.gold == 5000 - 3 * armor.price,
+		"选否和取消均保留新装备，且不重复扣款")
+	ShopsMod.open_shop(app, 5, true)
+	app.menu.entries[0].selected.call()
+	var medicine = app.shop_session.purchase.items[0]
+	_check_shop_footer(app, ItemDetails.inventory_description(medicine), "请选择商品")
+	app.menu.entries[0].selected.call()
+	app.menu.entries[1].selected.call()
+	_ok(recipient.quantity(medicine.id) == 1 and app.menu.entries[0].menu_label == medicine.name,
+		"道具入包后直接回到商品列表")
+	ShopsMod.cancel_shops(app)
+	app.menu = null
+
+
 func _initialize() -> void:
 	call_deferred("_guard_quit")
 	var db = RomDatabaseScript.load_data()
@@ -392,6 +447,8 @@ func _initialize() -> void:
 		ShopsMod.cancel_shops(app2)
 		_ok(app2.shop_session == null and app2.shop_actor_bounds.is_empty(),
 			"shop cancel clears session+bounds")
+
+	_check_purchases(db)
 
 	# ═══ 4) 名册 ═══
 	var app3 := _make_app(db)

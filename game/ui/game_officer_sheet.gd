@@ -68,7 +68,8 @@ static func draw_officer_sheet(app, target, enemy = null) -> void:
 	var dx: float = 0.0 if enemy == null else 47.0
 	var dy: float = 0.0 if enemy == null else 26.0
 	UiSkin.scaled_portrait(target, app.art, id, layout.centered(-562 + dx, 326 + dy, 200, 200), enemy == null)
-	text.call(UiSkin.officer_name(unit.name, mark_fallen), -559 + dx, 182 + dy, 310, 46, HORIZONTAL_ALIGNMENT_CENTER)
+	var caption := GameMenus.menu_member_name(app, member) if member != null else UiSkin.officer_name(unit.name, mark_fallen)
+	text.call(caption, -559 + dx, 182 + dy, 310, 46, HORIZONTAL_ALIGNMENT_CENTER)
 	text.call(profile.style_name if profile != null else null, -559 + dx, 125 + dy, 300, 39, HORIZONTAL_ALIGNMENT_CENTER)
 	text.call("兵", -560 + dx, 55 + dy, 150)
 	text.call(str(unit.max_soldiers), -558 + dx, dy, 155)

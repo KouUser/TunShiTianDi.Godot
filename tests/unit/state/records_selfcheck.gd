@@ -122,6 +122,7 @@ func _run() -> void:
 			+ "（C# new int[] 应全为 0；GDScript Array.resize 填 null），自检已兜底补 0。")
 	_native_array_lengths(state)
 	state.gold = 100
+	state.play_seconds = 3672.5
 	state.party[0].soldiers = 77
 	state.returns.append(GameState.WorldReturn.new())
 	state.returns[0].x = 12
@@ -150,6 +151,16 @@ func _run() -> void:
 	_eq(int(back.detox_steps), 11, "detoxSteps 往返（March 分部字段）")
 	_eq(back.shared_item_slots.size(), 0xC8, "sharedItemSlots 长度0xC8")
 	_eq(int(back.gold), 100, "gold 往返")
+	_eq(back.play_seconds, 3672.5, "累计时长保留小数")
+	_check(back.saved_at_unix > 0, "保存时间写入 JSON")
+	_check(back.has_saved_position, "正式存档记录位置")
+	var old_data := SaveStore._to_dict(back)
+	old_data.erase("savedAtUnix")
+	old_data.erase("playSeconds")
+	var old_state = SaveStore._from_dict(old_data)
+	_check(old_state.has_saved_position and old_state.play_seconds < 0, "旧档缺少时长时保留原有地点")
+	old_data.erase("place")
+	_check(not SaveStore._from_dict(old_data).has_saved_position, "缺少地点才回退到主城")
 	_eq(back.rom_sha256, state.rom_sha256, "romSha256 往返")
 
 	# ---- 4. 事务日志与快照 ----
@@ -235,9 +246,16 @@ func _run() -> void:
 	_eq(copy_again[0], false, "复制到非空位被拒")
 	_eq(copy_again[1], "目标存档不是空位，原数据已保留。", "复制拒绝文案")
 	_eq(store.try_copy(1, 1)[0], false, "同源同目标复制被拒")
-	_eq(store.try_copy(1, 3)[0], false, "slot3 不参与原版界面")
-	_eq(store.try_create(3)[0], false, "slot3 建档被拒")
-	_eq(store.try_create(3)[1], "原版界面只使用存档1和2。", "slot3 文案")
+	_eq(store.try_copy(1, 3)[0], true, "可复制到第三档")
+	_eq(store.valid_mask, 7, "三个可读档位")
+	_eq(store.occupied_mask, 7, "三个占用档位")
+	_eq(store.get_slot(3).saved_at, store.get_slot(1).saved_at, "复制保留原进度时间")
+	_eq(store.try_save(state, 3, false)[0], false, "不得以空档方式覆盖已有记录")
+	_eq(store.try_create(3)[0], false, "已占用不可建档")
+	_eq(store.try_delete_confirmed(3)[0], true, "删除第三档")
+	_eq(store.try_create(3)[0], true, "第三档兼容未开始记录")
+	_eq(store.try_delete_confirmed(3)[0], true, "归档第三档标记")
+	_eq(store.try_create(4)[0], false, "越界档位被拒")
 
 	var deleted: Array = store.try_delete_confirmed(2)
 	_eq(deleted[0], true, "TryDeleteConfirmed(2) 成功: " + str(deleted[1]))
@@ -270,19 +288,22 @@ func _run() -> void:
 	_eq(RulesScript.raw_text_speed(1), 2, "RawTextSpeed(1)=2")
 	_eq(RulesScript.raw_text_speed(2), 4, "RawTextSpeed(2)=4")
 	_eq(RulesScript.raw_text_speed(9), -1, "RawTextSpeed 越界返回 -1 哨兵")
-	_eq(RulesScript.main_actions(0), [RulesScript.RecordAction.CREATE], "空目录菜单只有新建")
-	_eq(RulesScript.main_actions(3),
-		[RulesScript.RecordAction.START, RulesScript.RecordAction.DELETE],
-		"双槽菜单=开始+删除")
-	_eq(RulesScript.main_actions(1).size(), 4, "单槽菜单=开始+新建+删除+复制")
+	_eq(RulesScript.main_actions(0, 0), [RulesScript.RecordAction.CREATE, RulesScript.RecordAction.START],
+			"未存档也可直接开始游戏或查看三个空档")
+	_eq(RulesScript.main_actions(7, 7),
+		[RulesScript.RecordAction.CREATE, RulesScript.RecordAction.START, RulesScript.RecordAction.DELETE],
+		"满档不显示复制，但可开新游戏")
+	_eq(RulesScript.main_actions(1, 1).size(), 4, "一个存档时开放复制、删除")
+	_eq(RulesScript.main_actions(1, 7).size(), 3, "损坏档位不可作为空位")
+	_eq(RulesScript.ui_slots(7), [1, 2, 3], "列出全部三个槽位")
 	_eq(RulesScript.ui_slots(0b0011), [1, 2], "UiSlots 列出两个槽位")
 	_eq(RulesScript.ui_slots(0b0010), [2], "UiSlots 只列 slot2")
-	_eq(RulesScript.validate_mask(3), true, "ValidateMask 接受 0..3")
-	_eq(RulesScript.validate_mask(-1), false, "ValidateMask 拒绝负数")
-	_eq(RulesScript.is_ui_slot(3), false, "slot3 不在原版界面")
-	_eq(RulesScript.is_legacy_slot(3), true, "slot3 仍是三档存档位")
-	_eq(RulesScript.MAIN_MENU_ID, 0x27, "MainMenuId")
-	_eq(RulesScript.CONFIRMATION_MENU_ID, 0x2A, "ConfirmationMenuId")
+	_eq(RulesScript.validate_mask(7), true, "三档掩码允许到 7")
+	_eq(RulesScript.validate_mask(8), false, "四档掩码超出范围")
+	_eq(RulesScript.validate_mask(-1), false, "拒绝负数")
+	_eq(RulesScript.is_ui_slot(3), true, "第三档在界面可见")
+	_eq(RulesScript.is_ui_slot(4), false, "第四档无效")
+	_eq(RulesScript.is_legacy_slot(3), true, "第三档可读写")
 	_eq(store.get_slot(1).display_level, int(rolled.level), "槽位显示等级取存档等级")
 
 	_eq(GameplaySettings.boosted_reward(30, 4, 90, 100), 10, "BoostedReward 受上限截断")
@@ -293,6 +314,9 @@ func _run() -> void:
 	_eq(GameplaySettings.gold_multiplier(), 4, "旧设置保留倍率")
 	_eq(GameplaySettings.no_food_consumption(), false, "旧设置默认消耗兵粮")
 	_eq(GameplaySettings.walk_through_walls(), false, "旧设置默认不可穿墙")
+	_check(GameplaySettings.pixel_font(), "缺少字体选项时默认使用像素字体")
+	_check(GameplaySettings.fc_bgm(), "缺少配乐选项时默认使用 FC 配乐")
+	GameplaySettings.set_fc_bgm(false)
 	GameplaySettings.set_experience_multiplier(4)
 	_eq(GameplaySettings.experience_multiplier(), 4, "经验倍率写入生效")
 	GameplaySettings.set_experience_multiplier(3)
@@ -302,16 +326,23 @@ func _run() -> void:
 	_eq(GameplaySettings.gold_multiplier(), 8, "金币倍率写入生效")
 	_eq(GameplaySettings.skip_random_encounters(), true, "跳过遇敌开关生效")
 	GameplaySettings.set_no_food_consumption(true)
+	GameplaySettings.set_pixel_font(true)
 	GameplaySettings.set_walk_through_walls(true)
 	GameplaySettings.settings = null
+	_check(GameplaySettings.pixel_font(), "修改其他设置后仍保留像素字体")
 	_check(GameplaySettings.no_food_consumption() and GameplaySettings.walk_through_walls(), "读取行军开关")
 	_check(GameplaySettings.skip_random_encounters() and GameplaySettings.gold_multiplier() == 8, "新增设置保留其它选项")
 	var settings_text := _read_text(GameplaySettings.settings_path)
 	var settings_json: Variant = JSON.parse_string(settings_text)
 	_check(settings_json is Dictionary and settings_json.has("skipRandomEncounters")
 		and settings_json.has("experienceMultiplier") and settings_json.has("goldMultiplier")
-		and settings_json.get("noFoodConsumption") == true and settings_json.get("walkThroughWalls") == true,
-		"设置文件含全部五个字段")
+		and settings_json.get("noFoodConsumption") == true and settings_json.get("walkThroughWalls") == true
+		and settings_json.get("pixelFont") == true and settings_json.get("fcBgm") == false, "设置文件含全部七个字段")
+	_check(not GameplaySettings.fc_bgm(), "新版配乐设置保留")
+	GameplaySettings.set_fc_bgm(true)
+	GameplaySettings.set_pixel_font(false)
+	GameplaySettings.settings = null
+	_check(not GameplaySettings.pixel_font() and GameplaySettings.fc_bgm(), "手动关闭像素字体并切回 FC 配乐后重新读取")
 	GameplaySettings.set_no_food_consumption(false)
 	GameplaySettings.set_walk_through_walls(false)
 	GameplaySettings.set_skip_random_encounters(false)

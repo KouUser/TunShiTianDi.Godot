@@ -46,7 +46,7 @@ func _run_in_tree() -> void:
 
 	# ── RT 波面代表字段缺省（须在任何流程触发前验）──
 	_ok(not app.transition_scene.is_presenting() and app.visual_stages == null and app.visual_completed == null
-			and app.records_held_direction == -1
+			and not app.records_active and app.active_slot == 1
 			and app.field_item_command == 3 and app.ending_stage_index == -1,
 			"波面代表字段缺省（frozenTextFrame/visualStages/visualCompleted(RTF1=null)/-1/Items=3/StageIndex=-1）")
 	_ok(app.bohai_bridge_phase == 0 and app.field_talk_pending == 0 and app.flood_frames == 0

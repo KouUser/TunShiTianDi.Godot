@@ -15,6 +15,9 @@ const SanguowaiTacticsScript := preload("res://game/data/sanguowai_tactics.gd")
 var version: int = 2
 var rom_sha256: String = "2d31d89989cf0fa69737d39cf83aec49efb1d0e6cd55412015180e9150c35d66"
 var commander_name: String = "刘备"
+var play_seconds: float = 0.0
+var saved_at_unix: int = 0
+var has_saved_position: bool = true
 var x: int = 454
 var y: int = 18
 var place: int = 5
@@ -415,12 +418,22 @@ func validate() -> bool:
 	return true
 
 
-# to_dict/from_dict/Validate()->bool；本实现为其 stub 头注释所要求的真实契约超集，
+func read_record_info(d: Dictionary) -> void:
+	has_saved_position = d.has_all(["place", "x", "y"])
+	var seconds: Variant = d.get("playSeconds")
+	var stamp: Variant = d.get("savedAtUnix")
+	# 没有历史时长时显示空值，真正进入游戏后从零开始计时。
+	play_seconds = maxf(0.0, float(seconds)) if seconds is float or seconds is int else -1.0
+	saved_at_unix = int(stamp) if stamp is float or stamp is int else 0
+
+
 func to_dict() -> Dictionary:
 	return {
 		"version": version,
 		"romSha256": rom_sha256,
 		"commanderName": commander_name,
+		"playSeconds": play_seconds,
+		"savedAtUnix": saved_at_unix,
 		"x": x,
 		"y": y,
 		"place": place,
@@ -472,6 +485,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	v.version = int(d.get("version", 2))
 	v.rom_sha256 = String(d.get("romSha256", "2d31d89989cf0fa69737d39cf83aec49efb1d0e6cd55412015180e9150c35d66"))
 	v.commander_name = String(d.get("commanderName", "刘备"))
+	v.read_record_info(d)
 	v.x = int(d.get("x", 454))
 	v.y = int(d.get("y", 18))
 	v.place = int(d.get("place", 5))

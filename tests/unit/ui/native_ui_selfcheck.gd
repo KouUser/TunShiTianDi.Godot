@@ -17,6 +17,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	check(GameplaySettings.pixel_font(), "新建配置默认使用像素字体")
+	# 本段核对宋体布局，随后检查两套字体的切换及缩放。
+	GameplaySettings.settings.pixel_font = false
 	var app: GameApplication = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -84,6 +88,16 @@ func _run() -> void:
 		else:
 			check(board.modulate.a8 == 255, "persistent window")
 	check(panel.get_child_count() == starts, "reuse authored controls")
+	_check_pixel_font(panel, labels["攻击"])
+	for enabled in [true, false]:
+		GameplaySettings.settings.pixel_font = enabled
+		app.title_scene.present(app.title_view, 300, 0.0)
+		app.ending_scene.show_card(0, 1.0)
+		for node in [app.title_scene.get_node("Headings/StartPrompt"),
+				app.ending_scene.card_page().get_node("Heading")]:
+			check((node.get_theme_font("font") != UiSkin.FONT) == enabled, "title and credits toggle")
+	app.title_scene.hide()
+	app.ending_scene.hide()
 	ui.begin(428, &"Shop")
 	UiSkin.frame(ui, frame)
 	ui.finish()
@@ -93,3 +107,31 @@ func _run() -> void:
 	check(not ui.is_visible_in_tree(), "hidden overlay")
 	print("SMOKE NATIVE-UI ", "OK" if failures == 0 else "FAIL", " CHECKS=", checks, " FAILS=", failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _check_pixel_font(panel: HudSection, label: Label) -> void:
+	for grid in [8, 10, 12]:
+		var face := PixelUiFont.font_for(grid)
+		check(face.get_height(grid) == grid, "native height %d" % grid)
+		check(face.get_string_size("刘备01", HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x == grid * 3,
+				"full and half width %d" % grid)
+		for c in "像素字体开启关闭公孙瓒贲闿玉玺阚轸★↗↘":
+			check(face.has_char(c.unicode_at(0)), "glyph %s %d" % [c, grid])
+	for ratio in [3.0, 3.2, 4.0, 4.5, 6.0]:
+		for enabled in [true, false]:
+			GameplaySettings.settings.pixel_font = enabled
+			panel.begin(ratio)
+			panel.bind_label("攻击", UiSkin.FONT, 10, Rect2(24, 34, 92, 10),
+					HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, UiSkin.white, 1)
+			panel.finish()
+			var font := label.get_theme_font(&"font")
+			var size := label.get_theme_font_size(&"font_size")
+			if enabled:
+				var dot := GameDisplay.art_scale(ratio)
+				var cell := (label.global_position - Vector2(GameDisplay.render_size()) * 0.5) / dot
+				check(label.scale == Vector2.ONE * dot and cell.is_equal_approx(cell.round()), "scene grid")
+				check(font == PixelUiFont.font_for(size) and size in [8, 10, 12], "native strike")
+				check(label.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest")
+			else:
+				check(font == UiSkin.FONT and label.scale == Vector2.ONE and size == roundi(10 * ratio),
+						"same label returns to normal")

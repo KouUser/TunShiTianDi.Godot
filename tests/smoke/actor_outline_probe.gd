@@ -7,7 +7,7 @@ const FRAME := Rect2i(0, 0, 16, 16)
 
 func _initialize() -> void:
 	if DisplayServer.get_name() == "headless":
-		printerr("需要窗口模式读取 2D 与 3D 渲染结果。")
+		printerr("需要窗口模式读取角色精灵和地图画布。")
 		quit(1)
 		return
 	_run.call_deferred()
@@ -33,22 +33,28 @@ func _run() -> void:
 	actor.position = Vector2(40, 40)
 	actor.scale = Vector2.ONE * 4
 
-	var field: HdField = load("res://game/world/hd2d/hd_field.tscn").instantiate()
+	var field: HdField = load("res://game/world/hd2d/canvas_field.tscn").instantiate()
 	root.add_child(field)
 	field.transparent_bg = true
 	field.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	field.bind_ground(pose.atlas)
-	field.ground.hide()
-	field.get_node("Stage/Daylight").environment = null
-	field.camera.attributes = null
-	# 原点按地图像素计算，镜头对准小人中心。
-	field.frame_ground(SIZE, (actor.position - Vector2(SIZE) / 8.0) / 16.0)
+	field.canvas.ground.hide()
+	field.frame_ground(SIZE)
+	var actors := Node2D.new()
+	actors.name = "Actors"
+	field.canvas.add_child(actors)
+	var figure: FieldActor = WorldScene.ACTOR_SCENE.instantiate()
+	actors.add_child(figure)
+	figure._show_frame(pose)
+	figure.position = Vector2(40, 40)
 	var failures := 0
 	for flip in 4:
 		actor.flip_h = (flip & 1) != 0
 		actor.flip_v = (flip & 2) != 0
-		field._sync_actors([actor])
-		field._contacts[0].hide()
+		figure.flip_h = actor.flip_h
+		figure.flip_v = actor.flip_v
+		# 用地图的实际四倍缩放和镜头偏移，关闭落地影以单测轮廓。
+		field.canvas.present(Vector2(30, 30), Vector2.ZERO, [figure], 0.0)
+		field.canvas.hide_unused(0)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		for view in [canvas, field]:

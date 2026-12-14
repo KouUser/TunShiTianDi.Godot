@@ -17,6 +17,7 @@ class ShopSession extends RefCounted:
 	var recipient_id: int = -1
 	var greeting = null
 	var stock = null
+	var purchase: ShopPurchaseView
 	var windows: Array = []
 
 
@@ -24,8 +25,6 @@ class ShopWindow extends RefCounted:
 	var template: int = 0
 	var gold: int = 0
 	var panel_ref = null
-	var stock = null
-	var recipient_item = null
 	var sale_owner = null
 	var sale_indices: Array = []
 
@@ -79,8 +78,11 @@ static func apply_shop_window_bounds(app) -> void:
 	app.shop_actor_bounds.clear()
 	if not is_shop_ui_visible(app):
 		return
-	for window in app.shop_session.windows:
-		app.shop_actor_bounds.append(window.panel_ref.actor_window_bounds)
+	if app.shop_session.purchase != null:
+		app.shop_actor_bounds.append(app.shop_session.purchase.bounds(app.wide_canvas_width()))
+	else:
+		for window in app.shop_session.windows:
+			app.shop_actor_bounds.append(window.panel_ref.actor_window_bounds)
 	app.world_view.extra_actor_window_bounds = app.shop_actor_bounds
 
 
@@ -103,6 +105,7 @@ static func open_shop(app, id: int, supplies: bool) -> void:
 
 static func show_shop_services(app, shop) -> void:
 	shop.windows.clear()
+	shop.purchase = null
 	app.dialogue = shop.greeting
 	GameFieldTalk.remember_original_field_talk_body(app)
 	shop_menu(app, shop, 0x1C, [
@@ -217,6 +220,13 @@ static func shop_menu(app, shop, template: int, entries: Array, back: Callable,
 		if shop.windows[i].template == template:
 			shop.windows.remove_at(i)
 	shop.windows.append(window)
+	if shop.purchase != null:
+		var purchase: ShopPurchaseView = shop.purchase
+		panel.uses_wide_canvas = true
+		panel.actor_window_override = func(_current) -> Rect2i: return purchase.bounds(app.wide_canvas_width())
+		panel.content_draw = func(target, _painter, current: MenuPanel) -> void:
+			purchase.draw(app, target, current, template, shop.stock_selection, shop.recipient_id)
+		return window
 	var window_ref: WeakRef = weakref(window)
 	panel.background_draw = func(target, painter) -> void:
 		for retained in shop.windows:
@@ -230,7 +240,7 @@ static func shop_menu(app, shop, template: int, entries: Array, back: Callable,
 		if active != null:
 			draw_shop_window(app, target, painter, active)
 			if app.mode == ScreenMode.MENU:
-				draw_shop_details(app, target, active)
+				draw_sale_details(app, target, active)
 	return window
 
 
@@ -262,9 +272,7 @@ static func refresh_shop_resources(app, shop) -> void:
 static func show_shop_stock(app, shop, feedback = null) -> void:
 	if not owns_shop(app, shop):
 		return
-	for i in range(shop.windows.size() - 1, -1, -1):  # RemoveAll(Template==0x0C)
-		if shop.windows[i].template == 0x0C:
-			shop.windows.remove_at(i)
+	shop.windows.clear()
 	if feedback != null:
 		show_shop_feedback(app, feedback)
 	refresh_shop_resources(app, shop)
@@ -286,9 +294,8 @@ static func show_shop_stock(app, shop, feedback = null) -> void:
 			show_shop_services(app, shop)
 		else:
 			finish_shop(app, shop, 0x048)
-	var stock = shop_menu(app, shop, 0x1A, entries, back, shop.stock_selection)
-	if stock != null:
-		stock.stock = items
+	shop.purchase = ShopPurchaseView.new(items, GameMenus.field_members(app))
+	shop_menu(app, shop, 0x1A, entries, back, shop.stock_selection)
 
 
 static func select_shop_stock(app, shop, item) -> void:
@@ -307,7 +314,7 @@ static func show_shop_recipients(app, shop, item, feedback = null) -> void:
 	show_shop_feedback(app, feedback if feedback != null else item.name + "交给谁？")
 	var entries: Array = []
 	var selected: int = 0
-	for member in GameMenus.field_members(app):
+	for member in shop.purchase.members:
 		var recipient = member
 		if member.id == shop.recipient_id:
 			selected = entries.size()
@@ -316,9 +323,7 @@ static func show_shop_recipients(app, shop, item, feedback = null) -> void:
 		entries.append(MenuEntry.new(str(GameMenus.field_name(app, member)), pick))
 	var back := func() -> void:
 		show_shop_stock(app, shop, "请选择商品。")
-	var recipients = shop_menu(app, shop, 0x0C, entries, back, selected)
-	if recipients != null:
-		recipients.recipient_item = item
+	shop_menu(app, shop, 0x0C, entries, back, selected)
 
 
 static func buy_shop_item(app, shop, item, recipient) -> void:
@@ -336,6 +341,24 @@ static func buy_shop_item(app, shop, item, recipient) -> void:
 		show_shop_recipients(app, shop, item, name + "的背包已满。")
 		return
 	app.state.gold = ((app.state.gold & 0xFFFFFF) - price) & 0xFFFFFF
+	if FieldInventoryRules.equipment_group(item.id) >= 0:
+		if not recipient.can_equip(item.id):
+			show_shop_stock(app, shop, name + "无法装备" + item.name + "，已放入备用栏。")
+			return
+		# 已完成购买。确认只切换刚入袋的那一件，取消也保留商品。
+		var index: int = OfficerInventory.SPARES + recipient.equipment_bag.size() - 1
+		var store := func() -> void:
+			show_shop_stock(app, shop, name + "已将" + item.name + "放入备用栏。")
+		var equip := func() -> void:
+			if recipient.entry_id(index) != item.id or not recipient.toggle_equipment(index):
+				store.call()
+				return
+			if recipient.id == app.state.strategist_id:
+				app.recalculate_strategy_capacity()
+			show_shop_stock(app, shop, name + "装备了" + item.name + "。")
+		show_shop_feedback(app, name + "收下了" + item.name + "。是否立即装备？")
+		shop_question(app, shop, equip, store)
+		return
 	show_shop_stock(app, shop, name + "收下了" + item.name + "。")
 
 
@@ -471,25 +494,13 @@ static func buy_shop_food(app, shop, selection: int) -> void:
 	show_food_stock(app, shop, "已买入" + str(amount) + "兵粮。")
 
 
-static func draw_shop_details(app, target, window) -> void:
+static func draw_sale_details(app, target, window) -> void:
 	var at: int = window.panel_ref.selection
-	if at < 0:
+	if window.sale_owner == null or at < 0 or at >= window.sale_indices.size():
 		return
-	var item = null
-	var owner = null
-	var remove := false
-	if window.template == 0x1A and window.stock != null and at < window.stock.size():
-		item = window.stock[at]
-	elif window.recipient_item != null:
-		var members := GameMenus.field_members(app)
-		if at < members.size():
-			item = window.recipient_item
-			owner = members[at]
-	elif window.sale_owner != null and at < window.sale_indices.size():
-		var index: int = window.sale_indices[at]
-		item = app.database.item(window.sale_owner.entry_id(index))
-		remove = window.sale_owner.worn_entry(index)
-		owner = window.sale_owner if remove else null
+	var index: int = window.sale_indices[at]
+	var owner = window.sale_owner
+	var item = app.database.item(owner.entry_id(index))
 	if item == null:
 		return
 	var group := FieldInventoryRules.equipment_group(item.id)
@@ -499,13 +510,10 @@ static func draw_shop_details(app, target, window) -> void:
 		first = WeaponRules.item_label(item.id) + "类　" + first
 	if group < 0:
 		first = " ".join(ItemDetails.effects(item.id))
-	elif owner != null and group == 0 and not remove and not owner.can_equip(item.id):
-		second = "%s只能装备%s类武器" % [GameMenus.field_name(app, owner), WeaponRules.officer_label(owner.id)]
-	elif owner != null and group < 4:
+	elif owner.worn_entry(index) and group < 4:
 		var before := BattleLoadout.equipment_totals(app.database, owner)
-		var after := BattleLoadout.equipment_totals(app.database, owner, group, 0 if remove else item.id)
-		var what := "卸下后" if remove else "装备后"
-		second = "%s 攻击%d(%s) 防御%d(%s)" % [what, after.x, ItemDetails.change_label(after.x - before.x),
+		var after := BattleLoadout.equipment_totals(app.database, owner, group, 0)
+		second = "卸下后 攻击%d(%s) 防御%d(%s)" % [after.x, ItemDetails.change_label(after.x - before.x),
 				after.y, ItemDetails.change_label(after.y - before.y)]
 	var lines := [first] if second == "" else [first, second]
 	var box := Rect2i(1, 181 - 8 - lines.size() * 14, 254, 8 + lines.size() * 14)
@@ -538,23 +546,12 @@ static func draw_shop_window(app, target, painter, window) -> void:
 	var last: int = mini(first + 8, panel.entries.size()) if window.template == 0x06 else panel.entries.size()
 	for row in range(first, last):
 		var y: int = panel.y + 7 + (row - first) * 16
-		if window.template == 0x1A and window.stock != null and row < window.stock.size():
-			var item = window.stock[row]
-			var power := ItemDetails.gear_power(item)
-			UiSkin.choice_row(target, item.name, Rect2i(panel.x + 2, y, 93 if power == "" else 53, 16),
-				11, panel.visible_selection == row)
-			if power != "":
-				UiSkin.text(target, power, panel.x + 53, y, 40, 16, 8, UiSkin.muted,
-						HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER)
-			UiSkin.text(target, str(item.price & 0xFFFF), panel.x + 95, y,
-				panel.width - 102, 16, 11, null, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER)
-		else:
-			var label: String = panel.entries[row].menu_label
-			var row_width: int = panel.width - 22
-			@warning_ignore("integer_division")
-			var size: int = mini(11, row_width / maxi(1, label.length()))
-			UiSkin.choice_row(target, label, Rect2i(panel.x + 2, y, panel.width - 4, 16),
-				size, panel.visible_selection == row)
+		var label: String = panel.entries[row].menu_label
+		var row_width: int = panel.width - 22
+		@warning_ignore("integer_division")
+		var size: int = mini(11, row_width / maxi(1, label.length()))
+		UiSkin.choice_row(target, label, Rect2i(panel.x + 2, y, panel.width - 4, 16),
+			size, panel.visible_selection == row)
 
 
 static func _ui(app, key: String, fallback: String) -> String:

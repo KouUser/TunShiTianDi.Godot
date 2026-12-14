@@ -1,22 +1,12 @@
 class_name HdVillage
 extends HdScenery
-## 村镇共用原有地块编号。三维层只定义起伏，轮廓和贴图取自实时 TileMap。
-## 几何跟随地图缓存，转场镜头与游戏镜头分别采样各自的视口。
+## 村镇共用地块编号，建筑从门、屋顶和墙面的实际位置确定轮廓。
 
-const CACHE_KEY := &"_hd_relief"
-
-
-static func geometry(layout: PlaceTerrain) -> ArrayMesh:
-	if layout.has_meta(CACHE_KEY):
-		return layout.get_meta(CACHE_KEY) as ArrayMesh
+static func paint_town(layout: PlaceTerrain, paint: Callable) -> void:
 	var village := HdVillage.new()
+	village.paint_strip = paint
 	for page in layout.pages:
 		village._build_page(layout, page)
-	var mesh := village.finish()
-	if mesh:
-		layout.set_meta(CACHE_KEY, mesh)
-		layout.changed.connect(layout.remove_meta.bind(CACHE_KEY), CONNECT_ONE_SHOT)
-	return mesh
 
 
 func _build_page(layout: PlaceTerrain, page: TerrainPage) -> void:

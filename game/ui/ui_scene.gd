@@ -124,6 +124,11 @@ func box(x: int, y: int, width: int, height: int) -> void:
 
 func fill(x: int, y: int, w: int, h: int, color: Color) -> void:
 	var rect := Rect2i(x + center_offset_x, y, w, h)
+	# 手机菜单只占中央安全区，后面的地图仍需整屏压暗。
+	if GameDisplay.touch_enabled and rect == Rect2i(0, 0, canvas_width, HEIGHT):
+		var backdrop := Rect2(-position / ratio, Vector2(GameDisplay.render_size()) / ratio)
+		section.bind_fill(backdrop, _tint(color, rect), next_order())
+		return
 	var clip := rect.intersection(Rect2i(0, 0, canvas_width, HEIGHT))
 	if not clip.has_area():
 		return

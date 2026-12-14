@@ -10,6 +10,8 @@ class SettingsData extends RefCounted:
 	var skip_random_encounters: bool = false
 	var no_food_consumption: bool = false
 	var walk_through_walls: bool = false
+	var pixel_font: bool = true
+	var fc_bgm: bool = true
 	var experience_multiplier: int = 1
 	var gold_multiplier: int = 1
 
@@ -18,6 +20,8 @@ class SettingsData extends RefCounted:
 		return {"skipRandomEncounters": skip_random_encounters,
 			"noFoodConsumption": no_food_consumption,
 			"walkThroughWalls": walk_through_walls,
+			"pixelFont": pixel_font,
+			"fcBgm": fc_bgm,
 			"experienceMultiplier": experience_multiplier,
 			"goldMultiplier": gold_multiplier}
 
@@ -30,6 +34,10 @@ class SettingsData extends RefCounted:
 			no_food_consumption = GameplaySettings._flag(d["noFoodConsumption"])
 		if d.has("walkThroughWalls"):
 			walk_through_walls = GameplaySettings._flag(d["walkThroughWalls"])
+		if d.has("pixelFont"):
+			pixel_font = GameplaySettings._flag(d["pixelFont"])
+		if d.has("fcBgm"):
+			fc_bgm = GameplaySettings._flag(d["fcBgm"])
 		if d.has("experienceMultiplier"):
 			experience_multiplier = int(d["experienceMultiplier"])
 		if d.has("goldMultiplier"):
@@ -63,6 +71,14 @@ static func walk_through_walls() -> bool:
 	return _current().walk_through_walls
 
 
+static func pixel_font() -> bool:
+	return _current().pixel_font
+
+
+static func fc_bgm() -> bool:
+	return _current().fc_bgm
+
+
 ## 源: internal static int ExperienceMultiplier { get; }（#else 分支）。
 static func experience_multiplier() -> int:
 	return int(_current().experience_multiplier)
@@ -84,6 +100,14 @@ static func set_no_food_consumption(enabled: bool) -> void:
 
 static func set_walk_through_walls(enabled: bool) -> void:
 	_update_settings(func(data): data.walk_through_walls = enabled)
+
+
+static func set_pixel_font(enabled: bool) -> void:
+	_update_settings(func(data): data.pixel_font = enabled)
+
+
+static func set_fc_bgm(enabled: bool) -> void:
+	_update_settings(func(data): data.fc_bgm = enabled)
 
 
 ## 源: internal static void SetExperienceMultiplier(int multiplier)。

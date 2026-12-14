@@ -33,6 +33,9 @@ func present(origin: Vector2, ratio: float, oath := false) -> void:
 	$Oath.scale = Vector2.ONE * ratio
 	if _heroes.is_empty():
 		_heroes = [$LiuBei, $GuanYu, $ZhangFei]
+		var leader := _heroes[0]
+		var armor := ActorColors.variant(ActorColors.LIU_BEI, false)
+		leader.sprite_frames = ActorColors.dressed_frames(leader.sprite_frames, armor)
 	for slot in _heroes.size():
 		var actor := _heroes[slot]
 		actor.visible = not oath and phase == OpeningRules.OpeningPhase.HEROES

@@ -122,6 +122,9 @@ class OpeningDriver extends Node:
 		if not can_inject_dialogue_buttons:
 			push_warning("SD-A R2: app.validationDialogueButtons 未集成（RTF2），" +
 				"源页对话注入回退为面板公开面 Continue()")
+		# 首轮要验证无人操作时的待机循环，隔离桌面上无关的开始键。
+		if can_inject_dialogue_buttons:
+			app.validation_dialogue_buttons = 0
 		report.recordsBefore = _record_fingerprint()
 		cycle_started = _now()
 		cycle_start_player = Engine.get_process_frames()
@@ -194,6 +197,8 @@ class OpeningDriver extends Node:
 		_sample_now("second-original22-request")
 		_reference("title-after-real-loop-reference.png")
 		app.set_process(false)
+		if can_inject_dialogue_buttons:
+			app.validation_dialogue_buttons = -1
 		OpeningMod.validation_restart_original_title(app, true)
 		_tick_title_to(40)
 		OpeningMod.validation_tick_original_title(app, 1.0 / 60.0, true, true)
@@ -206,12 +211,10 @@ class OpeningDriver extends Node:
 		OpeningMod.validation_tick_original_title(app, 1.0 / 60.0, false, false)
 		OpeningMod.validation_tick_original_title(app, 1.0 / 60.0, true, true)
 		var records: String = _menu_labels()
-		var source_records: bool = records == "建立存档" \
-			or records == "开始游戏|建立存档|删除存档|复制存档" \
-			or records == "开始游戏|删除存档"
-		_require(_is_menu() and source_records,
-			"Released then new START enters source27 Records actions for the current two-slot directory",
-			records)
+		var source_records: bool = records in [
+			"新的游戏|读取存档", "新的游戏|读取存档|复制存档|删除存档", "新的游戏|读取存档|删除存档"]
+		_require(_is_menu() and source_records and app.menu is RecordPanel,
+			"Released then new START opens the title actions for the three-slot directory", records)
 		_reference("records-menu-reference.png")
 		stage = 2  # ApiRecordsVisible
 		_write_progress()
@@ -228,8 +231,9 @@ class OpeningDriver extends Node:
 			if label is Label and label.is_visible_in_tree():
 				var font: Font = label.get_theme_font(&"font")
 				var size_px: int = label.get_theme_font_size(&"font_size")
-				var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-				_require(absf(label.global_position.x * 2.0 + text_width - root_width) < 1.5,
+				var text_width: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x * label.scale.x
+				var tolerance: float = label.scale.x + 0.01 if GameplaySettings.pixel_font() else 1.5
+				_require(absf(label.global_position.x * 2.0 + text_width - root_width) < tolerance,
 						"Title prompt and copyrights share the screen center", label.text)
 				centered += 1
 		_require(centered == 3, "Title prompt and both copyright labels are visible together")
@@ -398,9 +402,13 @@ class OpeningDriver extends Node:
 			if node is NinePatchRect and node.texture.resource_path.get_file() == "Board.png" \
 					and rect.is_equal_approx(box):
 				boards += 1
-			if node is Label and not node.text.strip_edges().is_empty() and node.get_theme_font("font") == board_font:
-				var ink: Vector2 = node.get_theme_font("font").get_string_size(node.text,
-						HORIZONTAL_ALIGNMENT_LEFT, -1, node.get_theme_font_size("font_size")) / ratio
+			if node is Label and not node.text.strip_edges().is_empty():
+				var points: int = node.get_theme_font_size("font_size")
+				var expected_font := PixelUiFont.font_for(points) if GameplaySettings.pixel_font() else board_font
+				if node.get_theme_font("font") != expected_font:
+					continue
+				var ink: Vector2 = expected_font.get_string_size(node.text,
+						HORIZONTAL_ALIGNMENT_LEFT, -1, points) * node.scale / ratio
 				if box.grow(1.0).encloses(Rect2(rect.position, ink)):
 					lines += 1
 		_require(panel.field_canvas_width == width and boards == 1 and lines > 0,

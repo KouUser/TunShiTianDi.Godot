@@ -9,6 +9,7 @@ const TILE_PIXELS: int = 16
 const WATER_PIXELS: int = 8
 const VIEW_HEIGHT: int = 240
 const ACTOR_Z_BASE: int = 100
+const WATER_FRAMES := preload("res://game/world/hd2d/water_frames.gdshader")
 
 ## TileSet 源索引约定：地图 = category(0..6)，7 = 楼桑地图替换，8 = 剧情山脊；
 ## 水 = 0 常规 / 1 楼桑 / 2 阴影；岸线 = 0 旧岸线 / 1 二代岸线。
@@ -19,11 +20,14 @@ const SHADOW_WATER_SOURCE := 2
 
 # 仅供离线图块比对测试使用。游戏始终用拼接地图。
 var use_stitched_maps := true
+@export var canvas_scene: PackedScene
 @export_group("F6 地图预览")
 @export_range(0, 127) var preview_place := 127
 @export var preview_cell := Vector2i(384, 385)
 var hd_field: HdField
 var _blocks: Dictionary[Vector2i, int] = {}
+## 缓存可见区和岸线外沿一圈的最终地块与帐边偏移，随剧情、开箱和地形修订一起失效。
+var _resolved: Dictionary[Vector2i, Vector2i] = {}
 var backdrop: StitchedMap
 var _detail := 1
 var world_view: WorldView = null
@@ -50,6 +54,7 @@ var _actor_draws: Array = []  # WorldActorDraw（collect_actors 复用缓冲）
 var _map_key: Array = []
 var _map_area := Rect2i()
 var _water_phase := -1
+var _water_material: ShaderMaterial
 var _water_cells: Dictionary[Vector2i, Vector3i] = {}  # 水格 → (图源、图集行、原版岸影)
 var _canvas_width: int = GameDisplay.LOGICAL_WIDTH
 var _brightness: float = 1.0
@@ -58,6 +63,12 @@ var _tilesets_ready: bool = false
 # 重建计数（自检/诊断用：键控门控生效时保持低位）。
 var map_rebuilds: int = 0
 var water_rebuilds: int = 0
+
+
+func request_world_map() -> void:
+	if use_stitched_maps:
+		var stitched: StitchedMap = $WorldViewport/WorldRoot/StitchedMap
+		stitched.request_world_map()
 
 
 ## 装配依赖并搭节点树（测试可离树调用；无需 _ready）。
@@ -88,8 +99,19 @@ func setup(world_view_: WorldView, source: StitchedMap = null) -> void:
 		$Display.scale = Vector2.ONE / _detail
 	actors_root.hide()
 	if is_inside_tree() and DisplayServer.get_name() != "headless":
-		hd_field = $HdField
+		hd_field = canvas_scene.instantiate()
+		add_child(hd_field)
+		hd_field.attach_display($Display)
+		actors_root.reparent(hd_field.canvas, false)
+		actors_root.show()
+		# 子视口先于父视口绘制，保证移动的首帧就按本帧底图照明，快照也只需一次绘制。
+		viewport.reparent(hd_field.canvas.light_map, false)
 		hd_field.bind_ground(viewport.get_texture())
+		# 快照与实时地图各用自己的相位，过门时互不影响。
+		if backdrop != null and not art.prefer_true_color:
+			_water_material = ShaderMaterial.new()
+			_water_material.shader = WATER_FRAMES
+			water_layer.material = _water_material
 	if camera.is_inside_tree():
 		camera.make_current()
 	visible = false
@@ -97,6 +119,7 @@ func setup(world_view_: WorldView, source: StitchedMap = null) -> void:
 
 func _ready() -> void:
 	if get_tree().current_scene == self:
+		request_world_map()
 		var db: RomDatabase = RomDatabase.load_game()
 		var trail := PartyTrail.new()
 		var actors := WorldActors.new(db, trail)
@@ -123,6 +146,8 @@ func set_native_active(active: bool) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
 	if hd_field != null:
 		hd_field.render_target_update_mode = viewport.render_target_update_mode
+		if active and backdrop != null:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func freeze_frame() -> void:
@@ -151,7 +176,8 @@ func render(state, visual_x: float, visual_y: float, clock: float,
 	var ui_scale := GameDisplay.apply_canvas_layout(self, canvas_width, true)
 	var padding := GameDisplay.art_padding(canvas_width, ui_scale)
 	var extent := Vector2i(canvas_width, VIEW_HEIGHT) + padding * 2
-	if viewport.size != extent * _detail:
+	var resized := viewport.size != extent * _detail
+	if resized:
 		viewport.size = extent * _detail
 	$Display.position = -Vector2(padding)
 	if not _tilesets_ready:
@@ -167,11 +193,19 @@ func render(state, visual_x: float, visual_y: float, clock: float,
 	var first_y := floori(origin.y / float(TILE_PIXELS))
 	var columns := ceili(extent.x / float(TILE_PIXELS)) + 1
 	var rows := ceili(extent.y / float(TILE_PIXELS)) + 2
-	camera.position = origin
+	var moved := camera.position != origin
+	if moved:
+		camera.position = origin
 
+	var previous_key := _map_key
+	var previous_phase := _water_phase
 	_render_tiles(state, first_x, first_y, columns, rows, int(clock * 60.0), fill_uncovered)
 	_render_actors(state, visual_x, visual_y, step_progress, canvas_width, draw_actors, poses, ui_scale)
 	if hd_field != null and backdrop != null:
+		# 只有底图可以复用。云影、波光、演员和粒子由独立的画布逐帧合成。
+		var new_water := previous_phase != _water_phase and not _water_cells.is_empty()
+		if _native_active and (moved or resized or previous_key != _map_key or new_water):
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		hd_field.sync_tiles(_water_cells, _blocks, _map_area, _map_key, backdrop, state, map_layer)
 		hd_field.present(viewport.size, origin, actor_pool, clock)
 
@@ -203,14 +237,22 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 		soil_layer.clear()
 		_water_cells.clear()
 		_blocks.clear()
+		_resolved.clear()
 	elif area != _map_area:
 		for strip in _outside_strips(_map_area, shared):
 			_erase_strip(strip)
+		for strip in _outside_strips(_map_area.grow(1), shared.grow(1)):
+			for y in range(strip.position.y, strip.end.y):
+				for x in range(strip.position.x, strip.end.x):
+					_resolved.erase(Vector2i(x, y))
 	if phase_changed or rebuild:
 		water_rebuilds += 1
-		for cell: Vector2i in _water_cells:
-			var entry := _water_cells[cell]
-			water_layer.set_cell(cell, entry.x, Vector2i(phase, entry.y))
+		if _water_material != null:
+			_water_material.set_shader_parameter("frame_offset", phase / 8.0)
+		else:
+			for cell: Vector2i in _water_cells:
+				var entry := _water_cells[cell]
+				water_layer.set_cell(cell, entry.x, Vector2i(phase, entry.y))
 	if not rebuild and area == _map_area:
 		return
 	_map_key = key
@@ -255,7 +297,20 @@ func _erase_strip(area: Rect2i) -> void:
 
 func _set_water(cell: Vector2i, source: int, row: int) -> void:
 	_water_cells[cell] = Vector3i(source, row, 0)
-	water_layer.set_cell(cell, source, Vector2i(_water_phase, row))
+	water_layer.set_cell(cell, source, Vector2i(0 if _water_material != null else _water_phase, row))
+
+
+func _resolve_tile(state, x: int, y: int, category: int, scenery: PlaceMap, opened: int,
+		fill_uncovered: bool) -> Vector2i:
+	if fill_uncovered:
+		return Vector2i(database.rom_block_at(x, y, category, state.map_variants, state.place, opened), -1)
+	var soil := -1
+	if scenery != null:
+		var cell := world_view._scenery_cell(scenery, x, y, state, opened)
+		soil = cell[1]
+		if cell[0] != -1:
+			return Vector2i(cell[0], soil)
+	return Vector2i(database.block_at(x, y, category, state.map_variants, state.place, opened), soil)
 
 
 func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
@@ -280,18 +335,12 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 		var encoded_y: int = ViewportRules.continuous_tile_y_to_encoded_tile_y(continuous_y)
 		for column in range(-pad, columns + pad):
 			var x: int = first_x + column
-			var block: int
-			if fill_uncovered:
-				block = database.rom_block_at(x, encoded_y, category, state.map_variants, state.place, opened)
-			else:
-				block = database.block_at(x, encoded_y, category, state.map_variants, state.place, opened)
-			var soil_offset: int = -1
-			if scenery_map != null and not fill_uncovered:
-				var resolved: Array = world_view._scenery_cell(scenery_map, x, encoded_y, state, opened)
-				if resolved[0] != -1:
-					block = resolved[0]
-				soil_offset = resolved[1]
 			var tile := Vector2i(x, continuous_y)
+			if not _resolved.has(tile):
+				_resolved[tile] = _resolve_tile(state, x, encoded_y, category, scenery_map, opened, fill_uncovered)
+			var resolved := _resolved[tile]
+			var block := resolved.x
+			var soil_offset := resolved.y
 			var base := backdrop.block_at(tile) if backdrop != null else -1
 			if pad > 0:
 				ids[(row + 1) * stride + column + 1] = block

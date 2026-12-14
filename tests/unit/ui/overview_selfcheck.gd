@@ -378,6 +378,18 @@ func _initialize() -> void:
 	_ok(t_b.has(str(owner.soldiers) + "/" + str(owner.maximum_soldiers)),
 		"Inventory：兵力值文本 %d/%d" % [owner.soldiers, owner.maximum_soldiers])
 	_assert_in_bounds(s_b, "Inventory 列表帧")
+	var footer_layout := FieldMenuLayout.new(s_b)
+	footer_layout.fit_inventory()
+	var footer := footer_layout.inventory_details
+	var effect := ItemDetails.inventory_description(db.item(owner.entry_id(0)))
+	_ok(t_b.count(effect) == 1 and effect.contains("100点兵力"), "当前物品的效果只显示一次")
+	for command in s_b.commands:
+		if command.text == effect:
+			_ok(footer.encloses(Rect2i(command.x, command.y, command.width, command.height)),
+					"物品效果独占下方的说明框")
+	_ok(footer.position.y > footer_layout.equipment.end.y and footer.position.y > footer_layout.inventory.end.y
+			and footer.position.x == footer_layout.equipment.position.x and footer.end.x == footer_layout.inventory.end.x,
+			"说明框横跨武将和物品两栏，不与它们重叠")
 	# 光标推进：物品列表面板 Selection 1 → 弹层光标
 	app.menu.selection = 1
 	_assert_in_bounds(_present_frame(app), "Inventory 列表帧(Selection=1)")
@@ -389,14 +401,18 @@ func _initialize() -> void:
 	_ok(item0 != null and t_c.has(item0.name) and t_c.has("使用") and t_c.has("丢弃"),
 		"Inventory(itemIndex=0)：itemName=%s + 操作条目在画" % (item0.name if item0 != null else "<null>"))
 	_ok(t_c.has("详情"), "Inventory 自适应弹层显示第四个操作")
+	_ok(t_c.count(effect) == 1, "进入物品操作后仍显示原物品效果")
 	_assert_in_bounds(s_c, "Inventory 弹层帧")
 	owner.equipment_bag.clear()
 	owner.armor = 0x59
+	app.menu = _menu(_entries(["武器", "护甲"]))
+	OverviewMod.present_field_inventory(app, owner, true, false, -1, null, true)
+	_ok(_texts(_present_frame(app)).has("暂无备用装备"), "无备用品时，穿戴清单仍可选择")
 	app.menu = _menu(_entries(["卸下"]))
 	OverviewMod.present_field_inventory(app, owner, true, false, OfficerInventory.WORN)
 	var s_d := _present_frame(app)
 	var t_d: Array = _texts(s_d)
-	_ok(t_d.has("暂无备用装备") and t_d.has("当前装备") and t_d.has("卸下") and t_d.has("卸下后")
+	_ok(not t_d.has("暂无备用装备") and t_d.has("当前装备") and t_d.has("卸下") and t_d.has("↘")
 			and t_d.count(db.item(owner.weapon).name) == 1 and t_d.count(db.item(owner.armor).name) == 1
 			and t_d.has("盾牌") and t_d.has("饰品"), "已穿戴的武器和防具只在当前装备出现，卸下仍能预览")
 	_assert_in_bounds(s_d, "Inventory 装备冻结帧")
@@ -405,13 +421,14 @@ func _initialize() -> void:
 	OverviewMod.present_field_inventory(app, owner, true)
 	var s_e := _present_frame(app)
 	var t_e: Array = _texts(s_e)
-	_ok(t_e.has("备用装备") and t_e.has("装备后") and t_e.has(db.item(0x59).name + "×2")
-			and _cursors(s_e).size() == 2, "备用同款的数量和装备预览")
+	_ok(t_e.has("备用装备") and t_e.has(db.item(0x59).name + "×2") and not t_e.has("会心")
+			and not t_e.has("↗") and not t_e.has("↘") and _cursors(s_e).size() == 2,
+			"备用同款显示数量，属性不变时不标升降箭头")
 	app.menu = _menu(_entries(["武器", "护甲"]))
 	app.menu.selection = 1
 	OverviewMod.present_field_inventory(app, owner, true, false, -1, null, true)
 	var s_f := _present_frame(app)
-	_ok(_texts(s_f).has("卸下后") and _texts(s_f).has(db.item(0x59).name + "×2")
+	_ok(_texts(s_f).has("↘") and _texts(s_f).has(db.item(0x59).name + "×2")
 			and _cursors(s_f).size() == 2, "穿戴区预览卸下时备用列表保持独立")
 	_assert_in_bounds(s_f, "当前装备选择帧")
 
@@ -423,6 +440,19 @@ func _initialize() -> void:
 	_ok(s1.commands.size() == n0, "DrawReferenceText null/空串/零宽框 → 零命令（不崩）")
 	# FieldMenuLayout 真身 Rect 属性面（转正补齐断言）
 	var ov: Rect2i = layout.overview
+	for w in [256, 320, 348, 384, 428]:
+		var fitted := FieldMenuLayout.new({"canvas_width": w})
+		fitted.fit_inventory()
+		var face := fitted.gear_face
+		var frame := fitted.gear_officer
+		var gap := face.position.x - frame.position.x
+		_ok(face.size.x == face.size.y and face.size.x <= fitted.pixels(254)
+				and face.position.y - frame.position.y == gap
+				and (face.size.x < 38 or absi(frame.end.y - face.end.y - gap) <= 1),
+				"装备头像保持原尺寸上限及对称边距 %d" % w)
+		_ok(fitted.commands.position.y == frame.position.y
+				and fitted.resources.end.y == fitted.inventory_details.end.y,
+				"装备和物品页与右栏对齐 %d" % w)
 	for count in [1, 2, 3, 7, 10]:
 		var head := FieldMenuLayout.row(ov, 0, count, 16)
 		var tail := FieldMenuLayout.row(ov, count - 1, count, 16)

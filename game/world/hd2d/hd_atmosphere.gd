@@ -1,6 +1,6 @@
 class_name HdAtmosphere
-extends Node3D
-## 正交相机前的环境层。粒子在一批四边形上运动，光束和粒子都先于人物绘制。
+extends Node2D
+## 镜头前的环境层。粒子在一批四边形上运动，光束和粒子都先于人物绘制。
 
 enum Kind { CLEAR, SNOW, PETALS, DUST, CITY, COAST, BREEZE }
 
@@ -8,10 +8,8 @@ enum Kind { CLEAR, SNOW, PETALS, DUST, CITY, COAST, BREEZE }
 const COUNTS := [0, 52, 12, 24, 16, 14, 9]
 const TERRAIN := BattleBackdrop.BackdropTerrain
 
-@onready var drift: MultiMeshInstance3D = $Drift
-@onready var shafts: MeshInstance3D = $Sunbeams
-@onready var particles: ShaderMaterial = drift.material_override
-@onready var rays: ShaderMaterial = shafts.material_override
+@onready var drift: MultiMeshInstance2D = $Drift
+@onready var particles: ShaderMaterial = drift.material
 
 var kind := Kind.CLEAR
 var strength := 0.0
@@ -75,13 +73,13 @@ func _select(effect: Kind, weight := 1.0) -> void:
 	kind = effect
 	strength = weight
 	visible = kind != Kind.CLEAR
-	shafts.visible = kind in [Kind.CITY, Kind.COAST]
 	particles.set_shader_parameter("kind", kind)
 	particles.set_shader_parameter("strength", strength)
-	if shafts.visible:
-		rays.set_shader_parameter("coast", kind == Kind.COAST)
-		rays.set_shader_parameter("strength", strength)
 	_update_count()
+
+
+func beam_strength() -> float:
+	return strength if kind in [Kind.CITY, Kind.COAST] else 0.0
 
 
 func resize(extent: Vector2i) -> void:
@@ -89,18 +87,18 @@ func resize(extent: Vector2i) -> void:
 		return
 	_extent = extent
 	particles.set_shader_parameter("extent", Vector2(extent))
-	rays.set_shader_parameter("aspect", float(extent.x) / extent.y)
-	shafts.scale = Vector3(extent.x, extent.y, 1.0) / HdField.TILE
+	drift.scale = Vector2.ONE * StitchedMap.DETAIL
+	drift.multimesh.custom_aabb = AABB(Vector3(-32, -32, -1), Vector3(extent.x + 64, extent.y + 64, 2))
 	_update_count()
 
 
 func _update_count() -> void:
 	var count := roundi(COUNTS[kind] * _extent.x * _extent.y / (400.0 * 240.0))
-	var batch := drift.multimesh
+	var batch: MultiMesh = drift.multimesh
 	if count > batch.instance_count:
 		batch.instance_count = count
 		for i in count:
-			batch.set_instance_transform(i, Transform3D.IDENTITY)
+			batch.set_instance_transform_2d(i, Transform2D.IDENTITY)
 	batch.visible_instance_count = count
 
 
@@ -110,6 +108,3 @@ func scroll(origin: Vector2, clock: float) -> void:
 		return
 	particles.set_shader_parameter("origin", origin)
 	particles.set_shader_parameter("seconds", clock)
-	if shafts.visible:
-		rays.set_shader_parameter("offset", (origin.x - origin.y * 0.55) / _extent.y)
-		rays.set_shader_parameter("seconds", clock)

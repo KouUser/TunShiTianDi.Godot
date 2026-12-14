@@ -163,6 +163,21 @@ func _initialize() -> void:
 	GameMenusScript.update_original_menu_input(app, 1.0)
 	_ok(counters[1] == 1, "Back.call() 恰 1 次")
 
+	# 触屏轻点可能在两次 60 Hz 菜单采样之间按下并抬起。
+	var was_touch := GameDisplay.touch_enabled
+	GameDisplay.touch_enabled = true
+	app.menu_accumulator = 0.0
+	for button in [4, 0x80, 0x40]:
+		app.held_dialogue_buttons = button
+		app.fresh_dialogue_buttons = button
+		GameMenusScript.update_original_menu_input(app, 1.0 / 120.0)
+		app.held_dialogue_buttons = 0
+		app.fresh_dialogue_buttons = 0
+		GameMenusScript.update_original_menu_input(app, 1.0 / 120.0)
+		GameMenusScript.update_original_menu_input(app, 1.0 / 60.0)
+	GameDisplay.touch_enabled = was_touch
+	_ok(app.menu.selection == 1 and counters == [2, 2], "触屏短按下移、确认、返回各生效一次")
+
 	# ---- 3) 物品页/装备页 vs json 道具表 ----
 	var app2 := _make_app()
 	var m0 = app2.state.party[0]

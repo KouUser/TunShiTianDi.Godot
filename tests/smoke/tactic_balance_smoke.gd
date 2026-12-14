@@ -66,6 +66,7 @@ func _initialize():
 	check_field_revival()
 	check_costs_and_power()
 	check_bind_protection()
+	check_dunjia_defection()
 	check_planning()
 	check_enemy_endurance()
 	print("SMOKE tactic balance checks=", checks, " FAILS=", failures)
@@ -197,6 +198,33 @@ func check_bind_protection():
 	check(b.effects[1].bound_officers.size() == 1, "无重复状态")
 
 
+func check_dunjia_defection():
+	var ally = equipped(213, L.DUNJIA_BOOK)
+	var sima = guard(0x88)
+	var b := fight([ally], [sima])
+	var before := b.allied_sp
+	var cost: int = db.tactic(0x66).sp_cost
+	var failure := "叛离计 未能奏效。"
+	check(b.tactic_target_error(db.tactic(0x66), 0).is_empty(), "选中司马懿可正常确认叛离计")
+	b.random_state = 2
+	var result = cast(b, 0, 0x66, 0)
+	check(result.events.back().failed and result.logs == [failure], "天书只显示叛离计施放失败")
+	check(b.allied_sp == before - cost and b.allied_sp_spent == cost, "叛离计照常扣点")
+	check(b.effects[1].defectors.is_empty(), "司马懿未倒戈")
+	result = cast(b, 1, 0x66, 0)
+	check(result.events.back().failed and result.logs == [failure] and b.effects[0].defectors.is_empty(), "我军天书同样只显示施计失败")
+	ally.accessory = L.JADE_GUI
+	b.effects[0].tactic_reflections.append(0)
+	result = cast(b, 1, 0x66, 0)
+	check(b.effects[0].tactic_reflections.is_empty() and result.events.back().failed and result.events.back().text == failure
+			and b.effects[1].defectors.is_empty(), "策返后天书仍保护实际受计者")
+	# 同一随机种子下，换下天书的司马懿仍会倒戈。
+	sima.accessory = L.JADE_GUI
+	b.random_state = 2
+	cast(b, 0, 0x66, 0)
+	check(b.effects[1].defectors.has(0) and b.allied_sp == before - 2 * cost, "叛离免疫来自天书")
+
+
 func check_enemy_endurance():
 	var leader = guard(0x88)
 	var ally = guard(0x71)
@@ -282,7 +310,7 @@ func check_planning():
 	var heal = equipped(213, L.QINGLING_BOOK)
 	var b := fight([ward, brace, jade, auto, heal], [guard(0x88), guard(0x97), guard(0x0D), guard(0x65), guard(0xCB)])
 	var plan := BattleEnemyAi.EnemyRoundPlan.new(b)
-	for id in [0x16, 0x17, 0x1A, 0x67]:
+	for id in [0x16, 0x17, 0x1A, 0x66, 0x67]:
 		check(BattleEnemyAi.score_opponent_tactic(b, 0, 0, db.tactic(id), plan) == 0, "不对天书浪费控制计")
 	check(BattleEnemyAi.score_opponent_tactic(b, 0, 3, db.tactic(0x1A), plan) == 0, "暗杀避开待复归的青囊书")
 	var amount := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)

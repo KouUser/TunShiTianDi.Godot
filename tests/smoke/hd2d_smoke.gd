@@ -33,23 +33,24 @@ func _shot(tag: String) -> void:
 func _check_air(stage: HdField, expected: int, tag: String) -> void:
 	var air := stage.atmosphere
 	var active := expected != AIR.CLEAR
-	var count := air.drift.multimesh.visible_instance_count
+	var count: int = air.drift.multimesh.visible_instance_count
 	_expect(air.kind == expected and air.visible == active, tag + " atmosphere")
 	_expect((count > 0) == active, tag + " particles")
-	_expect(air.shafts.visible == (expected in [AIR.CITY, AIR.COAST]), tag + " sunbeams")
+	var beams: float = stage.landscape.get_shader_parameter("beam_strength")
+	_expect((beams > 0.0) == (expected in [AIR.CITY, AIR.COAST]), tag + " sunbeams")
 	_expect(air.particles.get_shader_parameter("extent") == Vector2(stage.size) / StitchedMap.DETAIL,
 		tag + " particle canvas")
 
 
 func _particle_motion() -> void:
 	# 只拍相机的环境层，排除水波、人物和树影造成的帧差。
-	var field: HdField = load("res://game/world/hd2d/hd_field.tscn").instantiate()
+	var field: HdField = load("res://game/world/hd2d/canvas_field.tscn").instantiate()
 	root.add_child(field)
-	field.ground.hide()
+	field.canvas.ground.hide()
 	field.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var air := field.atmosphere
 	for width in [256, 428]:
-		field.frame_ground(Vector2i(width, 240) * StitchedMap.DETAIL, Vector2.ZERO)
+		field.frame_ground(Vector2i(width, 240) * StitchedMap.DETAIL)
 		air.clear()
 		await _settle(2)
 		var empty := field.get_texture().get_image().get_data()
@@ -72,6 +73,47 @@ func _particle_motion() -> void:
 	field.queue_free()
 
 
+func _field_motion(stage: HdField, tag: String, river: bool) -> void:
+	# 冻结角色、底图的逐格水纹、天气与镜头。分别只推进云影时间、波光时间。
+	app.set_process(false)
+	var material := stage.landscape
+	var clock: float = material.get_shader_parameter("seconds")
+	var beams: float = material.get_shader_parameter("beam_strength")
+	material.set_shader_parameter("beam_strength", 0.0)
+	material.set_shader_parameter("cloud_seconds", 0.0)
+	await _settle(3)
+	var before := stage.get_texture().get_image()
+	material.set_shader_parameter("cloud_seconds", 8.0)
+	await _settle(3)
+	var clouds := stage.get_texture().get_image()
+	material.set_shader_parameter("cloud_seconds", 0.0)
+	var flow: Image
+	if river:
+		material.set_shader_parameter("seconds", clock + 2.0)
+		await _settle(3)
+		flow = stage.get_texture().get_image()
+	material.set_shader_parameter("seconds", clock)
+	material.set_shader_parameter("cloud_seconds", -1.0)
+	material.set_shader_parameter("beam_strength", beams)
+	app.set_process(true)
+	var shade := 0
+	var glints := 0
+	for y in range(0, stage.size.y, 8):
+		for x in range(0, stage.size.x, 8):
+			var pixel := before.get_pixel(x, y)
+			if absf(pixel.v - clouds.get_pixel(x, y).v) > 0.02:
+				shade += 1
+			if river and pixel.b > pixel.r + 0.15 and absf(pixel.g - flow.get_pixel(x, y).g) > 0.02:
+				glints += 1
+	if tag == "cave":
+		_expect(shade == 0, "clouds inside cave")
+	else:
+		_expect(shade > stage.size.x * stage.size.y / (64 * 20), tag + " field clouds")
+	if river:
+		_expect(glints > 5, tag + " missing river reflections")
+	print("Field motion ", tag, " cloud=", shade, " water=", glints)
+
+
 func _visit(x: int, y: int, place: int, tag: String, mood: int, direction := 2) -> void:
 	app.state.x = x
 	app.state.y = y
@@ -82,11 +124,14 @@ func _visit(x: int, y: int, place: int, tag: String, mood: int, direction := 2) 
 	await _shot(tag)
 	var stage := app.world_scene.hd_field
 	_expect(stage.lighting.mood == mood, tag + " lighting")
-	_expect(stage.scenery.mesh != null, tag + " missing scenery")
-	_expect((stage.petals.multimesh != null) == (place == 127), tag + " petals")
+	_expect(stage.canvas._height_map != null and stage.focus.get_shader_parameter("relief")
+			== stage.canvas._height_map, tag + " missing relief")
+	_expect((stage.canvas.petals.multimesh != null) == (place == 127), tag + " petals")
 	var effects := {"blossom": AIR.PETALS, "city": AIR.CITY, "camp": AIR.DUST,
 		"snow": AIR.SNOW, "jizhou": AIR.SNOW, "changshan": AIR.SNOW}
 	_check_air(stage, effects.get(tag, AIR.CLEAR), tag)
+	if tag in ["blossom", "city", "coast", "overworld", "cave"]:
+		await _field_motion(stage, tag, tag in ["blossom", "city", "coast"])
 
 
 func _all_maps() -> void:
@@ -127,9 +172,11 @@ func _all_maps() -> void:
 			var field := world.hd_field
 			_expect(field._place == place and field.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
 				page.image_path + " stale stage")
-			# 场景里序列化的 ViewportTexture 是代理，RID 与目标纹理不同。
+			var strength: float = field.landscape.get_shader_parameter("cloud_strength")
+			_expect((strength > 0.0) == (layout.category in [0, 5]), page.image_path + " sunlight")
 			var display := world.get_node("Display").texture as ViewportTexture
-			_expect(not world.actors_root.visible and world.get_node(display.viewport_path) == field,
+			_expect(field.disable_3d and display == field.get_texture() and world.viewport.disable_3d
+				and world.actors_root.visible and world.actors_root.get_parent() == field.canvas,
 				page.image_path + " duplicate presentation")
 			_expect(field.size == world.viewport.size, page.image_path + " resolution")
 			var frame := field.get_texture().get_image()
@@ -144,6 +191,33 @@ func _all_maps() -> void:
 			_expect(lit, page.image_path + " empty center " + str(sample))
 			pages += 1
 	print("HD maps=", locations, " pages=", pages)
+
+
+func _cloud_motion(stage: HdBattlefield) -> void:
+	# 平原和洞窟没有风吹树影、粒子或水纹，帧差只来自地面云影。
+	var outside := stage.terrain == BattleBackdrop.BackdropTerrain.PLAINS
+	var material := stage.landscape
+	material.set_shader_parameter("cloud_seconds", 0.0)
+	await _settle(3)
+	var before := stage.get_texture().get_image()
+	material.set_shader_parameter("cloud_seconds", 8.0)
+	await _settle(3)
+	var after := stage.get_texture().get_image()
+	material.set_shader_parameter("cloud_seconds", -1.0)
+	var changed := 0
+	var samples := 0
+	for y in range(stage.size.y / 4, stage.size.y * 3 / 4, 16):
+		for x in range(0, stage.size.x, 16):
+			samples += 1
+			if absf(before.get_pixel(x, y).v - after.get_pixel(x, y).v) > 0.02:
+				changed += 1
+	var sky := Rect2i(0, 0, stage.size.x, stage.size.y / 16)
+	_expect(before.get_region(sky).get_data() == after.get_region(sky).get_data(), "cloud above horizon")
+	if outside:
+		_expect(changed > samples / 10 and changed < samples * 0.95, "clouds must move locally")
+	else:
+		_expect(changed == 0, "clouds inside cave")
+	print("Cloud samples ", BattleBackdrop.TERRAIN_NAMES[stage.terrain], " ", changed, "/", samples)
 
 
 func _battlefields() -> void:
@@ -172,6 +246,12 @@ func _battlefields() -> void:
 		_expect(scene.terrain_image.visible and scene.battlefield.terrain == terrain, "battle backdrop")
 		_check_air(scene.battlefield, effects[terrain], BattleBackdrop.TERRAIN_NAMES[terrain])
 		_expect(scene.battlefield._foot_count == 10, "contact shadows")
+		var strength: float = scene.battlefield.landscape.get_shader_parameter("cloud_strength")
+		_expect((strength > 0.0) == (terrain != BattleBackdrop.BackdropTerrain.CAVE), "outdoor clouds")
+		if terrain == BattleBackdrop.BackdropTerrain.FOREST:
+			_expect(strength < 1.0, "canopy softens clouds")
+		if terrain in [BattleBackdrop.BackdropTerrain.PLAINS, BattleBackdrop.BackdropTerrain.CAVE]:
+			await _cloud_motion(scene.battlefield)
 		for side in 2:
 			_expect(scene.unit(side, 0).body.position.y == 47 and scene.unit(side, 4).body.position.y == 151,
 				"formation moved with terrain")
@@ -198,6 +278,8 @@ func _snow_battle() -> void:
 	await _shot("battle_snow")
 	var stage := app.battle_scene.battlefield
 	_expect(stage.terrain == BattleBackdrop.BackdropTerrain.CITY, "snow changed siege")
+	var strength: float = stage.landscape.get_shader_parameter("cloud_strength")
+	_expect(strength > 0.0 and strength < 1.0, "snow softens clouds")
 	_check_air(stage, AIR.SNOW, "snowy siege")
 	_expect(stage.atmosphere.particles != app.world_scene.hd_field.atmosphere.particles, "shared weather")
 
@@ -240,6 +322,9 @@ func _run() -> void:
 	_expect(shot != null and not shot.is_empty(), "transition snapshot")
 	var capture: HdField = frozen.viewport.get_node("WorldScene/HdField")
 	_check_air(capture, AIR.PETALS, "bridge transition")
+	_expect(capture.landscape != app.world_scene.hd_field.landscape
+		and capture.landscape.get_shader_parameter("cloud_strength") > 0.0, "transition lighting")
+	_expect(capture.focus != app.world_scene.hd_field.focus and capture.disable_3d, "transition focus")
 	_expect(capture.atmosphere.drift.multimesh != app.world_scene.hd_field.atmosphere.drift.multimesh,
 		"shared transition particles")
 	shot.save_png(output.path_join("transition.png"))
@@ -270,6 +355,7 @@ func _run() -> void:
 	await _settle(18)
 	await _shot("settings")
 	await _visit(300, 125, 0, "overworld", HdLighting.Mood.DAY, 1)
+	await _visit(310, 123, 0, "coast", HdLighting.Mood.DAY, 1)
 	await _visit(178, 235, 0, "pass", HdLighting.Mood.DAY, 1)
 	await _visit(175, 119, 0, "snow", HdLighting.Mood.DAY, 1)
 	await _visit(415, 200, 102, "jizhou", HdLighting.Mood.DAY)
@@ -285,6 +371,11 @@ func _run() -> void:
 	await _all_maps()
 	await _battlefields()
 	await _snow_battle()
+	var nodes := root.find_children("*", "Node3D", true, false)
+	print("Canvas HD nodes in 3D=", nodes.size())
+	_expect(nodes.is_empty() and root.disable_3d and app.battle_scene.battlefield.disable_3d,
+		"3D enabled on canvas")
+	_expect(app.battle_scene.battlefield.focus != app.world_scene.hd_field.focus, "shared battle focus")
 	await _particle_motion()
 	print("HD2D ", "FAILED" if failed else "OK")
 	quit(1 if failed else 0)

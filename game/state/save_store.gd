@@ -29,7 +29,7 @@ func _init(directory: String) -> void:
 
 ## 源: public string PathFor(int slot)。
 func path_for(slot: int) -> String:
-	return _combine(_directory, "journey-" + str(clampi(slot, 1, 3)) + ".json")
+	return _combine(_directory, "journey-" + str(clampi(slot, 1, RecordRules.UI_SLOT_COUNT)) + ".json")
 
 
 ## 源: public bool Exists(int slot)。
@@ -48,7 +48,9 @@ func save(state, slot: int) -> bool:
 		return false
 	var path := path_for(slot)
 	var temporary := path + ".writing"
-	if not _write_all_text(temporary, JSON.stringify(_to_dict(state), "    ")):
+	var data := _to_dict(state)
+	data["savedAtUnix"] = int(Time.get_unix_time_from_system())
+	if not _write_all_text(temporary, JSON.stringify(data, "    ")):
 		return false
 	# Verify the serialized round-trip before atomically replacing a valid save.
 	var reloaded = _deserialize(FileAccess.get_file_as_string(temporary))
@@ -107,6 +109,8 @@ static func _to_dict(state) -> Dictionary:
 		"version": int(state.version),
 		"romSha256": String(state.rom_sha256),
 		"commanderName": String(state.commander_name),
+		"playSeconds": state.play_seconds,
+		"savedAtUnix": state.saved_at_unix,
 		"x": int(state.x),
 		"y": int(state.y),
 		"place": int(state.place),
@@ -156,6 +160,7 @@ static func _to_dict(state) -> Dictionary:
 ## JsonUtility.FromJson<GameState>：只覆盖 JSON 里出现的 key，缺失者保留
 static func _from_dict(d: Dictionary):
 	var state = GameState.new()
+	state.read_record_info(d)
 	if d.has("version"):
 		state.version = int(d["version"])
 	if d.has("romSha256"):

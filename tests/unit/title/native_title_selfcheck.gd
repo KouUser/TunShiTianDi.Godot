@@ -35,6 +35,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# 下方基准使用思源宋体的连续坐标。点阵字的整格对齐由 pixel_font_smoke 检查。
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	GameplaySettings.settings.pixel_font = false
 	var app: GameApplication = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame

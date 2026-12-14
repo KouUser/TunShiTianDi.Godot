@@ -1,3 +1,5 @@
+## 三档存档层：叠在三档原生 JSON SaveStore 之上的
+
 class_name RecordStore
 extends RefCounted
 
@@ -147,7 +149,7 @@ func get_slot(slot: int):
 var valid_mask: int:
 	get:
 		var mask := 0
-		for slot in range(1, 3):
+		for slot in range(1, RulesScript.UI_SLOT_COUNT + 1):
 			if get_slot(slot).can_start:
 				mask |= 1 << (slot - 1)
 		return mask
@@ -157,7 +159,7 @@ var valid_mask: int:
 var occupied_mask: int:
 	get:
 		var mask := 0
-		for slot in range(1, 3):
+		for slot in range(1, RulesScript.UI_SLOT_COUNT + 1):
 			if get_slot(slot).is_occupied:
 				mask |= 1 << (slot - 1)
 		return mask
@@ -181,7 +183,7 @@ func try_load(slot: int) -> Array:
 ## 源: public bool TryCreate(int slot, out string error) → [ok, error]。
 func try_create(slot: int) -> Array:
 	if not RulesScript.is_ui_slot(slot):
-		return [false, "原版界面只使用存档1和2。"]
+		return [false, "存档位置无效。"]
 	var check := func() -> String:
 		if get_slot(slot).kind == RulesScript.RecordSlotKind.EMPTY:
 			return ""
@@ -196,7 +198,7 @@ func try_create(slot: int) -> Array:
 ## 源: public bool TryDeleteConfirmed(int slot, out string error) → [ok, error]。
 func try_delete_confirmed(slot: int) -> Array:
 	if not RulesScript.is_ui_slot(slot):
-		return [false, "原版界面只使用存档1和2。"]
+		return [false, "存档位置无效。"]
 	var check := func() -> String:
 		if get_slot(slot).kind == RulesScript.RecordSlotKind.EMPTY:
 			return "目标存档是空位。"
@@ -217,7 +219,7 @@ func try_delete_confirmed(slot: int) -> Array:
 func try_copy(source_slot: int, destination_slot: int) -> Array:
 	if not RulesScript.is_ui_slot(source_slot) or not RulesScript.is_ui_slot(destination_slot) \
 			or source_slot == destination_slot:
-		return [false, "复制只能从原版存档1或2复制到另一个空位。"]
+		return [false, "请选择另一个空位。"]
 	var check := func() -> String:
 		var from = get_slot(source_slot)
 		var to = get_slot(destination_slot)
@@ -239,7 +241,7 @@ func try_copy(source_slot: int, destination_slot: int) -> Array:
 
 
 ## 源: public bool TrySave(GameState state, int slot, out string error) → [ok, error]。
-func try_save(state, slot: int) -> Array:
+func try_save(state, slot: int, allow_overwrite: bool = true) -> Array:
 	if not RulesScript.is_legacy_slot(slot):
 		return [false, "存档位置无效。"]
 	if state == null:
@@ -248,6 +250,8 @@ func try_save(state, slot: int) -> Array:
 		var current = get_slot(slot)
 		if current.kind == RulesScript.RecordSlotKind.UNREADABLE:
 			return current.error
+		if not allow_overwrite and current.kind == RulesScript.RecordSlotKind.STARTED:
+			return "该位置已有存档，请重新选择。"
 		return ""
 	var action := func(tx) -> bool:
 		if not _legacy.save(state, slot):
@@ -326,6 +330,10 @@ func read_slot(slot: int):
 			started.slot = slot
 			started.kind = RulesScript.RecordSlotKind.STARTED
 			started.state = loaded[1]
+			# 旧档没有保存时间，浏览时仅回读文件日期，不改写存档。
+			started.saved_at = started.state.saved_at_unix
+			if started.saved_at <= 0:
+				started.saved_at = FileAccess.get_modified_time(path)
 			return started
 		var load_error: String = str(loaded[2])
 		return _bad(slot, load_error if not load_error.is_empty() else "记录无法读取，原文件已保留。")

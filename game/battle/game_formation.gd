@@ -2,6 +2,31 @@ extends RefCounted
 class_name GameFormation
 
 
+## 行军列表会过滤未习得的阵法，说明按阵法编号取，不能按列表位置取。
+const FIELD_EFFECTS := {
+	FormationRules.FormationId.SCATTER: [
+		"解除当前阵法，恢复通常的攻防和速度。", "不消耗计谋值，队伍不足五人也可散阵。"],
+	FormationRules.FormationId.CRANE: [
+		"全军普攻增强，中军的伤害最高。", "中军受到的普攻伤害也增加约三成。"],
+	FormationRules.FormationId.WHITE_HORSE: [
+		"全军提速，对冲方阵可连续攻击两次。", "我方水计的威力和命中判定减半。"],
+	FormationRules.FormationId.SQUARE: [
+		"全军攻防提高，行动变慢。", "第1、3、5位进攻时，敌方城防减伤减半。"],
+	FormationRules.FormationId.FISH: [
+		"两翼攻弱守强，中间三将普攻增强。", "敌军施计的命中判定减半，解阵计除外。"],
+	FormationRules.FormationId.ARROW: [
+		"中军普攻大幅增强，两翼攻弱守强。", "我军施计的命中判定提高三档。"],
+	FormationRules.FormationId.LINE: [
+		"全军速度提高10点，抢先出手。", "平地上普攻增强五成，所受普攻伤害增加四成。"],
+	FormationRules.FormationId.BACKWATER: [
+		"全军普攻伤害翻倍，持续3至5回合。", "无法撤退，受到的水计伤害翻倍。"],
+	FormationRules.FormationId.SILENCE: [
+		"提高闪避，所受普攻伤害减半。", "持续2至7回合，期间部分计策无法使用。"],
+	FormationRules.FormationId.BAGUA: [
+		"生门正常受击，下一位反弹普攻。", "其余三门挡住普攻，须五人存活才能维持。"],
+}
+
+
 static func show_field_formations(app) -> void:
 	if not GameFieldTactics.require_strategist(app):
 		return
@@ -18,7 +43,13 @@ static func show_field_formations(app) -> void:
 		var captured_id: int = id
 		var choose := func() -> void: confirm_field_formation(app, captured_id)
 		entries.append(MenuEntry.new(FormationRules.name(id), choose))
-		skills.append(skill_row(app, id, deployed))
+		var row := skill_row(app, id, deployed)
+		var status := "当前阵法" if deployed else ""
+		if not row[1]:
+			status = field_formation_error(app, id)
+		row.append(FIELD_EFFECTS[id])
+		row.append(status)
+		skills.append(row)
 	var back := func() -> void:
 		GameFieldTactics.show_field_tactics(app)
 	GameMenus.show_menu(app, "", entries, back)

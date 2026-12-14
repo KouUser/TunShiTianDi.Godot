@@ -1,4 +1,4 @@
-## 通过野外菜单开关两项设置，再在存档屋、世界地图和洞窟走实际格子。
+## 通过野外菜单开关行军设置和像素字体，再在存档屋、世界地图和洞窟走实际格子。
 extends SceneTree
 
 var app: GameApplication
@@ -19,8 +19,14 @@ func frames(n: int) -> void:
 
 
 func press(action: String) -> void:
+	# 加速行军时一次显示帧可能推进多个逻辑帧。发出单格移动后立即松键。
+	var step := app.mode == ScreenMode.WORLD and action.begins_with("move_")
+	var start := Vector2i(app.state.x, app.state.y)
 	Input.action_press(action)
-	await frames(4)
+	for i in 4:
+		await process_frame
+		if step and (app.moving or Vector2i(app.state.x, app.state.y) != start):
+			break
 	Input.action_release(action)
 	await frames(8)
 
@@ -71,11 +77,31 @@ func _initialize() -> void:
 	await press("move_down")
 	await press("fc_confirm")
 	check(app.menu.selection == 6 and app.menu.entries[6].menu_label == "穿墙　开启", "wall toggle selected")
+	await press("move_down")
+	check(app.menu.entries[7].menu_label == "像素字体　开启", "old settings default to pixels")
+	await press("fc_confirm")
+	GameplaySettings.settings = null
+	check(not GameplaySettings.pixel_font() and app.menu.selection == 7, "serif option persisted")
+	await press("fc_confirm")
+	check(app.menu.entries[7].menu_label == "像素字体　开启", "pixel font restored")
+	await press("move_down")
+	var track := app.audio_player.current_music
+	var original := app.audio_player.looping_clip
+	check(app.menu.entries[8].menu_label == "背景音乐　FC版" and "/FC/" in original.resource_path, "FC by default")
+	await press("fc_confirm")
+	GameplaySettings.settings = null
+	var arranged := app.audio_player.looping_clip
+	check(not GameplaySettings.fc_bgm() and app.menu.selection == 8 and app.menu.entries[8].menu_label == "背景音乐　新版", "arranged music persisted")
+	check(app.audio_player.current_music == track and arranged != original and "/FC/" not in arranged.resource_path, "same track, new arrangement")
+	await press("fc_confirm")
+	GameplaySettings.settings = null
+	check(GameplaySettings.fc_bgm() and app.audio_player.looping_clip == original, "FC music restored")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://field_options.png")
 	GameplaySettings.settings = null
 	check(GameplaySettings.no_food_consumption() and GameplaySettings.walk_through_walls(), "disk reload")
+	check(GameplaySettings.pixel_font(), "pixel font persisted")
 	await press("fc_cancel")
 	await press("fc_cancel")
 	await press("move_up")

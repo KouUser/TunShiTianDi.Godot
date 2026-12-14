@@ -1,10 +1,6 @@
 extends RefCounted
 class_name GameLuoGate
 
-const M_FIELD_TALK := "res://game/ui/game_field_talk.gd"
-const M_KONG_MING := "res://game/story/game_kong_ming.gd"
-const M_ZHOU_CANG := "res://game/story/game_zhou_cang.gd"
-
 const CONFIRM_BUTTON: int = 0x80
 const CANCEL_BUTTON: int = 0x40
 const START_BUTTON: int = 0x10
@@ -32,14 +28,11 @@ static func sample_field_buttons(app, dialogue_filter: Callable = Callable()) ->
 	app.fresh_dialogue_buttons = (dialogue_held ^ app.previous_dialogue_buttons) & dialogue_held
 	app.previous_dialogue_buttons = dialogue_held
 	app.held_dialogue_buttons = dialogue_held
-	load(M_FIELD_TALK).sample_original_field_talk_buttons(app)
-	var kong_ming = load(M_KONG_MING) if ResourceLoader.exists(M_KONG_MING) else null
-	if kong_ming != null and kong_ming.has_method("sample_original_kong_ming_source_buttons"):
-		kong_ming.sample_original_kong_ming_source_buttons(app, source_buttons)
-	var zhou_cang = load(M_ZHOU_CANG) if ResourceLoader.exists(M_ZHOU_CANG) else null
-	if zhou_cang != null and zhou_cang.has_method("sample_original_zhou_cang_buttons"):
-		zhou_cang.sample_original_zhou_cang_buttons(app, source_buttons)
-	# A press released before the next field tick is not replayed later.
+	# 普通对话使用过滤后的按键，孔明和周仓的剧情各自按原始按键推进。
+	GameFieldTalk.sample_original_field_talk_buttons(app)
+	GameKongMing.sample_original_kong_ming_source_buttons(app, source_buttons)
+	GameZhouCang.sample_original_zhou_cang_buttons(app, source_buttons)
+	# 行军采样前已松开的方向键不能补走一步。
 	app.pending_field_buttons = ((app.pending_field_buttons | fresh) & held) if app.mode == ScreenMode.WORLD else 0
 	return source_buttons
 
@@ -54,13 +47,9 @@ static func poll_original_luo_gate(app, new_buttons: int) -> void:
 	if app.state == null or app.mode != ScreenMode.WORLD or app.moving \
 			or not app.campaign.poll_luo_gate(app.state, new_buttons):
 		return
-	# F2EE calls CDDF to rebuild the map; no palette fade or explicit
-	# gate sound is requested. The world scene reads the changed
-	# variant and the guard deployment reads story15 on this tick.
+	# 此处只刷新地图变体和守卫站位，原作没有开门音效或淡出。
 	app.world_actors.enter_scene(app.state, app.campaign)
 
-
-# consumer, not direct writes to story flags, map variants or the push counter.
 
 static func validation_field_buttons(app, held_buttons: int) -> void:
 	app.validation_field_buttons = -1 if held_buttons < 0 else held_buttons & 15

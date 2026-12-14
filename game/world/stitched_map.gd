@@ -17,6 +17,23 @@ var _margin_block := 0
 var _active: Array[TerrainPage] = []
 var revision := 0
 var _source: StitchedMap
+var _world_request := ""
+
+
+## 主线程读取游戏数据时，让资源加载器并行解析大地图。场景实例化和铺格仍在主线程。
+func request_world_map() -> void:
+	if _source != null or _layouts.has(0) or not _world_request.is_empty():
+		return
+	var path := PlaceTerrain.scene_path(0)
+	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+		_world_request = path
+
+
+func _exit_tree() -> void:
+	# 启动中断时也要取回尚未消费的请求。
+	if not _world_request.is_empty():
+		ResourceLoader.load_threaded_get(_world_request)
+		_world_request = ""
 
 
 func setup(source: StitchedMap = null) -> bool:
@@ -46,10 +63,15 @@ func layout_for(place: int) -> PlaceTerrain:
 	if _layouts.has(place):
 		return _layouts[place]
 	var path := PlaceTerrain.scene_path(place)
-	if not ResourceLoader.exists(path):
-		_missing[place] = true
-		return null
-	var packed := load(path) as PackedScene
+	var packed: PackedScene
+	if path == _world_request:
+		packed = ResourceLoader.load_threaded_get(path) as PackedScene
+		_world_request = ""
+	if packed == null:
+		if not ResourceLoader.exists(path):
+			_missing[place] = true
+			return null
+		packed = load(path) as PackedScene
 	if packed == null:
 		return null
 	var layout := packed.instantiate() as PlaceTerrain

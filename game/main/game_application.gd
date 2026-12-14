@@ -103,9 +103,11 @@ func _has_command_line_arg(argument: String) -> bool:
 
 func _ready() -> void:
 	Engine.max_fps = 60
+	get_viewport().disable_3d = true
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		get_window().focus_entered.connect(_sync_field_refresh)
+	world_scene.request_world_map()
 	database = RomDatabase.load_game()
 	if database == null:
 		fatal_error = "RomDatabase.Load() failed (see errors above)"
@@ -167,7 +169,7 @@ func _process(_delta: float) -> void:
 func _sync_field_refresh() -> void:
 	_field_refresh_active = mode == ScreenMode.WORLD
 	var limit := 60
-	if _field_refresh_active and DisplayServer.get_name() != "headless":
+	if _field_refresh_active and not GameDisplay.touch_enabled and DisplayServer.get_name() != "headless":
 		limit = maxi(limit, roundi(DisplayServer.screen_get_refresh_rate(get_window().current_screen)))
 	else:
 		_last_walk_delta = 0.0
@@ -182,6 +184,8 @@ func update() -> void:
 	GameBohaiBridgePass.sample_original_bohai_bridge_buttons(self, source_buttons)
 	GameGuanZhangDeparture.sample_original_guan_zhang_buttons(self)
 	clock += frame_elapsed
+	if state != null and not records_active and mode != ScreenMode.TITLE:
+		state.play_seconds = maxf(0.0, state.play_seconds) + frame_elapsed
 	GameRecordOfficer.update_record_officer_cursor(self, frame_elapsed)
 	GameKongMing.update_original_kong_ming_menu(self, frame_elapsed)
 	if GameSearch.update_search_delay(self, frame_elapsed):
@@ -197,7 +201,7 @@ func update() -> void:
 	if mode == ScreenMode.TRANSITION:
 		GameTransitions.update_visual_transition(self, frame_elapsed)
 		return
-	if GameRecords.update_original_records(self, frame_elapsed):
+	if menu is RecordPanel and GameMenus.update_original_menu_input(self, frame_elapsed):
 		return
 	if GameSpecialBattles.update_special_battle(self, frame_elapsed):
 		return
@@ -821,7 +825,7 @@ func hud_width() -> int:
 	if not viewing_battle_officer() and mode != ScreenMode.STATISTICS and not uses_battle_backdrop() \
 			and not shows_field_overview and not wide_menu and presented_field_dialogue() == null:
 		return 256
-	return wide_canvas_width()
+	return GameDisplay.hud_width(wide_canvas_width())
 
 
 ## 等待本帧合成完成后再截图。无图形设备的测试直接检查节点状态。
@@ -1139,20 +1143,6 @@ var title_clock = null                        # TitleClock（惰性 new）
 var record_store = null                       # RecordStore
 var record_backing: SaveStore = null
 var records_generation: int = 0
-var records_menu_epoch: int = 0
-var records_source_slot: int = 0
-var records_cursor_ticks: int = 0
-var records_pending_buttons: int = 0
-var records_repeat_ticks: int = 0
-var records_accumulator: float = 0.0
-var records_glyph_elapsed: float = 0.0
-var records_held_direction: int = -1
-var records_revealed: int = 0
-var records_prompt: String = ""
-var records_prompt_completed = Callable()
-var records_window = null                     # RecordWindow
-var records_retained: Array = []              # List<RecordWindow>
-var records_menu: MenuPanel = null
 
 var record_officer_generation: int = 0
 var record_officer_menu_epoch: int = 0

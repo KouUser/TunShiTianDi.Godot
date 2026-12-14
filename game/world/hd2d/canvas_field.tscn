@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/world/hd2d/hd_field.gd" id="1_stage"]
+[ext_resource type="Script" path="res://game/world/hd2d/canvas_terrain.gd" id="2_canvas"]
+[ext_resource type="Shader" path="res://game/world/hd2d/canvas_landscape.gdshader" id="3_land"]
+[ext_resource type="Shader" path="res://game/world/hd2d/canvas_contact.gdshader" id="4_shadow"]
+[ext_resource type="Shader" path="res://game/world/hd2d/canvas_petals.gdshader" id="5_petals"]
+[ext_resource type="Script" path="res://game/world/hd2d/hd_lighting.gd" id="6_lights"]
+[ext_resource type="Script" path="res://game/world/hd2d/hd_atmosphere.gd" id="7_air"]
+[ext_resource type="Shader" path="res://game/world/hd2d/canvas_drift.gdshader" id="8_drift"]
+
+[sub_resource type="ShaderMaterial" id="Land"]
+resource_local_to_scene = true
+shader = ExtResource("3_land")
+
+[sub_resource type="ShaderMaterial" id="Shadow"]
+shader = ExtResource("4_shadow")
+
+[sub_resource type="ShaderMaterial" id="Petals"]
+resource_local_to_scene = true
+shader = ExtResource("5_petals")
+
+[sub_resource type="QuadMesh" id="Quad"]
+
+[sub_resource type="MultiMesh" id="Motes"]
+resource_local_to_scene = true
+transform_format = 0
+mesh = SubResource("Quad")
+
+[sub_resource type="ShaderMaterial" id="Drift"]
+resource_local_to_scene = true
+shader = ExtResource("8_drift")
+
+[node name="HdField" type="SubViewport"]
+size = Vector2i(1024, 960)
+disable_3d = true
+render_target_update_mode = 0
+script = ExtResource("1_stage")
+
+[node name="Stage" type="Node2D" parent="."]
+texture_filter = 1
+script = ExtResource("2_canvas")
+
+[node name="LightMap" type="SubViewport" parent="Stage"]
+disable_3d = true
+size = Vector2i(256, 240)
+render_target_update_mode = 3
+
+[node name="Ground" type="ColorRect" parent="Stage/LightMap"]
+material = SubResource("Land")
+mouse_filter = 2
+
+[node name="LitSurface" type="Sprite2D" parent="Stage"]
+texture_filter = 1
+centered = false
+
+[node name="Lighting" type="Node" parent="Stage"]
+script = ExtResource("6_lights")
+
+[node name="Foot" type="ColorRect" parent="Stage"]
+visible = false
+mouse_filter = 2
+z_index = 1
+material = SubResource("Shadow")
+
+[node name="Petals" type="MultiMeshInstance2D" parent="Stage"]
+z_index = 3
+material = SubResource("Petals")
+
+[node name="Camera" type="Node2D" parent="Stage"]
+z_index = 4
+
+[node name="Atmosphere" type="Node2D" parent="Stage/Camera"]
+visible = false
+script = ExtResource("7_air")
+
+[node name="Drift" type="MultiMeshInstance2D" parent="Stage/Camera/Atmosphere"]
+material = SubResource("Drift")
+multimesh = SubResource("Motes")

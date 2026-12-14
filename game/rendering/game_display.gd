@@ -8,6 +8,11 @@ const LOGICAL_HEIGHT := 240
 const WINDOWED_WIDTH: int = 1024
 const WINDOWED_HEIGHT: int = 960
 
+## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。
+static var touch_enabled := OS.has_feature("android") or "--touch-controls" in OS.get_cmdline_user_args()
+static var safe_margin := Vector2i.ZERO
+static var touch_hud_width := 0
+
 
 ## 让系统在当前显示器上切换全屏，保留桌面分辨率。
 static func apply_default_fullscreen() -> void:
@@ -18,7 +23,7 @@ static func apply_default_fullscreen() -> void:
 
 ## 嵌入运行时由编辑器管理窗口。
 static func can_toggle_fullscreen() -> bool:
-	return not Engine.is_editor_hint() and not Engine.is_embedded_in_editor() \
+	return not touch_enabled and not Engine.is_editor_hint() and not Engine.is_embedded_in_editor() \
 			and DisplayServer.get_name() != "headless"
 
 
@@ -41,10 +46,29 @@ static func toggle_fullscreen() -> void:
 		apply_default_fullscreen()
 
 
+## 对称留出触控区，避免刘海、手势条和两侧的按键遮住宽菜单、战斗与对白。
+static func play_area(window: Vector2i, margin: Vector2i) -> Rect2i:
+	var safe := (window - 2 * margin).max(Vector2i.ONE)
+	var side := roundi(minf(safe.x * 0.18, safe.y * 0.405))
+	var width := mini(safe.x - 2 * side, floori(safe.y * 16.0 / 9.0))
+	width = maxi(1, width)
+	var height := mini(safe.y, floori(width * float(LOGICAL_HEIGHT) / LOGICAL_WIDTH))
+	var size := Vector2i(width, maxi(1, height))
+	return Rect2i((window - size) / 2, size)
+
+
+## 只约束文字、指令和头像。两侧的地图和战场继续画到屏幕边缘。
+static func hud_width(width: int) -> int:
+	return mini(width, touch_hud_width) if touch_enabled and touch_hud_width > 0 else width
+
+
 ## 原始 256×240 画面在窗口中的居中矩形。
 static func frame_rect(screen_width: int, screen_height: int) -> Rect2:
-	var scale := minf(screen_width / float(GameDisplay.LOGICAL_WIDTH),
-		screen_height / float(GameDisplay.LOGICAL_HEIGHT))
+	var available := Vector2i(screen_width, screen_height)
+	if touch_enabled:
+		available = play_area(available, safe_margin).size
+	var scale := minf(available.x / float(GameDisplay.LOGICAL_WIDTH),
+		available.y / float(GameDisplay.LOGICAL_HEIGHT))
 	var width := GameDisplay.LOGICAL_WIDTH * scale
 	var height := GameDisplay.LOGICAL_HEIGHT * scale
 	return Rect2((screen_width - width) / 2.0, (screen_height - height) / 2.0, width, height)
@@ -70,6 +94,9 @@ static func art_scale(ui_scale: float) -> float:
 static func art_padding(canvas_width: int, ui_scale: float) -> Vector2i:
 	if ui_scale <= 0.0:
 		return Vector2i.ZERO
+	if touch_enabled:
+		var span := Vector2(render_size()) / art_scale(ui_scale)
+		return Vector2i(((span - Vector2(canvas_width, LOGICAL_HEIGHT)) * 0.5).ceil()).max(Vector2i.ZERO)
 	var extra := (ui_scale / art_scale(ui_scale) - 1.0) * 0.5
 	return Vector2i(ceili(canvas_width * extra), ceili(LOGICAL_HEIGHT * extra))
 

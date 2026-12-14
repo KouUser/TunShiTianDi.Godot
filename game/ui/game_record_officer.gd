@@ -168,46 +168,11 @@ static func record_officer_say(app, dialogue_id: int, completed: Callable = Call
 		app.menu = retained
 
 
-## 源: void ShowRecordOfficerSavePrompt()
+## 存档分支和行军菜单共用选档界面，完成后继续记录官对话的剧情队列。
 static func show_record_officer_save_prompt(app) -> void:
-	record_officer_say(app, 0x072, func() -> void:
-		var entries: Array = [
-			MenuEntry.new(app.ui("yes", "是"), func() -> void: save_at_record_officer(app)),
-			MenuEntry.new("否", func() -> void: record_officer_say(app, 0x077)),
-		]
-		show_record_officer_choice(app, entries,
-				func() -> void: record_officer_say(app, 0x077), true)
-	)
-
-
-## 源: void SaveAtRecordOfficer()
-static func save_at_record_officer(app) -> void:
-	app.record_officer_generation += 1
-	var generation: int = app.record_officer_generation
-	# atBlack 写入、completed 读取必须共用 1 元素盒（否则 completed 永远读到初值）。
-	var saved: Array = [false]
-	var err: Array = [""]
-	var at_black := func() -> void:
-		if generation != app.record_officer_generation:
-			return
-		var result: Array = app.record_directory().try_save(app.state, app.active_slot)
-		saved[0] = result[0]
-		err[0] = result[1]
-		if saved[0]:
-			app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.RECORD_SAVED))
-	var completed := func() -> void:
-		if generation != app.record_officer_generation:
-			return
-		if saved[0]:
-			record_officer_say(app, 0x073)
-		else:
-			var message: String = "无法登录。" if err[0] == null or String(err[0]) == "" else String(err[0])
-			app.say(message, app.speaker_id, _after_message(app), false, false,
-					DialogueWaitRules.DialogueWait.FRESH_FIELD_BUTTON)
-			if app.dialogue != null:
-				app.dialogue.source_record_window = true
-			app.menu = app.record_officer_retained_menu
-	start_record_officer_fade(app, completed, at_black)
+	app.record_officer_retained_menu = null
+	app.dialogue = null
+	GameRecords.open_save(app, func(): show_record_officer(app), func(): finish_record_officer_messages(app))
 
 
 ## 源: void CallCourtOfficer()

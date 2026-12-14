@@ -678,11 +678,16 @@ func enemy_bind_immune(unit) -> bool:
 		0x0D, 0x0E, 0x41, 0x42, 0x5D, 0x69, 0x99, 0x9B, 0xB0]
 
 
-func tactic_immunity_reason(target, tactic_id: int) -> String:
-	var reason := SanguowaiTactics.immunity_reason(target, tactic_id)
-	if reason.is_empty() and tactic_id == 0x67 and target in enemies and enemy_bind_immune(target):
+func _innate_immunity_reason(target, tactic_id: int) -> String:
+	if tactic_id == 0x1A and SanguowaiTactics.assassination_immune(target.id):
+		return "此将免疫暗杀"
+	if tactic_id == 0x67 and target in enemies and enemy_bind_immune(target):
 		return "主将或特殊武将免疫缚杀"
-	return reason
+	return ""
+
+
+func _tactic_immune(target, tactic_id: int) -> bool:
+	return SanguowaiTactics.dunjia_blocks(target, tactic_id) or not _innate_immunity_reason(target, tactic_id).is_empty()
 
 
 func tactic_target_error(tactic, index: int) -> String:
@@ -692,12 +697,15 @@ func tactic_target_error(tactic, index: int) -> String:
 		return ""
 	if tactic.id == 0x6C and enemy_points(index) <= 0:
 		return "目标策略值已空"
-	return tactic_immunity_reason(enemies[index], tactic.id)
+	# 天书在出手后判定。即使武将本身也能免疫，选人时仍可下令。
+	if SanguowaiTactics.dunjia_blocks(enemies[index], tactic.id):
+		return ""
+	return _innate_immunity_reason(enemies[index], tactic.id)
 
 
 ## 敌方选招按实际受计者估算命中率，包括追加检定，不消耗战斗随机数。
 func tactic_probability(side: int, actor, target, tactic) -> float:
-	if not tactic_immunity_reason(target, tactic.id).is_empty():
+	if _tactic_immune(target, tactic.id):
 		return 0.0
 	if tactic.category == 3 or tactic.id in [SanguowaiTactics.REFLECT, SanguowaiTactics.REVIVAL]:
 		return 1.0
@@ -806,9 +814,8 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 		var target = units(resolved_side)[resolved_index]
 		turn.resolved_target_side = resolved_side
 		turn.resolved_target_index = resolved_index
-		var immunity := tactic_immunity_reason(target, tactic.id)
-		if not immunity.is_empty():
-			log_message(result, turn, target.name + "抵御了" + tactic.name + "。" + immunity + "。", true)
+		if _tactic_immune(target, tactic.id):
+			log_message(result, turn, tactic.name + " 未能奏效。", true)
 			continue
 		if tactic.category < 3:
 			if not tactic_succeeds(turn, actor.intelligence, target.intelligence, tactic.id):

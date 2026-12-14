@@ -3,12 +3,12 @@
 [ext_resource type="Script" path="res://game/battle/battle_scene.gd" id="1_main"]
 
 [ext_resource type="PackedScene" path="res://game/battle/battle_unit.tscn" id="2_unit"]
-[ext_resource type="PackedScene" path="res://game/battle/hd_battlefield.tscn" id="3_field"]
+[ext_resource type="PackedScene" path="res://game/battle/canvas_battlefield.tscn" id="4_canvas"]
 
 [node name="BattleScene" type="Node2D"]
 texture_filter = 1
 script = ExtResource("1_main")
-field_scene = ExtResource("3_field")
+canvas_scene = ExtResource("4_canvas")
 
 [node name="Allies" type="Node2D" parent="."]
 

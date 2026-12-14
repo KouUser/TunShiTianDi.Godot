@@ -304,12 +304,8 @@ static func revival_soldiers(maximum: int) -> int:
 	return mini(maximum, clampi(maximum / 10, REVIVAL_MIN, REVIVAL_MAX))
 
 
-static func immunity_reason(target, tactic_id: int) -> String:
-	if target.accessory == OfficerLoot.DUNJIA_BOOK and tactic_id in [0x1A, 0x16, 0x17, 0x67]:
-		return "遁甲天书免疫"
-	if tactic_id == 0x1A and assassination_immune(target.id):
-		return "此将免疫暗杀"
-	return ""
+static func dunjia_blocks(target, tactic_id: int) -> bool:
+	return target.accessory == OfficerLoot.DUNJIA_BOOK and tactic_id in [0x1A, 0x16, 0x17, 0x66, 0x67]
 
 
 static func healing(tactic, strength: int, intelligence: int, divisor: int = 1) -> int:

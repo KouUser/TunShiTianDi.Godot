@@ -26,6 +26,8 @@ func _make_engine(db) -> Array:
 func _label_center_y(label: Label) -> float:
 	var font := label.get_theme_font("font")
 	var size := label.get_theme_font_size("font_size")
+	if GameplaySettings.pixel_font():
+		return label.position.y + size * label.scale.y * 0.5
 	return label.position.y + font.get_ascent(size) - 0.38 * size
 
 
@@ -42,6 +44,7 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 	var scene := app.battle_scene
 	var state := BattleViewState.new()
 	state.phase = BattlePhase.FIRST_COMMAND
+	var pixel := GameplaySettings.pixel_font()
 	for terrain in BattleBackdrop.TERRAIN_COUNT:
 		state.backdrop = terrain
 		for spec in [[256, 4.0], [428, 3.0], [428, 4.5], [428, 6.0]]:
@@ -53,7 +56,12 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 			scene.begin(ui.position, ratio, width)
 			view.draw(ui, battle, state)
 			ui.finish()
-			var tag := "%s %d x%s " % [BattleBackdrop.TERRAIN_NAMES[terrain], width, ratio]
+			var tag := "%s %d x%s %s " % [BattleBackdrop.TERRAIN_NAMES[terrain], width, ratio, "pixel" if pixel else "serif"]
+			var dot := GameDisplay.art_scale(ratio) if pixel else 1.0
+			var points := roundi((9 if hd else 8) * ratio)
+			var count_size := PixelUiFont.grid_size(points / dot) if pixel else points
+			# 字形中心最多偏移半个像素格，普通字体按屏幕像素对齐。
+			var tolerance := dot * 0.5
 			if hd:
 				var backdrop := BattleBackdrop.panorama(terrain)
 				var coverage := Rect2()
@@ -85,9 +93,12 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 					var officer: Label = unit.readout.get_node("OfficerName")
 					var count: Label = unit.readout.get_node("TroopCount")
 					var bar_center := bar_top + height * 0.5
-					aligned = aligned and count.get_theme_font_size("font_size") == roundi((9 if hd else 8) * ratio) \
-							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= 0.5 \
-							and absf(_label_center_y(count) - bar_center * ui.ratio) <= 0.5
+					aligned = aligned and count.get_theme_font_size("font_size") == count_size \
+							and is_equal_approx(count.scale.y, dot) and is_equal_approx(officer.scale.y, dot) \
+							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= tolerance \
+							and absf(_label_center_y(count) - bar_center * ui.ratio) <= tolerance
+					if pixel:
+						aligned = aligned and count.get_theme_font("font") == PixelUiFont.font_for(count_size)
 					last_end = bar_top + height
 				_ok(aligned, tag + "name on actor and count on gauge, side %d" % side)
 				var portrait := BattleView.battle_portrait_bounds(ui, side)
@@ -138,6 +149,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var app: GameApplication = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -222,7 +234,9 @@ func _run() -> void:
 			_ok(origin == Vector2(c.x,c.y) and node.flip_h == c.flip_x, tag + "position and facing")
 			_ok(node.modulate.is_equal_approx(c.color), tag + "tint")
 		source.dispose()
-	_check_full_ranks(app, view)
+	for pixel in [false, true]:
+		GameplaySettings.settings.pixel_font = pixel
+		_check_full_ranks(app, view)
 	_check_target_hand(app, view)
 	# 两侧兵力条只绘制原分格，不在填充区域外围铺黑底。
 	for side in 2:

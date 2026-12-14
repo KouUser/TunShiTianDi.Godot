@@ -23,7 +23,7 @@ static func show_menu(app, title: String, entries: Array, back: Callable) -> voi
 	app.repeat_at = Time.get_ticks_msec() / 1000.0 + 0.12
 
 static func show_records(app) -> void:
-	load("res://game/ui/game_records.gd").enter_original_records(app)
+	GameRecords.enter_original_records(app)
 
 static func ui(app, key: String, fallback: String) -> String:
 	return app.database.ui(key, fallback)
@@ -45,7 +45,10 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 		app.menu_accumulator = 0.0
 		app.menu_repeat_byte = 0
 	current.tick_source_cursor(delta_time)
-	app.menu_pending_buttons = (app.menu_pending_buttons | app.fresh_dialogue_buttons) & app.held_dialogue_buttons
+	# 轻触只保持一个显示帧。下一次菜单采样前若已抬手，仍须消费这次点按一次。
+	app.menu_pending_buttons |= app.fresh_dialogue_buttons
+	if not GameDisplay.touch_enabled:
+		app.menu_pending_buttons &= app.held_dialogue_buttons
 	app.menu_accumulator += minf(0.25, maxf(0.0, delta_time)) * 60.0
 	while app.menu_accumulator >= 1.0 and app.menu == current and app.mode == ScreenMode.MENU:
 		app.menu_accumulator -= 1.0
@@ -56,9 +59,14 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 		# F0, so the next ordinary press moves immediately; a key
 		# already held across entry waits its original16 polls.
 		var held: int = app.held_dialogue_buttons & 15
+		if GameDisplay.touch_enabled and held == 0:
+			held = fresh & 15
 		var direction: int = 0
-		var across: bool = current.switch_section.is_valid() and (held & 12) == 0 and (held & 3) != 0
-		var usable: bool = across or (held & 12) != 0 or current.columns > 1 and (held & 3) != 0
+		var horizontal := (held & 12) == 0 and (held & 3) != 0
+		var across: bool = horizontal and current.switch_section.is_valid()
+		var adjust: bool = horizontal and current.selection >= 0 and current.selection < current.entries.size() \
+				and current.entries[current.selection] is FieldSetting
+		var usable: bool = across or adjust or (held & 12) != 0 or current.columns > 1 and (held & 3) != 0
 		if not usable:
 			app.menu_repeat_byte = 0xF0
 		else:
@@ -66,11 +74,14 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 			if app.menu_repeat_byte == 0:
 				direction = -current.columns if (held & 8) != 0 else current.columns if (held & 4) != 0 else -1 if (held & 2) != 0 else 1
 		if current.show_cursor and direction != 0:
-			if across:
+			var moved := true
+			if adjust:
+				moved = current.entries[current.selection].adjust(direction)
+			elif across:
 				current.switch_section.call(0)
 			else:
 				current.move(direction)
-			if app.audio_player != null:
+			if moved and app.audio_player != null:
 				app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.MENU_MOVE))
 			if app.menu != current:
 				return true
@@ -100,6 +111,11 @@ static func field_name(app, member) -> String:
 	var character = app.database.character(member.id)
 	return UiSkin.officer_name(character.name if character != null else "", not app.state.is_alive(member))
 
+## 只在行军菜单标出当前军师，保留对白和存档中的原名。
+static func menu_member_name(app, member) -> String:
+	var caption := field_name(app, member)
+	return caption + "★" if not caption.is_empty() and member.id == app.state.strategist_id else caption
+
 static func field_names(app, members: Array) -> Array:
 	var names: Array = []
 	names.resize(members.size())
@@ -112,7 +128,7 @@ static func field_slot_names(app, slots: Array) -> Array:
 	names.resize(slots.size())
 	for i in slots.size():
 		var member = app.state.member_at_physical_slot(slots[i])
-		names[i] = field_name(app, member)
+		names[i] = menu_member_name(app, member)
 	return names
 
 static func configure_menu(app, x: int, y: int, width: int, rows: int) -> void:
@@ -164,104 +180,94 @@ static func show_field_command_menu(app, selected) -> void:
 		overview.draw_field_overview(app, target, painter, panel.selection)
 
 static func show_field_save(app) -> void:
-	var records = load("res://game/ui/game_records.gd")
-	var dialogue = load("res://game/ui/game_dialogue.gd")
-	var recovery: Array = records.record_directory(app).try_recover()
-	if not recovery[0]:
-		dialogue.say(app, str(recovery[1]), -1, func(): show_field_command_menu(app, FieldCommand.SAVE))
-		return
-	var slots: Array = []
-	for slot in range(1, RecordRules.UI_SLOT_COUNT + 1):
-		var destination: int = slot
-		slots.append(MenuEntry.new("存档 " + str(destination), func(): confirm_field_save(app, destination)))
-	show_field_utility_menu(app, "保存", slots, func(): show_field_command_menu(app, FieldCommand.SAVE), FieldCommand.SAVE)
-	if app.active_slot >= 1 and app.active_slot <= slots.size():
-		app.menu.selection = app.active_slot - 1
+	var back := func(): show_field_command_menu(app, FieldCommand.SAVE)
+	GameRecords.open_save(app, back, back)
 
-static func confirm_field_save(app, slot: int) -> void:
-	show_field_utility_menu(app, "保存到存档 " + str(slot) + "？", [
-		MenuEntry.new("保存", func(): save_record(app, slot, func(): show_field_command_menu(app, FieldCommand.SAVE))),
-		MenuEntry.new("取消", func(): show_field_save(app)),
-	], func(): show_field_save(app), FieldCommand.SAVE)
-	app.menu.selection = 1
 
-static func _add_field_toggle(app, entries: Array, label: String, enabled: bool, setter: Callable) -> void:
-	var index := entries.size()
-	var toggle := func() -> void:
-		setter.call(not enabled)
-		show_field_settings(app, index)
-	entries.append(MenuEntry.new(label + "　" + ("开启" if enabled else "关闭"), toggle))
+## 设置行就地更新，键盘、手柄和触屏共用同一套方向键处理。
+class FieldSetting extends MenuEntry:
+	var caption: String
+	var choices: Array
+	var index: int
+	var apply_value: Callable
+	var value_text: String:
+		get: return str(choices[index])
+
+	func _init(label: String, options: Array, current: int, setter: Callable) -> void:
+		caption = label
+		choices = options
+		index = current
+		apply_value = setter
+		super(caption + "　" + value_text, advance)
+
+	# 确认键保留单键轮换，方向键的边界和两侧箭头共用同一判定。
+	func advance() -> void:
+		_set_choice((index + 1) % choices.size())
+
+	func can_adjust(direction: int) -> bool:
+		return index + direction >= 0 and index + direction < choices.size()
+
+	func adjust(direction: int) -> bool:
+		if not can_adjust(direction):
+			return false
+		_set_choice(index + direction)
+		return true
+
+	func _set_choice(next: int) -> void:
+		index = next
+		apply_value.call(index)
+		menu_label = caption + "　" + value_text
+
+
+static func _toggle(label: String, enabled: bool, setter: Callable) -> FieldSetting:
+	return FieldSetting.new(label, ["关闭", "开启"], int(enabled),
+			func(index: int): setter.call(index == 1))
+
+
+static func _reward(label: String, value: int, setter: Callable) -> FieldSetting:
+	var levels := GameplaySettings.REWARD_MULTIPLIERS.duplicate()
+	levels.sort()
+	var labels := levels.map(func(n): return str(n) + "倍")
+	return FieldSetting.new(label, labels, levels.find(value),
+			func(index: int): setter.call(levels[index]))
 
 
 static func show_field_settings(app, selection: int = 0) -> void:
+	# 文字速度的内部值是字间延迟，越小越快。
+	var speed := 2 - (int(app.text_speed_raw) >> 1)
+	var volume := clampi(roundi(_get_master_volume() * 4.0), 0, 4)
 	var entries: Array = [
-		MenuEntry.new("文字速度", func(): show_field_text_speed(app)),
-		MenuEntry.new("音量", func(): show_field_volume(app)),
+		FieldSetting.new("文字速度", ["慢", "中", "快"], speed,
+				func(i: int): app.set_text_speed(RecordRules.raw_text_speed(2 - i))),
+		FieldSetting.new("音量", ["0%", "25%", "50%", "75%", "100%"], volume,
+				func(i: int): _set_master_volume(i * 0.25)),
+		_toggle("随机遇敌", not GameplaySettings.skip_random_encounters(),
+				func(enabled: bool): GameplaySettings.set_skip_random_encounters(not enabled)),
+		_reward("战斗经验", GameplaySettings.experience_multiplier(), GameplaySettings.set_experience_multiplier),
+		_reward("战斗金钱", GameplaySettings.gold_multiplier(), GameplaySettings.set_gold_multiplier),
+		_toggle("兵粮不消耗", GameplaySettings.no_food_consumption(), GameplaySettings.set_no_food_consumption),
+		_toggle("穿墙", GameplaySettings.walk_through_walls(), GameplaySettings.set_walk_through_walls),
+		_toggle("像素字体", GameplaySettings.pixel_font(), GameplaySettings.set_pixel_font),
+		FieldSetting.new("背景音乐", ["FC版", "新版"], int(not GameplaySettings.fc_bgm()),
+				func(i: int): GameplaySettings.set_fc_bgm(i == 0)),
 	]
-	_add_field_toggle(app, entries, "随机遇敌", not GameplaySettings.skip_random_encounters(),
-			func(enabled: bool): GameplaySettings.set_skip_random_encounters(not enabled))
-	var experience: int = entries.size()
-	entries.append(MenuEntry.new("战斗经验　" + str(GameplaySettings.experience_multiplier()) + "倍",
-		func(): show_field_reward_multiplier(app, "战斗经验", GameplaySettings.experience_multiplier(),
-			func(m): GameplaySettings.set_experience_multiplier(m), experience)))
-	var gold: int = entries.size()
-	entries.append(MenuEntry.new("战斗金钱　" + str(GameplaySettings.gold_multiplier()) + "倍",
-		func(): show_field_reward_multiplier(app, "战斗金钱", GameplaySettings.gold_multiplier(),
-			func(m): GameplaySettings.set_gold_multiplier(m), gold)))
-	_add_field_toggle(app, entries, "兵粮不消耗", GameplaySettings.no_food_consumption(),
-			GameplaySettings.set_no_food_consumption)
-	_add_field_toggle(app, entries, "穿墙", GameplaySettings.walk_through_walls(),
-			GameplaySettings.set_walk_through_walls)
 	if GameDisplay.can_toggle_fullscreen():
 		var toggle_screen := func():
 			GameDisplay.toggle_fullscreen()
 			show_field_command_menu(app, FieldCommand.SETTINGS)
-		entries.append(MenuEntry.new("切换到窗口" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "切换到全屏", toggle_screen))
-	show_field_utility_menu(app, "设置", entries, func(): show_field_command_menu(app, FieldCommand.SETTINGS), FieldCommand.SETTINGS)
-	app.menu.selection = selection
+		var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		entries.append(MenuEntry.new("切换到窗口" if fullscreen else "切换到全屏", toggle_screen))
+	show_field_utility_menu(app, "设置", entries,
+			func(): show_field_command_menu(app, FieldCommand.SETTINGS), FieldCommand.SETTINGS)
+	app.menu.selection = clampi(selection, 0, entries.size() - 1)
 
-static func show_field_reward_multiplier(app, title: String, current: int, set_multiplier: Callable, return_selection: int) -> void:
-	var entries: Array = []
-	var back := func(): show_field_settings(app, return_selection)
-	for multiplier in GameplaySettings.REWARD_MULTIPLIERS:
-		var label: String = "原倍率（1倍）" if multiplier == 1 else str(multiplier) + "倍"
-		var pick := func():
-			set_multiplier.call(multiplier)
-			back.call()
-		entries.append(MenuEntry.new(label, pick))
-	show_field_utility_menu(app, title, entries, back, FieldCommand.SETTINGS)
-	app.menu.selection = GameplaySettings.REWARD_MULTIPLIERS.find(current)
-
-static func show_field_text_speed(app) -> void:
-	var entries: Array = []
-	var labels: Array = ["快", "中", "慢"]
-	for i in labels.size():
-		var speed: int = RecordRules.raw_text_speed(i)
-		var pick := func():
-			app.set_text_speed(speed)
-			show_field_settings(app)
-		entries.append(MenuEntry.new(str(labels[i]), pick))
-	show_field_utility_menu(app, "文字速度", entries, func(): show_field_settings(app), FieldCommand.SETTINGS)
-	@warning_ignore("integer_division")
-	app.menu.selection = app.text_speed_raw / 2
 
 static func _set_master_volume(linear: float) -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Master"), linear_to_db(linear))
 
+
 static func _get_master_volume() -> float:
 	return db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Master")))
-
-static func show_field_volume(app) -> void:
-	var entries: Array = []
-	var step := 25
-	for percent in range(100, -step, -step):  # 100,75,50,25,0
-		var level: int = percent
-		var pick := func():
-			_set_master_volume(level / 100.0)
-			show_field_settings(app)
-		entries.append(MenuEntry.new(str(level) + "%", pick))
-	show_field_utility_menu(app, "音量", entries, func(): show_field_settings(app), FieldCommand.SETTINGS)
-	app.menu.selection = clampi(roundi((1.0 - _get_master_volume()) * 4.0), 0, entries.size() - 1)
 
 static func show_field_utility_menu(app, title: String, entries: Array, back: Callable, command) -> void:
 	show_menu(app, title, entries, back)
@@ -289,7 +295,7 @@ static func show_party(app) -> void:
 	var entries: Array = []
 	for member in field_members(app):
 		var captured = member
-		entries.append(MenuEntry.new(field_name(app, member), func(): show_member(app, captured)))
+		entries.append(MenuEntry.new(menu_member_name(app, member), func(): show_member(app, captured)))
 	show_menu(app, "", entries, func(): show_field_command_menu(app, FieldCommand.GENERALS))
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
 	load("res://game/ui/game_field_overview.gd").present_field_party_picker(app, FieldCommand.GENERALS)
@@ -375,7 +381,7 @@ static func show_strategists(app) -> void:
 			app.state.strategy_capacity = BattleLoadout.restored_strategy_points(intelligence, app.state.maximum_sp)
 			app.state.sp = maxi(0, app.state.strategy_capacity - app.state.spent_sp)
 			say_field_item(app, 0x015, member, null, func(): app.return_to_world())
-		entries.append(MenuEntry.new(field_name(app, member), pick))
+		entries.append(MenuEntry.new(menu_member_name(app, member), pick))
 	show_menu(app, "", entries, func(): app.return_to_world())
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
 	load("res://game/ui/game_field_overview.gd").present_field_party_picker(app, FieldCommand.TEAM, 1)
@@ -397,7 +403,7 @@ static func show_field_member_menu(app, back: Callable, select: Callable, equipm
 		var pick := func():
 			app.selected_member = app.state.party.find(captured)
 			select.call()
-		entries.append(MenuEntry.new(field_name(app, member), pick))
+		entries.append(MenuEntry.new(menu_member_name(app, member), pick))
 	show_menu(app, "", entries, back)
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
 	app.menu.selection_changed = func(index): app.selected_member = app.state.party.find(members[index])
@@ -547,7 +553,7 @@ static func transfer_item(app, index: int) -> void:
 			else:
 				message = 0x019 if app.state.is_alive(captured) else 0x01A
 			say_field_item(app, message, owner, captured)
-		entries.append(MenuEntry.new(field_name(app, target), pick))
+		entries.append(MenuEntry.new(menu_member_name(app, target), pick))
 	show_field_item_targets(app, entries, owner, index)
 
 static func show_field_item_targets(app, entries: Array, owner, item_index: int) -> void:
@@ -555,6 +561,22 @@ static func show_field_item_targets(app, entries: Array, owner, item_index: int)
 	configure_menu(app, 161, 17, 78, maxi(1, entries.size()))
 	load("res://game/ui/game_field_overview.gd").present_field_inventory(
 		app, owner, app.field_item_command == FieldCommand.EQUIPMENT, false, item_index)
+
+## 回复物品和计策共用兵力列表。筛选招魂对象时，光标和回调必须对应同一名武将。
+static func show_field_recovery_targets(app, command: int, revival: bool, select: Callable, back: Callable) -> void:
+	var entries: Array = []
+	var roster: Array[int] = []
+	for member in field_members(app):
+		if revival and app.state.is_alive(member):
+			continue
+		roster.append(member.id)
+		entries.append(MenuEntry.new(menu_member_name(app, member), select.bind(member)))
+	if entries.is_empty():
+		app.say("没有败退的武将。", -1, back)
+		return
+	show_menu(app, "", entries, back)
+	configure_menu(app, 22, 35, 212, entries.size())
+	GameFieldOverview.present_field_party_picker(app, command, -1, roster)
 
 static func use_world_item(app, index: int) -> void:
 	var owner = app.state.party[app.selected_member]
@@ -587,35 +609,34 @@ static func use_world_item(app, index: int) -> void:
 		owner.remove_inventory_at(index)
 		say_field_item(app, 0x00B, owner)
 		return
-	if (id >= 0x31 and id <= 0x34) or id == 0x30 or OfficerLoot.is_healing_stone(id):
-		var entries: Array = []
-		for target in field_members(app):
-			var captured = target
-			var pick := func():
-				if (app.state.is_alive(captured) if id == 0x30 else not app.state.is_alive(captured)):
-					say_field_item(app, 0x023, owner, captured)
-					return
-				var heal := func():
-					var amount := ItemDetails.healing_amount(id)
-					var healed: int = mini(amount, maxi(0, captured.maximum_soldiers - captured.soldiers))
-					captured.soldiers += healed
-					captured.zero_soldier_alive = id == 0x30 and captured.soldiers == 0
-					# 非灵石不调 RNG，灵石必调且用返回值）
-					if not OfficerLoot.is_healing_stone(id):
-						owner.remove_inventory_at(index)
-					else:
-						var roll := RandomRules.advance(app.state.random_seed)
-						app.state.random_seed = roll[1]
-						if roll[0] % 4 == 0:
-							owner.remove_inventory_at(index)
-					if id == 0x30:
-						app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.REVIVE))
-					say_field_item(app, 0x028 if id == 0x30 else 0x00B, owner, captured, Callable(), healed)
-				say_field_item(app, 0x00A, owner, captured, heal)
-			entries.append(MenuEntry.new(field_name(app, target), pick))
-		show_field_item_targets(app, entries, owner, index)
+	if FieldInventoryRules.needs_target(FieldInventoryRules.FieldItemAction.USE, id):
+		var pick := func(target) -> void:
+			if id != 0x30 and not app.state.is_alive(target):
+				app.say("此人无法回复兵力。", -1, use_world_item.bind(app, index))
+				return
+			if id != 0x30 and target.soldiers >= target.maximum_soldiers:
+				app.say("兵力已满。", -1, use_world_item.bind(app, index))
+				return
+			say_field_item(app, 0x00A, owner, target, _apply_field_medicine.bind(app, owner, index, id, target))
+		show_field_recovery_targets(app, FieldCommand.ITEMS, id == 0x30, pick,
+				_field_item_list_or(app, show_member_inventory.bind(app)))
 		return
 	say_field_item(app, 0x00A, owner, null, func(): say_field_item(app, 0x023, owner), null)
+
+static func _apply_field_medicine(app, owner, index: int, id: int, target) -> void:
+	var healed := mini(ItemDetails.healing_amount(id), maxi(0, target.maximum_soldiers - target.soldiers))
+	target.soldiers += healed
+	target.zero_soldier_alive = id == 0x30 and target.soldiers == 0
+	if OfficerLoot.is_healing_stone(id):
+		var roll := RandomRules.advance(app.state.random_seed)
+		app.state.random_seed = roll[1]
+		if roll[0] % 4 == 0:
+			owner.remove_inventory_at(index)
+	else:
+		owner.remove_inventory_at(index)
+	if id == 0x30:
+		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.REVIVE))
+	say_field_item(app, 0x028 if id == 0x30 else 0x027, owner, target, Callable(), healed)
 
 static func use_camping_tent(app, owner, index: int) -> void:
 	var dialogue = load("res://game/ui/game_dialogue.gd")
@@ -722,23 +743,8 @@ static func show_inn(app, cost: int) -> void:
 	app.menu.background_draw = background
 
 static func show_save_slots(app, back: Callable) -> void:
-	var entries: Array = []
-	for i in range(1, 4):
-		var slot: int = i
-		entries.append(MenuEntry.new("记录 " + str(slot), func(): save_record(app, slot, back)))
-	show_menu(app, "登录", entries, back)
+	GameRecords.open_save(app, back, back)
 
-static func save_record(app, slot: int, completed: Callable = Callable()) -> void:
-	var dialogue = load("res://game/ui/game_dialogue.gd")
-	var done := completed if completed.is_valid() else func(): app.return_to_world()
-	var result: Array = load("res://game/ui/game_records.gd").record_directory(app).try_save(app.state, slot)
-	if not result[0]:
-		push_error(str(result[1]))
-		dialogue.say(app, "保存失败。", -1, done)
-		return
-	app.active_slot = slot
-	app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.RECORD_SAVED))
-	dialogue.say(app, "已保存。", -1, done)
 
 static func load_record(app, slot: int) -> void:
 	var records = load("res://game/ui/game_records.gd")
@@ -747,7 +753,7 @@ static func load_record(app, slot: int) -> void:
 	if not result[0]:
 		var error := str(result[2])
 		if source_title_resume:
-			records.record_storage_error(app, error, func(): records.show_original_records_main(app))
+			records.record_storage_error(app, error, func(): records.show_load(app, slot))
 		else:
 			load("res://game/ui/game_dialogue.gd").say(app, error, -1, func(): show_records(app))
 		return
@@ -762,8 +768,9 @@ static func load_record(app, slot: int) -> void:
 	app.active_slot = slot
 	app.campaign = CampaignRuntime.new(app.database)
 	app.starting_house_music = false
-	if source_title_resume:
+	if source_title_resume and not app.state.has_saved_position:
 		records.apply_original_record_resume_location(app)
+	app.walk_frame_accumulator = 0.0
 	app.visual_x = app.state.x * 16
 	app.visual_y = ViewportRules.tile_y_to_pixel_y(app.state.y)
 	app.moving = false

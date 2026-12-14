@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://c1main0scene0"]
+[gd_scene load_steps=11 format=3 uid="uid://c1main0scene0"]
 
 [ext_resource type="Script" path="res://game/main/game_application.gd" id="1_app"]
 [ext_resource type="PackedScene" path="res://game/world/world.tscn" id="4_world"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://game/ui/ui_scene.tscn" id="6_ui"]
 [ext_resource type="PackedScene" path="res://game/rendering/transition.tscn" id="9_transition"]
 [ext_resource type="Script" path="res://game/audio/game_audio.gd" id="3_audio"]
+[ext_resource type="PackedScene" path="res://game/ui/touch_controls.tscn" id="11_touch"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_app")
@@ -38,3 +39,5 @@ color = Color(0, 0, 0, 1)
 
 [node name="Audio" type="Node" parent="."]
 script = ExtResource("3_audio")
+
+[node name="TouchControls" parent="." instance=ExtResource("11_touch")]

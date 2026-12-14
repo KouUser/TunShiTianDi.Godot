@@ -6,8 +6,8 @@ const SPRITE_LAYERS := ["Actor", "Battle Effect", "Battle Weapon"]
 const UNIT := preload("res://game/battle/battle_unit.tscn")
 const ACTOR_INK := preload("res://game/rendering/actor_outline.tres")
 
-## 首次绘制全景时再创建独立三维视口，标题和行走期间不占用战场显存。
-@export var field_scene: PackedScene
+## 首次绘制全景时再创建战场视口，标题和行走期间不占用战场显存。
+@export var canvas_scene: PackedScene
 @export_group("F6 战斗预览")
 @export_enum("平原", "丘陵", "树林", "水面", "山口", "城池", "山寨", "洞窟") var preview_terrain: int = BattleBackdrop.BackdropTerrain.PLAINS
 @export var preview_message := ""
@@ -69,12 +69,14 @@ func set_native_active(value: bool) -> void:
 
 func show_panorama(kind: int, panorama: Texture2D, width: int, pad: Vector2i, order: int) -> void:
 	if battlefield == null:
-		battlefield = field_scene.instantiate()
+		battlefield = canvas_scene.instantiate()
 		add_child(battlefield)
-		terrain_image.texture = battlefield.get_texture()
+		battlefield.attach_display(terrain_image)
 	has_backdrop = true
 	terrain_image.z_index = order
 	terrain_image.position = Vector2(width * 0.5 - (width * 0.5 + pad.x) * art_factor, 0)
+	if GameDisplay.touch_enabled:
+		terrain_image.position.y = 120.0 - (120.0 + pad.y) * art_factor
 	terrain_image.scale = Vector2.ONE * (art_factor / StitchedMap.DETAIL)
 	terrain_image.show()
 	battlefield.show_ground(kind, panorama, Vector2i(width, GameDisplay.LOGICAL_HEIGHT) + pad * 2, snowfall)

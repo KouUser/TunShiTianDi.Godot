@@ -1,6 +1,6 @@
 class_name HdTerrain
 extends HdScenery
-## 使用遮挡、剧情和开箱状态结算后的地块。大地图和多层洞窟只建镜头范围内的几何。
+## 使用遮挡、剧情和开箱状态结算后的地块。大地图和多层洞窟只画镜头范围内的起伏。
 
 const CAVE_STONE := [0x04, 0xb8, 0xdb, 0x2c, 0x32, 0x33, 0x4a, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5,
 	0xb6, 0xb9, 0xba, 0xbb, 0xc0, 0xc7, 0xc8, 0xca, 0xcb, 0xd2, 0xd3, 0xdd, 0xde,
@@ -9,9 +9,11 @@ const CAVE_FLOOR := [0xb7, 0xbc, 0xbd, 0xbe, 0xc4, 0xc5, 0xc6, 0xc9, 0xcc, 0xcd,
 	0xd7, 0xd8, 0xe4, 0xe5, 0xe6]
 
 
-static func build(category: int, blocks: Dictionary[Vector2i, int], base: Vector2) -> ArrayMesh:
+static func build(category: int, blocks: Dictionary[Vector2i, int],
+		tiles: Dictionary[Vector2i, Vector2i], base: Vector2, paint: Callable) -> void:
 	var relief := HdTerrain.new()
-	for tile in blocks:
+	relief.paint_strip = paint
+	for tile in tiles:
 		var id := blocks[tile]
 		if id == 0:
 			continue
@@ -41,7 +43,6 @@ static func build(category: int, blocks: Dictionary[Vector2i, int], base: Vector
 					relief._camp(p, id)
 			6:
 				relief._ruins(p, id)
-	return relief.finish()
 
 
 func _land(p: Vector2, id: int) -> void:

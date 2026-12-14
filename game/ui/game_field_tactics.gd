@@ -41,17 +41,21 @@ static func show_field_tactics(app) -> void:
 	app.present_field_popup(FieldCommand.TACTICS)
 
 
-static func field_tactic_description(tactic, adviser, state) -> String:
+static func field_tactic_description(tactic, adviser, state) -> Array:
 	match tactic.id:
 		SanguowaiTactics.SMOKE:
-			return "减少遇敌%d步　剩余%d步" % [FieldResourceRules.EFFECT_DURATION, state.smoke_steps]
+			return ["行军时减少随机遇敌，持续%d步。" % FieldResourceRules.EFFECT_DURATION,
+					"大地图和洞窟可用，当前剩余%d步。" % state.smoke_steps]
 		SanguowaiTactics.DETOX:
-			return "防止毒地损兵%d步　剩余%d步" % [SanguowaiTactics.DETOX_DURATION, state.detox_steps]
+			return ["行经毒地时不损兵，持续%d步。" % SanguowaiTactics.DETOX_DURATION,
+					"大地图和洞窟可用，当前剩余%d步。" % state.detox_steps]
 		FIELD_RETREAT_TACTIC:
-			return "从有出口的洞窟撤回地面"
+			return ["带领全军从洞窟撤回地面。", "仅在有返回出口的洞窟内可用。"]
 		SanguowaiTactics.REVIVAL:
-			return "复活一人，恢复兵力上限的一成（%d至%d）" % [SanguowaiTactics.REVIVAL_MIN, SanguowaiTactics.REVIVAL_MAX]
-	return "单人恢复最多%d兵" % SanguowaiTactics.healing(tactic, adviser.strength, adviser.intelligence)
+			return ["复活一名败退武将，恢复兵力上限的一成。",
+					"恢复%d至%d兵，不超过该将兵力上限。" % [SanguowaiTactics.REVIVAL_MIN, SanguowaiTactics.REVIVAL_MAX]]
+	var amount := SanguowaiTactics.healing(tactic, adviser.strength, adviser.intelligence)
+	return ["为一名武将恢复最多%d兵。" % amount, "不能用于已败退或兵力已满的武将。"]
 
 
 ## 杀毒/烟盾/撤退即身确认。
@@ -75,7 +79,9 @@ static func show_field_tactic_list(app) -> void:
 				func() -> void: show_field_tactic_list(app))))
 		else:
 			continue
-		skills.append([tactic.sp_cost, tactic.sp_cost <= sp, field_tactic_description(tactic, strategist, app.state)])
+		var enough: bool = tactic.sp_cost <= sp
+		skills.append([tactic.sp_cost, enough, field_tactic_description(tactic, strategist, app.state),
+				"" if enough else "策略点不足"])
 	app.show_menu("", entries, func() -> void: show_field_tactics(app))
 	var rows: int = int((entries.size() + 1) / 2)
 	app.configure_menu(17, 17, 112, maxi(1, rows))
@@ -83,23 +89,9 @@ static func show_field_tactic_list(app) -> void:
 
 
 static func show_field_tactic_targets(app, tactic_id: int, back: Callable) -> void:
-	var entries: Array = []
-	var roster: Array = []
-	for member in app.field_members():
-		if tactic_id == SanguowaiTactics.REVIVAL and app.state.is_alive(member):
-			continue
-		var target_id: int = member.id
-		var label: String = app.field_name(member) + " " + str(member.soldiers) + \
-			"（" + str(member.maximum_soldiers) + "）"
-		entries.append(MenuEntry.new(label, func() -> void: confirm_field_tactic(app, tactic_id,
-			target_id, func() -> void: show_field_tactic_targets(app, tactic_id, back), back)))
-		roster.append(target_id)
-	if entries.is_empty():
-		app.say("没有败退的武将。", -1, back)
-		return
-	app.show_menu("", entries, back)
-	app.configure_menu(22, 35, 212, maxi(1, entries.size()))
-	app.present_field_party_picker(FieldCommand.TACTICS, -1, roster)
+	var pick := func(member) -> void:
+		confirm_field_tactic(app, tactic_id, member.id, show_field_tactic_targets.bind(app, tactic_id, back), back)
+	GameMenus.show_field_recovery_targets(app, FieldCommand.TACTICS, tactic_id == SanguowaiTactics.REVIVAL, pick, back)
 
 
 static func confirm_field_tactic(app, tactic_id: int, target_id: int, back: Callable, completed: Callable) -> void:
@@ -112,24 +104,35 @@ static func confirm_field_tactic(app, tactic_id: int, target_id: int, back: Call
 
 
 static func show_field_skill_confirmation(app, question: String, confirm: Callable, back: Callable) -> void:
-	var list = app.menu
+	var list: MenuPanel = app.menu
 	app.show_menu(question, [
 		MenuEntry.new("是", confirm),
 		MenuEntry.new("否", back),
 	], back)
-	app.configure_confirmation_menu()
+	app.configure_menu(177, 145, 62, 2)
 	app.field_overview_menu = app.menu
-	var background := func(target, painter) -> void:
+	app.menu.content_draw = func(target, painter, current: MenuPanel) -> void:
 		if list != null:
 			list.draw(target, painter)
-		DialoguePanel.draw_field_frame(target)
-		var frame: Rect2i = DialoguePanel.field_frame(target.canvas_width)
-		var scale: float = DialoguePanel.field_scale(target.canvas_width)
-		var inset: int = roundi(35 * scale)
-		UiSkin.text(target, question, frame.position.x + inset, frame.position.y,
-			frame.size.x - 2 * inset, frame.size.y, roundi(42 * scale),
-			null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
-	app.menu.background_draw = background
+		var layout := FieldMenuLayout.new(target)
+		var frame: Rect2i
+		var choices: Rect2i
+		if list != null and list.columns == 2:
+			# 二列计策、阵法列表下方的说明区原位切换成提问与选项。
+			frame = layout.skill_details
+			var width := layout.pixels(220)
+			choices = Rect2i(frame.end.x - width, frame.position.y, width, frame.size.y)
+			frame.size.x -= width + layout.pixels(FieldMenuLayout.COLUMN_GAP)
+		else:
+			# 选将页没有独立说明区，沿用行军对话框。
+			frame = DialoguePanel.field_frame(target.canvas_width)
+			choices = DialoguePanel.field_choice_bounds(target.canvas_width)
+		UiSkin.frame(target, frame)
+		var inset := layout.pixels(45)
+		GameFieldOverview.draw_reference_text(app, target, layout, question,
+				frame.grow_individual(-inset, 0, -inset, 0), 42)
+		UiSkin.confirmation(target, choices, layout.scale, current.entries[0].menu_label,
+				current.entries[1].menu_label, current.visible_selection, layout.pixels(50))
 
 
 ## error==null 即通过）。

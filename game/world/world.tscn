@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://c1worldscene0"]
+[gd_scene load_steps=9 format=3 uid="uid://c1worldscene0"]
 
 [ext_resource type="Script" path="res://game/world/world_scene.gd" id="1_world"]
 [ext_resource type="Script" path="res://game/world/stitched_map.gd" id="2_map"]
@@ -7,17 +7,16 @@
 [ext_resource type="TileSet" path="res://assets/tilesets/world_water.tres" id="5_water"]
 [ext_resource type="TileSet" path="res://assets/tilesets/world_shore.tres" id="6_shore"]
 [ext_resource type="TileSet" path="res://assets/tilesets/world_soil.tres" id="7_soil"]
-[ext_resource type="PackedScene" path="res://game/world/hd2d/hd_field.tscn" id="8_hd"]
-
-[sub_resource type="ViewportTexture" id="ViewportTexture_world"]
-viewport_path = NodePath("HdField")
+[ext_resource type="PackedScene" path="res://game/world/hd2d/canvas_field.tscn" id="9_canvas"]
 
 [node name="WorldScene" type="Node2D"]
 visible = false
 texture_filter = 1
 script = ExtResource("1_world")
+canvas_scene = ExtResource("9_canvas")
 
 [node name="WorldViewport" type="SubViewport" parent="."]
+disable_3d = true
 size = Vector2i(256, 240)
 render_target_update_mode = 0
 snap_2d_transforms_to_pixel = true
@@ -71,9 +70,6 @@ z_index = 100
 [node name="WorldCamera" type="Camera2D" parent="WorldViewport/WorldRoot"]
 anchor_mode = 0
 
-[node name="HdField" parent="." instance=ExtResource("8_hd")]
-
 [node name="Display" type="Sprite2D" parent="."]
 texture_filter = 1
 centered = false
-texture = SubResource("ViewportTexture_world")

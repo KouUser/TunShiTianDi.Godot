@@ -59,7 +59,7 @@ const ACCESSORY_INFO := {
 	FAQIU_SEAL: ["发丘印", "全队掉率+20%"],
 	BENHU_TALLY: ["贲虎符", "奋战率+80%"],
 	WHITE_FEATHER_FAN: ["白羽扇", "计伤加10%"],
-	DUNJIA_BOOK: ["遁甲天书", "免疫四计"],
+	DUNJIA_BOOK: ["遁甲天书", "免疫五计"],
 	QINGLING_BOOK: ["太平清领道", "回合回复5%"],
 	QINGNANG_BOOK: ["青囊书", "战中复活一次"],
 	BROCADE_BRACER: ["东方锦护臂", "物伤减5%"],

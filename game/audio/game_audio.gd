@@ -1,30 +1,4 @@
-## 播放 ROM APU 序列的离线捕获产物（WAV/MP3），不是实时 NES 模拟器。
-##
-## - MonoBehaviour → class_name + extends Node；Awake() 的三个 AddComponent<AudioSource>()
-##   → _ready() 创建子 AudioStreamPlayer：introduction + looping（音乐双轨，intro/主循环
-##   语义必需）+ 音效池 8 个（Unity 单一 effects 源用 PlayOneShot 叠加发声，Godot 单节点
-#    不可叠加 → 池化：优先取空闲节点，池满按轮转覆盖最旧）。
-## - Unity AudioSource.volume 为线性（音乐 0.45 / 音效 0.55），Godot 为 volume_db →
-##   线性→dB 换算 _linearVolumeToDb()；线性常量原名照抄（MusicVolumeLinear/EffectsVolumeLinear）。
-##   4.7 实测：AudioServer.linear_to_db 已从方法表移除（--check-only 报 Static function
-##   not found）→ 按 Godot 该函数的原实现 log(v)*20 直算，数值逐位一致。volume_db 属性
-##   float32 存储（与 double 直算差 ~1e-7，selfcheck 容差 1e-5）。
-##   looping.PlayScheduled(start + intro.length)。切换判定点 = intro 轨道播完其 length。
-##   Godot 无采样级调度 → 等价照抄：先播 intro，introduction.finished（intro 按其 length
-##   自然耗尽的事件）回调中启动主循环；0.05s 预滚仅为调度安全边距、无玩法语义，去除。
-##   introPending/playToken 世代号保证 StopMusic/换曲后迟到的 finished 回调被忽略。
-##   Godot 循环标志在流上，且实测 .import 默认 loop_mode=0 / MP3 loop=false，不能依赖
-##   资源自带 → streamForLoop() 复制流后 set loop（WAV: loop_mode=LOOP_FORWARD +
-##   loop_end=round(length*mix_rate)；MP3/OGG: loop=true）。音乐为 Ogg Vorbis（2026-12-06 由 wav 转换，体积 1/10），按路径缓存副本。intro/音效/计策
-##   Jingle 的 heldUntil 因而可在 Play 提前 return 时仍用旧 clip 长度 —— 照抄）。
-##   get_ticks_msec 已移除，ticks 时钟迁至 Time 单例）。
-##   ResourceLoader.exists，缺失路径 push_error 一次（进 failedStreams）后静默跳过，
-##   以 failedStreams 达到同效。audio_catalog.json 明示 introResource="" 的轨（全部 sfx、
-##   tracks[].resource/introResource（"Rom/Audio/music_xx[_intro]" → res://assets/resources/
-##   目录 aliasOf/resource 与折叠结果在 selfcheck 中断言一致）。
-## - internal PlayTactic(SequelTacticCue) → GDScript 无 internal，名称保留；cue 为 int 标量。
-## - headless（--headless，Dummy 驱动）：play() 允许 no-op、finished 不触发 → intro 后
-
+## FC 原声与新版编曲共用曲号、首遍和循环点。音效及计策音独立播放。
 class_name GameAudio
 extends Node
 
@@ -43,6 +17,7 @@ var introduction: AudioStreamPlayer
 var looping: AudioStreamPlayer
 var effects: Array[AudioStreamPlayer] = []
 var current: int = -1
+var _playing_fc := true
 var held_until: float = 0.0
 var effect_clips: Array = []
 var tactic_clips: Dictionary = {}
@@ -153,9 +128,15 @@ func restart_track(id: int) -> void:
 
 
 func track(id: int) -> void:
-	if current == id or _now() < held_until:
+	if _now() < held_until:
 		return
-	play(id)
+	if current != id:
+		play(id)
+	elif _playing_fc != GameplaySettings.fc_bgm() and id <= 0x2E:
+		# 同一首曲子的两版采样数一致，在原来所在的首遍或循环段内继续。
+		var intro := _intro_pending >= 0
+		var player := introduction if intro else looping
+		play(id, player.get_playback_position(), not intro)
 
 
 func jingle(id: int) -> void:
@@ -166,18 +147,20 @@ func jingle(id: int) -> void:
 		held_until = _now() + clip.get_length()
 
 
-func play(id: int) -> void:
+func play(id: int, position: float = 0.0, in_loop: bool = false) -> void:
 	_ensure_players()
 	if id < 0x20 or id >= MUSIC_TRACK_COUNT:
 		return
-	if not music_clips.has(id):
-		music_clips[id] = [_load_stream(_music_path(id, false)), _load_stream(_music_path(id, true))]
-	var clips: Array = music_clips[id]
+	var path := _music_path(id, false)
+	if not music_clips.has(path):
+		music_clips[path] = [_load_stream(path), _load_stream(_music_path(id, true))]
+	var clips: Array = music_clips[path]
 	var loop_stream: AudioStream = clips[0]
 	if loop_stream == null:
 		return
 	music_start_counts[id] += 1
 	current = id
+	_playing_fc = GameplaySettings.fc_bgm()
 	_play_token += 1
 	introduction.stop()
 	looping.stop()
@@ -185,14 +168,14 @@ func play(id: int) -> void:
 	# Godot 循环标志在流上（见文件头 streamForLoop 决策）。
 	looping.stream = loop_stream if id > 0x2E else stream_for_loop(loop_stream)
 	var intro: AudioStream = clips[1]
-	if intro != null:
+	if intro != null and not in_loop:
 		# → Godot：先播 intro，finished（按其 length 耗尽）后起主循环。
 		introduction.stream = intro
 		_intro_pending = _play_token
-		introduction.play()
+		introduction.play(position)
 	else:
 		_intro_pending = -1
-		looping.play()
+		looping.play(position)
 
 
 func _on_introduction_finished() -> void:
@@ -270,10 +253,11 @@ func _ensure_catalog() -> void:
 func _music_path(id: int, intro: bool) -> String:
 	_ensure_catalog()
 	var track: CatalogTrack = _catalog.get(id)
+	var root := AUDIO_ROOT + ("FC/" if GameplaySettings.fc_bgm() else "")
 	if track != null and track.kind == "music":
 		var mapped: String = track.intro_resource if intro else track.resource
-		return "" if mapped == "" else "res://assets/resources/" + mapped + ".ogg"
-	return AUDIO_ROOT + "music_" + ("%02x" % id) + ("_intro" if intro else "") + ".ogg"
+		return "" if mapped == "" else root + mapped.get_file() + ".ogg"
+	return root + "music_" + ("%02x" % id) + ("_intro" if intro else "") + ".ogg"
 
 
 func _effect_path(id: int) -> String:

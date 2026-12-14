@@ -65,6 +65,7 @@ var field_portrait_bounds:
 
 # Dialogue Panel's CanvasScaler matches width and height against 1920×1080 with a 0.2 height weight.
 static func field_scale(canvas_width: int) -> float:
+	canvas_width = GameDisplay.hud_width(canvas_width)
 	return GameDisplay.LOGICAL_HEIGHT / 1080.0 * pow(float(canvas_width) / (float(GameDisplay.LOGICAL_HEIGHT) * (1920.0 / 1080.0)), 0.8)
 
 static func field_profile(frame: Rect2i, scale: float) -> Rect2i:
@@ -72,9 +73,18 @@ static func field_profile(frame: Rect2i, scale: float) -> Rect2i:
 	return Rect2i(frame.position.x + roundi(35.0 * scale), frame.position.y - roundi(60.0 * scale), size, size)
 
 static func field_frame(canvas_width: int) -> Rect2i:
+	canvas_width = GameDisplay.hud_width(canvas_width)
 	var scale := field_scale(canvas_width)
 	var width := roundi(1400.0 * scale)
 	var height := roundi(240.0 * scale)
+	if GameplaySettings.pixel_font():
+		# 按完整一行预留 24 格带头像对白或 30 格旁白。逐字显示期间字号保持不变。
+		var advance := PixelUiFont.full_width(roundi(42.0 * scale))
+		var portrait_line := roundi(295.0 * scale) + ceili(24 * advance)
+		var plain_line := roundi(35.0 * scale) + ceili(30 * advance)
+		var needed := maxi(portrait_line, plain_line) + roundi(45.0 * scale)
+		width = maxi(width, mini(canvas_width - 4, needed))
+		height = maxi(height, 42)
 	var bottom: int = GameDisplay.LOGICAL_HEIGHT - roundi(13.0 * scale)
 	@warning_ignore("integer_division")
 	return Rect2i((GameDisplay.LOGICAL_WIDTH - width) / 2, bottom - height, width, height)
@@ -85,7 +95,10 @@ static func draw_field_frame(screen) -> void:
 static func field_choice_bounds(canvas_width: int) -> Rect2i:
 	var frame := field_frame(canvas_width)
 	var scale := field_scale(canvas_width)
-	return Rect2i(frame.position.x + roundi(1127.0 * scale), frame.position.y - roundi(163.0 * scale),
+	var x := frame.position.x + roundi(1127.0 * scale)
+	if GameplaySettings.pixel_font():
+		x += frame.size.x - roundi(1400.0 * scale)
+	return Rect2i(x, frame.position.y - roundi(163.0 * scale),
 		roundi(240.0 * scale), roundi(200.0 * scale))
 
 static func _is_white_space(unicode: int) -> bool:
@@ -200,6 +213,8 @@ func draw(screen, art: RomArt, clock: float) -> void:
 	var left: int = frame.position.x + roundi((295.0 if portrait else 35.0) * scale)
 	var width: int = frame.end.x - left - roundi(45.0 * scale)
 	var line_height := roundi(FIELD_BODY_LINE_HEIGHT * scale)
+	if GameplaySettings.pixel_font():
+		line_height = maxi(10, line_height)
 	var font_size := roundi(42.0 * scale)
 	# 预留三行，短对白同样从首行开始。
 	var top := UiSkin.centered_rows_top(frame, 3, line_height)

@@ -12,9 +12,11 @@ extends Control
 var _slots: Dictionary = {}
 var _used: Dictionary = {}
 var _visible_count: Dictionary = {}
+var _has_content := false
 var _adjustments := {}
 var _font_offsets := {}
 var _ratio := 1.0
+var _pixel_font := false
 
 
 func _ready() -> void:
@@ -49,9 +51,10 @@ func preview() -> void:
 
 func begin(ratio: float) -> void:
 	_used.clear()
+	_has_content = false
 	_ratio = ratio
+	_pixel_font = GameplaySettings.pixel_font()
 	position = offset * ratio
-	hide()
 
 
 func reserve(kind: String) -> void:
@@ -63,11 +66,15 @@ func reserve(kind: String) -> void:
 
 
 func finish() -> void:
+	# 整页只在打开或关闭时切换可见性，避免每帧通知所有子控件重绘。
+	visible = _has_content
 	for kind in _visible_count:
 		var first: int = _used.get(kind, 0)
 		for i in range(first, _visible_count[kind]):
 			_slots[kind][i].hide()
-	_visible_count = _used.duplicate()
+	var spare := _visible_count
+	_visible_count = _used
+	_used = spare
 
 
 func acquire(kind: String, order: int) -> Control:
@@ -94,9 +101,11 @@ func acquire(kind: String, order: int) -> Control:
 		nodes.append(item)
 	var node: Control = nodes[index]
 	_used[kind] = index + 1
-	node.z_index = order
-	node.show()
-	show()
+	_has_content = true
+	if node.z_index != order:
+		node.z_index = order
+	if not node.visible:
+		node.show()
 	return node
 
 
@@ -112,12 +121,19 @@ func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizon
 		vertical: VerticalAlignment,
 		ink: Color, order: int) -> void:
 	var node := acquire("Label", order) as Label
+	# 开窗时只有透明度在变，沿用同一份字形、字号和像素位置。
+	if node.modulate != ink:
+		node.modulate = ink
 	bounds = adjusted(node, bounds)
 	var fs := maxi(1, roundi((points + int(_font_offsets.get(node, 0))) * _ratio * text_scale))
-	var key := [caption, font, fs, bounds, horizontal, vertical, ink, _ratio, center_ideographs]
-	if node.get_meta("layout_key", []) == key:
+	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font]
+	if node.get_meta(&"layout_key", []) == key:
 		return
-	node.set_meta("layout_key", key)
+	node.set_meta(&"layout_key", key)
+	if _pixel_font:
+		PixelUiFont.layout(node, caption, bounds, _ratio, fs, Vector2(horizontal, vertical) * 0.5)
+		return
+	PixelUiFont.restore(node)
 	var origin := bounds.position * _ratio
 	if horizontal != HORIZONTAL_ALIGNMENT_LEFT:
 		var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -127,12 +143,10 @@ func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizon
 		origin.y += bounds.size.y * _ratio * 0.5 - font.get_ascent(fs) + 0.38 * fs
 	else:
 		origin.y += (bounds.size.y - points) * _ratio * 0.5 * vertical
-	node.add_theme_font_override(&"font", font)
-	node.add_theme_font_size_override(&"font_size", fs)
+	UiSkin.apply_label_font(node, font, fs)
 	node.text = caption
 	node.position = origin
 	node.size = bounds.size * _ratio
-	node.modulate = ink
 
 
 func bind_picture(texture: Texture2D, bounds: Rect2, mirror: bool, tint: Color, order: int) -> void:

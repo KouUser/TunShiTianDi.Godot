@@ -23,6 +23,7 @@ func _run() -> void:
 	await process_frame # 让 add_child 的节点真正进树（play() 要求在树内）
 
 	# ---- GameAudio 实例（_ready：2 音乐播放器 + 8 音效池）----
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var audio := GameAudioScript.new()
 	get_root().add_child(audio)
 	# volume_db 属性按 float32 存储（实测与 double 直算差 ~1e-7）→ 容差 1e-5。
@@ -204,6 +205,36 @@ func _run() -> void:
 	audio.track(0x20) # 0x20 有 intro（36.74s）→ 走 intro 通道
 	_check(audio.current_music == 0x20 and audio.music_start_count(0x20) == 1
 		and audio._intro_pending == audio._play_token, "Track(20)：intro 双轨（music_20_intro）")
+	# 两套音乐共享曲号和时间线。来回切换不能复用错误的流，也不能打断音效。
+	_check("/FC/" in audio.looping_clip.resource_path, "FC 配乐默认生效")
+	var fc_intro := audio.introduction.stream
+	var fc_loop := audio.looping.stream
+	var effect_path := audio._effect_path(7)
+	GameplaySettings.settings.fc_bgm = false
+	audio.track(0x20)
+	_check(audio.current_music == 0x20 and audio.introduction.stream != fc_intro
+		and audio.looping.stream != fc_loop and audio._intro_pending == audio._play_token
+		and "/FC/" not in audio.looping_clip.resource_path, "前奏切换后同一曲号使用新版前奏和循环段")
+	audio._on_introduction_finished()
+	GameplaySettings.settings.fc_bgm = true
+	audio.track(0x20)
+	_check(audio.looping.stream == fc_loop and audio._intro_pending == -1
+		and audio._effect_path(7) == effect_path, "循环中切回 FC 版不重播前奏，不切换音效")
+	var pairs := 0
+	for id in range(0x20, 0x33):
+		for intro in [false, true]:
+			var path := audio._music_path(id, intro)
+			if path.is_empty():
+				continue
+			var fc := load(path) as AudioStreamOggVorbis
+			var modern := load(path.replace("/FC/", "/")) as AudioStreamOggVorbis
+			_check(fc != null and modern != null and modern != fc
+					and absf(fc.get_length() - modern.get_length()) < 0.001, "两版配乐段长一致 " + path.get_file())
+			_check(fc != null and modern != null and fc.packet_sequence.sampling_rate == 48000
+					and modern.packet_sequence.sampling_rate == 48000,
+					"FC 版和新版均为 48 kHz " + path.get_file())
+			pairs += 1
+	_check(pairs == 34, "两套配乐各 34 段")
 	# ---- Effect 折叠 + 计数 ----
 	audio.effect(0x07)
 	audio.effect(0x17) # 折叠 → 0x07
