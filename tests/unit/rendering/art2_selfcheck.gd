@@ -303,7 +303,8 @@ func _run() -> void:
 		"BattleTacticEffects no-visual duration 24 (tactic anim stub)")
 	_check(BackdropScript.BackdropTerrain.NONE == -1 and BackdropScript.TERRAIN_COUNT == 8,
 		"terrain enum constants")
-	# 全景 1024×240（PNG 直读，左上原点，D2 决策表 #5）。
-	var pano: Variant = BackdropScript.panorama(BackdropScript.BackdropTerrain.PLAINS)
-	_check(pano != null and pano.width == 1024 and pano.height == 240, "Plains panorama 1024x240")
-	print("panorama Plains: ", pano.width if pano != null else -1, "x", pano.height if pano != null else -1)
+	# 桌面 1080p 按 4 倍整像素显示，所有战场都要能直接取满 270 行。
+	for kind in BackdropScript.TERRAIN_COUNT:
+		var pano: Variant = BackdropScript.panorama(kind)
+		_check(pano != null and pano.width == 1024 and pano.height == 270,
+				BackdropScript.TERRAIN_NAMES[kind] + " panorama 1024x270")

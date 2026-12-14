@@ -7,6 +7,7 @@ const EDGES := {1: "42", 2: "45", 4: "43", 8: "44"}
 const BENDS := {9: "48", 3: "49", 12: "4a", 6: "4b"}
 var atlas: Image
 var shadow_water: Image
+var palace_backing: Image
 
 
 # 二代大地图 42 至 4B 的深蓝、浅蓝是水，抠掉后透出原版城镇的青色波纹。
@@ -24,6 +25,62 @@ func cut_water(part: Image) -> Image:
 			if color == deep or color == light:
 				part.set_pixel(x, y, Color.TRANSPARENT)
 	return part
+
+
+## 只从迎水面剥离填底。岩脚按相邻石纹收边，保留两块石头之间的暗缝。
+static func trim_ledge(image: Image, start: Vector2i, sides: int, ink := Color.BLACK) -> void:
+	for i in 16:
+		if sides & 8:
+			var inset := 3
+			for dx in [-1, 1]:
+				if i + dx < 0 or i + dx >= 16:
+					continue
+				var stone := image.get_pixelv(start + Vector2i(i + dx, 14))
+				if stone != ink and stone.a > 0:
+					inset -= 1
+			_trim_run(image, start + Vector2i(i, 15), Vector2i.UP, inset, ink)
+		if sides & 4:
+			_trim_run(image, start + Vector2i(i, 0), Vector2i.DOWN, 2, ink)
+		if sides & 1:
+			_trim_run(image, start + Vector2i(0, i), Vector2i.RIGHT, 3, ink)
+		if sides & 2:
+			_trim_run(image, start + Vector2i(15, i), Vector2i.LEFT, 3, ink)
+
+
+static func _trim_run(image: Image, pos: Vector2i, step: Vector2i, limit: int, ink: Color) -> void:
+	for i in limit:
+		var color := image.get_pixelv(pos)
+		if color != ink and color.a > 0:
+			break
+		image.set_pixelv(pos, Color.TRANSPARENT)
+		pos += step
+
+
+## 邻色参与分色。等色板处理完再抠出陆地岸脚，避免岸面被当成城砖。
+static func finish_land(image: Image, place: int, ids: PackedByteArray, width: int) -> void:
+	var island := WorldVisualRules.palace_island(ids, width)
+	if place != PlaceMap.LOU_SANG_PLACE and place != 96 and not island.has_area():
+		return
+	var margin := TerrainPage.wall_margin(place, 5)
+	for i in ids.size():
+		var cell := Vector2i(i % width, i / width)
+		var sides := 0
+		if island.has_point(cell):
+			# 宫岛的挡路树格和门前平地共用同一套岩脚。只裁朝水的一面，桥头和殿门不裁。
+			if ids[i] not in [0x2f, 0x69]:
+				continue
+			if cell.x == island.position.x and ids[i - 1] == 0x40:
+				sides |= 1
+			if cell.x == island.end.x - 1 and ids[i + 1] == 0x40:
+				sides |= 2
+			if cell.y == island.position.y and ids[i - width] == 0x40:
+				sides |= 4
+			if island.size.y == 5 and cell.y == island.end.y - 1 and ids[i + width] == 0x40:
+				sides |= 8
+		elif place == PlaceMap.LOU_SANG_PLACE or place == 96:
+			sides = WorldVisualRules.land_bank_at(place, ids, i, width)
+		if WorldVisualRules.exposed_bank(place, ids[i], sides):
+			trim_ledge(image, (cell + Vector2i(0, margin)) * 16, sides, Color("181b29"))
 
 
 # 完整的 16×16 波纹向东循环移动，每帧两像素。先跨中线取样，再拆成四个象限。
@@ -98,23 +155,16 @@ func build(p) -> Image:
 	return atlas
 
 
-# 邪马台村的岸壁画在陆地格，水影在下一格。先铺原画，再叠村道和树。
-# mask 的四位依次为左、右、上、下临水。7E、7F 是凹角内侧的半段土边。
-func village_banks(p) -> void:
-	const BANK := {1: "67", 2: "7a", 4: "79", 8: "66", 5: "7c", 6: "7d", 9: "6f", 10: "7b"}
-	for y in p.size.y:
-		for x in p.size.x:
-			if p.at(x, y) in WorldVisualRules.TOWN_CHANNEL:
-				continue
-			var sides: int = p.mask(x, y, WorldVisualRules.TOWN_CHANNEL)
-			var tile: String = BANK.get(sides, "")
-			if sides == 0:
-				if p.at(x + 1, y + 1) in WorldVisualRules.TOWN_CHANNEL:
-					tile = "7f"
-				elif p.at(x - 1, y + 1) in WorldVisualRules.TOWN_CHANNEL:
-					tile = "7e"
-			if not tile.is_empty():
-				p.stamp(x, y, 0x28, tile)
+# 先铺土岸，原来的村道仍然可以叠上去，树冠要避开这些格。
+func village_banks(p) -> Dictionary:
+	var reserved := {}
+	for i in p.ids.size():
+		var sides := WorldVisualRules.land_bank_at(p.place, p.ids, i, p.size.x)
+		if sides:
+			var cell := Vector2i(i % p.size.x, i / p.size.x)
+			p.stamp(cell.x, cell.y, 0x28, WorldVisualRules.VILLAGE_BANKS[sides])
+			reserved[cell] = true
+	return reserved
 
 
 # 临水小台沿按原版 8×8 的四角和直边组合。南沿下面再接一段水影。
@@ -126,6 +176,8 @@ func build_palace_rim(p) -> void:
 		atlas.blit_rect(src, Rect2i(0, 0, 16, 3), bank + Vector2i(0, 8))
 		atlas.blit_rect(src, Rect2i(0, 11, 16, 5), bank + Vector2i(0, 11))
 	var start := WorldVisualRules.shore_coords(WorldVisualRules.PALACE_RIM) * 16
+	# 静态预览保留分色所需的原图，游戏里用独立的透明岸线盖在整格水面上。
+	palace_backing = Image.create_empty(9 * 16, 16, false, Image.FORMAT_RGBA8)
 	for row in [
 			[0, "79", Rect2i(0, 0, 16, 8), 0, 8],
 			[1, "7e", Rect2i(0, 8, 16, 8), 0, 0],
@@ -134,7 +186,24 @@ func build_palace_rim(p) -> void:
 			[4, "7b", Rect2i(8, 0, 8, 16), 0, 0],
 			[5, "78", Rect2i(0, 0, 8, 8), 8, 8], [6, "7a", Rect2i(8, 0, 8, 8), 0, 8],
 			[7, "81", Rect2i(0, 8, 8, 8), 8, 0], [8, "83", Rect2i(8, 8, 8, 8), 0, 0]]:
-		atlas.blit_rect(p.motif(2, row[1]), row[2], start + Vector2i(row[0] * 16 + row[3], row[4]))
+		var part: Image = p.motif(2, row[1]).duplicate()
+		var offset := Vector2i(row[0] * 16 + row[3], row[4])
+		palace_backing.blit_rect(part, row[2], offset)
+		trim_ledge(part, Vector2i.ZERO, [4, 8, 8, 1, 2, 5, 6, 9, 10][row[0]])
+		atlas.blit_rect(part, row[2], start + offset)
+	# 窄护城河的上半格取原版台沿和两端圆角。下半格保留对岸的草边及桥头转角。
+	for j in 5:
+		var dest := WorldVisualRules.shore_coords(WorldVisualRules.PALACE_MOAT + j) * 16
+		var rock: Image = p.motif(2, ["7e", "7e", "7e", "81", "83"][j]).duplicate()
+		trim_ledge(rock, Vector2i.ZERO, [8, 8, 8, 9, 10][j])
+		atlas.blit_rect(rock, Rect2i(0, 8, 16, 8), dest)
+		var grass := WorldVisualRules.shore_coords(4) * 16
+		atlas.blit_rect(atlas, Rect2i(grass + Vector2i(0, 8), Vector2i(16, 8)), dest + Vector2i(0, 8))
+		if j in [1, 2]:
+			# 石路两边的斜岸向下接到直岸，尖端避开岩脚，给水面留出缝隙。
+			var bend := WorldVisualRules.shore_coords(6 if j == 1 else 12) * 16
+			var crop := Rect2i(bend + Vector2i(0 if j == 1 else 3, 0), Vector2i(13, 11))
+			atlas.blend_rect(atlas, crop, dest + Vector2i(3 if j == 1 else 0, 5))
 
 
 # 岸线沿用原版轮廓和水影，露出的陆地只从对应洞窟的地面或一代雪地取样。
@@ -158,6 +227,33 @@ func build_rims(p) -> void:
 					if pixel == grass or pixel == leaf:
 						patch.set_pixel(x, y, ground.get_pixel(x, y))
 			atlas.blit_rect(patch, Rect2i(Vector2i.ZERO, SIZE), Vector2i(bits * 16, rim))
+	_build_wall_rims(WorldVisualRules.CAVE_RIM, WorldVisualRules.CAVE_WALL_RIM, p.motif(4, "1c"))
+	_build_wall_rims(WorldVisualRules.EARTH_RIM, WorldVisualRules.EARTH_WALL_RIM, p.motif(0x51, "44"))
+
+
+# 沿墙的一格里把两条直岸接成短弯。原来的整格对角线会让两格宽的河道收成尖头。
+func _build_wall_rims(source: int, target: int, west_shadow: Image) -> void:
+	for bits in range(1, 16):
+		var pos := Vector2i(bits * 16, target)
+		var rim := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+		for edge: int in EDGES:
+			if bits & edge:
+				rim.blend_rect(atlas, Rect2i(edge * 16, source, 16, 16), Vector2i.ZERO)
+		for bend: int in BENDS:
+			if (bits & bend) != bend:
+				continue
+			var corner := atlas.get_region(Rect2i(bend * 16, source, 16, 16))
+			corner.resize(10, 10, Image.INTERPOLATE_NEAREST)
+			var start := Vector2i(6 if bend & 2 else 0, 6 if bend & 4 else 0)
+			rim.blend_rect(corner, Rect2i(0, 0, 10, 10), start)
+		if bits & 8:
+			# 西墙脚下的半格暗纹和岸上相连，透明区域仍然露出动态水面。
+			for y in 16:
+				for x in 8:
+					var pixel := rim.get_pixel(x, y)
+					if pixel.a > 0.0 and pixel != Color.BLACK:
+						rim.set_pixel(x, y, west_shadow.get_pixel(x, y))
+		atlas.blit_rect(rim, Rect2i(Vector2i.ZERO, SIZE), pos)
 
 
 func paint_world_snow(p) -> void:
@@ -177,9 +273,13 @@ func paint(p) -> void:
 	var cells := PackedByteArray()
 	cells.resize(stride * (p.size.y + 2))
 	cells.fill(TerrainPage.margin_block(p.place, p.category))
+	var town: bool = p.category == 5 and p.place != PlaceMap.LOU_SANG_PLACE
+	var island := WorldVisualRules.palace_island(p.ids, width) if town else Rect2i()
 	for i in p.ids.size():
 		var center: int = (i / width + 1) * stride + (i % width) + 1
 		cells[center] = p.ids[i]
+		if town and p.ids[i] == 0x2f:
+			cells[center] = WorldVisualRules.shore_neighbor(p.ids[i], Vector2i(i % width, i / width), island, p.place)
 		if p.place == 101 and p.ids[i] == 0x40:
 			if i % width == 0:
 				cells[center - 1] = 0x40
@@ -206,6 +306,9 @@ func paint(p) -> void:
 				if shade & (1 << q):
 					var row := WorldVisualRules.shadow_row(p.category, q)
 					p.canvas.blit_rect(shadow_water, Rect2i(0, row * 8, 8, 8), pos * 16 + Vector2i(q & 1, q >> 1) * 8)
-		if code:
+		if code >= WorldVisualRules.PALACE_RIM and code < WorldVisualRules.PALACE_RIM + 9:
+			var x := (code - WorldVisualRules.PALACE_RIM) * 16
+			p.canvas.blend_rect(palace_backing, Rect2i(x, 0, 16, 16), pos * 16)
+		elif code:
 			var src := WorldVisualRules.shore_coords(code) * 16
 			p.canvas.blend_rect(borders, Rect2i(src, SIZE), pos * 16)

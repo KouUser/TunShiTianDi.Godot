@@ -9,12 +9,17 @@ const REGION_WIDTH: int = 16
 const REGION_HEIGHT: int = ViewportRules.REGION_HEIGHT  # 15（class cache 已注册，可用常量引用）
 const SEA: int = 0x04
 const WORLD_GRASS: int = 0x02
+const WORLD_FOREST: int = 0x06
 const WORLD_MOUNTAIN: int = 0x09
 const WORLD_SNOW: int = 0x54
 const SNOW_MOUNTAIN: int = 0x55
 const PASS_SOIL: int = 0x04
 const TENT_EXIT: int = 0x03
 const TOWN_GRASS: int = 0x3A
+const TOWN_WATER := 0x40
+const TOWN_MOUNTAIN := 0xb5
+const TOWN_CAVE := 0xc6
+const TOWN_PEAKS := [TOWN_MOUNTAIN, TOWN_CAVE]
 const SNOW_TOWNS := [102, 103, 105]
 const TOWN_SNOW := 0xb9
 # 北方三城只有墙外的雪原和小屋旁可通行的雪地使用白底。
@@ -41,6 +46,7 @@ var _database: RomDatabase = null
 var _indoors = null
 var _place_regions: Array = []
 var _town_water_regions: Array = []  # 元素 null | Dictionary(region→true)
+var _outdoor_bounds: Array[Rect2i] = []
 var _tent_interiors: Array[bool] = []
 var _world_regions := PackedByteArray()
 var _west_edge := PackedInt32Array()
@@ -48,6 +54,7 @@ var _west_edge := PackedInt32Array()
 
 func _init(database: RomDatabase) -> void:
 	_database = database
+	_outdoor_bounds.resize(128)
 	for place in range(128):
 		_place_regions.append(null)
 		_town_water_regions.append(null)
@@ -75,6 +82,16 @@ func _init(database: RomDatabase) -> void:
 			_tent_interiors[place] = interior
 		if category == 5:
 			_town_water_regions[place] = _find_town_water_regions(place, regions)
+		if category == 5 or _is_local_world_place(place):
+			# 城外已有的水域也属于底图。取整张图的两端，不能拿城墙或桥头当作边界。
+			var pages: Array = regions.keys()
+			if category == 5:
+				pages.append_array(_town_water_regions[place].keys())
+			var size := Vector2i(REGION_WIDTH, REGION_HEIGHT)
+			for page: int in pages:
+				var rect := Rect2i(Vector2i(page % COLUMNS, page / COLUMNS) * size, size)
+				var bounds := _outdoor_bounds[place]
+				_outdoor_bounds[place] = bounds.merge(rect) if bounds.has_area() else rect
 	_index_world_boundary()
 
 
@@ -137,14 +154,13 @@ func try_get_block(place: int, category: int, x: int, continuous_y: int, variant
 		if _is_local_world_place(place) and local_regions != null:
 			if local_regions.has(region) and _is_visible(category, existing_block):
 				return [false, block]
-			# The mountain and forest rooms put the return strip one tile past the last room record.
-			if region >= 0 and _database.data.tilesets[0].behaviors[existing_block] == 0x0F \
-					and (local_regions.has(_region_at(x - 1, continuous_y)) or local_regions.has(_region_at(x + 1, continuous_y))
-							or local_regions.has(_region_at(x, continuous_y - 1)) or local_regions.has(_region_at(x, continuous_y + 1))):
+			var bounds := _outdoor_bounds[place]
+			var pos := Vector2i(x, continuous_y) - bounds.position
+			# 关口南北两条返回带在原图外一格。两侧只延伸地形，不能把相邻地图的出口也画进来。
+			if pos.x >= 0 and pos.x < bounds.size.x and (pos.y == -1 or pos.y == bounds.size.y) \
+					and region >= 0 and _database.data.tilesets[0].behaviors[existing_block] == 0x0F:
 				return [false, block]
-			# 关口两侧已在整图内收山。相邻记录的山是填充数据，会在坡外多出一排孤峰。
-			block = WORLD_SNOW if place == 40 else WORLD_GRASS
-			return [true, block]
+			return [true, _pass_exterior(place, pos, bounds.size.x)]
 		if region >= 0 and _world_regions[region] and _is_visible(category, existing_block):
 			return [false, block]
 		block = _world_exterior(x, continuous_y, variant_flags)
@@ -166,10 +182,10 @@ func try_get_block(place: int, category: int, x: int, continuous_y: int, variant
 	if local and _is_visible(category, existing_block):
 		return [false, block]
 
-	# 长沙西、南两条水道一直延伸到镜头外，不在城墙外封成池塘。
-	if place == 101 and ((x < 416 and continuous_y >= 426 and continuous_y <= 428) \
-			or (continuous_y >= 450 and x >= 438 and x <= 440)):
-		return [true, 0x40]
+	if category == 5:
+		var extension := _town_exterior(place, x, continuous_y, variant_flags)
+		if extension >= 0:
+			return [true, extension]
 	var ground: int
 	if place in SNOW_TOWNS:
 		ground = TOWN_SNOW
@@ -189,6 +205,69 @@ func try_get_block(place: int, category: int, x: int, continuous_y: int, variant
 	if not local and water != null and water.has(region):
 		block = _database.rom_block_at(x, _encoded(continuous_y), category, variant_flags)
 	return [true, block]
+
+
+# 起伏只取决于离原图的格数。缩放、滚动和转场快照使用同一条轮廓，左右不镜像。
+static func _slope(distance: int, phase: float) -> int:
+	var t := float(distance)
+	return roundi(1.5 * sin(t * 0.34 + phase) + 1.4 * sin(t * 0.64 - phase))
+
+
+static func _pass_exterior(place: int, pos: Vector2i, width: int) -> int:
+	var right := pos.x >= width
+	var distance := pos.x - width + 1 if right else -pos.x
+	var ground := WORLD_SNOW if place == 40 else WORLD_GRASS
+	if distance <= 0:
+		return ground
+	var top := _slope(distance - 1, 1.7 if right else 0.0)
+	var bottom := _slope(distance - 1, 1.0 if right else -2.0)
+	match place:
+		32: # 汜水关的两翼在第 1 至 12 行与原山体相连。
+			var taper := mini(2, distance / 4)
+			if pos.y >= 1 + taper - top and pos.y <= 12 - taper + bottom:
+				return WORLD_MOUNTAIN
+		40: # 广宗城前的雪山道贯穿整页，向两头逐渐张开。
+			var taper := mini(3, (distance - 1) / 2)
+			if pos.y >= taper - top and pos.y <= 14 - taper + bottom:
+				return SNOW_MOUNTAIN
+		33: # 洛阳林道的两侧林带高度不同，北面单独留出城楼前的空地。
+			if pos.y >= mini(11, (10 if right else 8) - top) and pos.y <= 14 + bottom:
+				return WORLD_FOREST
+	return ground
+
+
+# 广宗外墙呈阶梯形。西门留出进城的山道，南门外保留雪原。
+func guangzong_hills(tile: Vector2i) -> bool:
+	var pos := tile - _outdoor_bounds[103].position
+	var west := clampi(pos.y - 12, 0, 17) - 5 + _slope(pos.y, 0.4)
+	var east := 21 + clampi(pos.y + 2, 0, 16) + _slope(pos.y, 2.2)
+	if pos.x <= west:
+		return absi(pos.y - 5 - _slope(pos.x, 1.0) / 2) >= 3
+	return pos.x >= east
+
+
+func _town_exterior(place: int, x: int, y: int, flags) -> int:
+	var bounds := _outdoor_bounds[place]
+	# 长沙南流的河道从底图最后一行延续到屏外。
+	if place == 101 and y >= bounds.end.y and x >= 438 and x <= 440:
+		return TOWN_WATER
+	if x >= bounds.position.x and x < bounds.end.x:
+		return -1
+	# 汝南和晋都的西山伸出城墙。只接山脊，不复制密道口。
+	if place in [84, 88] and x < bounds.position.x:
+		var distance := bounds.position.x - x
+		var row := y - bounds.position.y
+		if row >= (15 if place == 84 else 17) - _slope(distance, 0.0) \
+				and row <= (29 if place == 84 else 28) + _slope(distance, 2.1):
+			return TOWN_MOUNTAIN
+	# 水面按原河宽延伸。边缘记录可能与别的城共用，只读本城拥有的水格。
+	if y >= bounds.position.y and y < bounds.end.y:
+		var edge := clampi(x, bounds.position.x, bounds.end.x - 1)
+		var region := _region_at(edge, y)
+		if (_place_regions[place].has(region) or _town_water_regions[place].has(region)) \
+				and _database.rom_block_at(edge, _encoded(y), 5, flags) == TOWN_WATER:
+			return TOWN_WATER
+	return -1
 
 
 func _find_town_water_regions(place: int, owned: Dictionary) -> Dictionary:

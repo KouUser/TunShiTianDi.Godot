@@ -13,7 +13,11 @@ const DUNGEON := 0x11
 const SIGNS := [0x50, 0x51, 0x52, 0x53]
 const SEATS := [0x6c, 0x6d, 0x9e]
 const PLANS := "res://tools/map_parts/rooms.json"
+const Room := preload("res://tools/room_colors.gd")
 var plans: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PLANS))
+var hall_tiles := PackedByteArray()
+var room_parts := PackedByteArray()
+var jar_floors: Dictionary[Vector2i, Image] = {}
 
 
 func panel(key: String, x: int, y: int, w: int, h: int) -> String:
@@ -41,8 +45,6 @@ func fit_room(place: int, area: Rect2i, blocks: PackedByteArray) -> void:
 			var left := start + row * w
 			blocks[left] = 0x14 if row % 2 == 0 else 0x5b
 			blocks[left + 1] = 0x14 if row % 2 == 0 else 0x57
-		var desk := blocks.find(0x08)
-		blocks[desk + 1] = 0x08
 	elif blocks.has(0x52):
 		for i in blocks.size():
 			if blocks[i] == 0x55:
@@ -61,6 +63,8 @@ func fit_room(place: int, area: Rect2i, blocks: PackedByteArray) -> void:
 
 
 func rooms(p) -> void:
+	room_parts.clear()
+	jar_floors.clear()
 	if p.place == 34:
 		# 废屋断墙仍保留原来的缺口。砖面、墙脚和室内地面用同一套二代民居。
 		var original: PackedByteArray = p.ids
@@ -85,6 +89,8 @@ func rooms(p) -> void:
 	var bank := HOUSE
 	if p.at(bounds.position.x, bounds.position.y) in SIGNS or p.ids.has(0x22):
 		bank = SHOP
+	room_parts.resize(p.ids.size())
+	room_parts.fill(Room.Piece.SHOP if bank == SHOP else Room.Piece.HOME)
 	var counter := -1
 	var divider := bounds.position.x
 	for y in range(bounds.position.y + 1, bounds.end.y - 1):
@@ -101,11 +107,14 @@ func rooms(p) -> void:
 			var id: int = p.at(x, y)
 			if id in WALLS:
 				line += wall(p, x, y)
-			elif id in FLOORS:
+			elif id in FLOORS or id in Room.JAR_IDS:
 				var wood: bool = bank == SHOP and y <= counter and p.place != 13
 				if p.ids.has(0x51):
 					wood = y <= counter and x >= divider - 2
-				line += floor_piece(p, x, y, bank, wood)
+				var floor_id := floor_piece(p, x, y, bank, wood)
+				line += floor_id
+				if id in Room.JAR_IDS:
+					jar_floors[Vector2i(x, y)] = p.motif(bank, floor_id)
 			else:
 				line += "09" if bank == SHOP else "11"
 		p.stamp(bounds.position.x, y, bank, line)
@@ -163,6 +172,7 @@ func outer_walls(p, bounds: Rect2i, bank: int) -> void:
 	for x in [bounds.position.x, bounds.end.x - 1]:
 		if p.at(x, y) in SIGNS:
 			p.owned[y * p.size.x + x] = 0
+			room_parts[y * p.size.x + x] = Room.Piece.SIGN
 
 
 func wall(p, x: int, y: int) -> String:
@@ -194,11 +204,21 @@ func floor_piece(p, x: int, y: int, bank: int, wood: bool) -> String:
 	return "17" if p.at(x - 1, y - 1) in WALLS else "11"
 
 
+# 组合家具可能跨到相邻地面，按实际贴图顺序写每一格的用途，保留外围墙顶的偏移。
+func _furniture(p, x: int, y: int, bank: int, rows: String) -> void:
+	p.stamp(x, y, bank, rows)
+	for row in rows.split("/"):
+		var tiles := row.hex_decode()
+		for col in tiles.size():
+			room_parts[y * p.size.x + x + col] = Room.furniture(bank, tiles[col])
+		y += 1
+
+
 # 08 是二代武器所的浅木色调色板。道具所的柜面也用这套颜色，地毯保持原色。
 # 只在后排摆商品，前排留出与店员对话的柜面。
 func display_counter(p, x: int, y: int) -> void:
 	var row := "18101a" if p.ids.has(0x53) else "18121a"
-	p.stamp(x, y, 0x08, row)
+	_furniture(p, x, y, 0x08, row)
 	# 商品所在格的浅木色同时占用桌沿的金线，用同一套柜面的边线接续两头。
 	var edge: Image = p.motif(SHOP, "19")
 	var gold := edge.get_pixel(0, 7)
@@ -215,7 +235,7 @@ func furnish(p, bounds: Rect2i, bank: int) -> void:
 		var first: int = p.ids.find(0x14)
 		if first >= 0:
 			var start := Vector2i(first % p.size.x, first / p.size.x)
-			p.stamp(start.x, start.y, SHOP, panel("inn", 2, 3, 3, 6))
+			_furniture(p, start.x, start.y, SHOP, panel("inn", 2, 3, 3, 6))
 	for y in range(bounds.position.y + 1, bounds.end.y - 1):
 		var x := bounds.position.x + 1
 		while x < bounds.end.x - 1:
@@ -225,22 +245,22 @@ func furnish(p, bounds: Rect2i, bank: int) -> void:
 				if n == 3 and y == bounds.position.y + 1 and (p.ids.has(0x50) or p.ids.has(0x53)):
 					display_counter(p, x, y)
 				elif n >= 3 and p.place == 13:
-					p.stamp(x, y, SHOP, "1b" + "1c".repeat(n - 2) + "1d")
+					_furniture(p, x, y, SHOP, "1b" + "1c".repeat(n - 2) + "1d")
 				elif n > 1:
-					p.stamp(x, y, SHOP, "18" + "19".repeat(n - 2) + "1a")
+					_furniture(p, x, y, SHOP, "18" + "19".repeat(n - 2) + "1a")
 				else:
-					p.stamp(x, y, SHOP, "1e")
+					_furniture(p, x, y, SHOP, "1e")
 				x += n
 				continue
 			if not inn and v == 0x14 and p.at(x + 1, y) == 0x14:
 				var h := 2 if p.span(x, y + 1, FLOORS) >= 2 else 1
 				var w := 3 if p.at(x + 2, y) in FLOORS and (h == 1 or p.at(x + 2, y + 1) in FLOORS) else 2
-				p.stamp(x, y, HOUSE, panel("home", 2, 4, w, h))
+				_furniture(p, x, y, HOUSE, panel("home", 2, 4, w, h))
 				x += 2
 				continue
 			if v in [0x0c, 0x0e] and p.at(x + 1, y) in [0x0d, 0x0f]:
 				var shelf := panel("herbs", 1, 1, 2, 1) if bank == SHOP else "3637"
-				p.stamp(x, y, bank, shelf)
+				_furniture(p, x, y, bank, shelf)
 				x += 2
 				continue
 			if v in SEATS and p.at(x + 1, y) in [0x09, 0x0a, 0x0b] and p.at(x + 2, y) in SEATS:
@@ -248,26 +268,27 @@ func furnish(p, bounds: Rect2i, bank: int) -> void:
 					var full: bool = y == bounds.position.y + 3 and p.span(x, y - 2, FLOORS) >= 3 \
 							and p.span(x, y - 1, FLOORS) >= 3 and p.span(x, y + 1, FLOORS) >= 3
 					if full:
-						p.stamp(x, y - 2, HOUSE, panel("home", 11, 2, 3, 4))
+						_furniture(p, x, y - 2, HOUSE, panel("home", 11, 2, 3, 4))
 					else:
-						p.stamp(x, y, HOUSE, panel("home", 11, 4, 3, 1))
+						_furniture(p, x, y, HOUSE, panel("home", 11, 4, 3, 1))
 				else:
-					p.stamp(x, y, SHOP, "1f1e1f")
+					_furniture(p, x, y, SHOP, "1f1e1f")
 				x += 3
 				continue
-			if v in SEATS or v in [0x0a, 0x0b, 0x15, 0x55]:
+			if v in Room.JAR_IDS:
+				_furniture(p, x, y, bank, "16" if bank == SHOP else "20")
+			elif v in SEATS or v in [0x0a, 0x0b]:
 				if bank == SHOP:
-					var part := "1f"
-					if v in [0x15, 0x55]:
-						part = "16"
-					elif v in [0x0a, 0x0b]:
-						part = "1e"
-					p.stamp(x, y, SHOP, part)
+					_furniture(p, x, y, SHOP, "1f" if v in SEATS else "1e")
 				else:
-					p.stamp(x, y, HOUSE, "20" if v in [0x15, 0x55] else "1e")
+					_furniture(p, x, y, HOUSE, "1e")
 			elif v == 0x08 and inn:
-				p.stamp(x, y, SHOP, panel("inn", 10, 4, 2, 1))
-				x += 1
+				room_parts[y * p.size.x + x] = Room.Piece.INN_DESK
+				# 掌柜正前方只有一格。各取原柜台外侧八像素，保留两端收边和桌腿。
+				var desk: Image = p.motif(SHOP, panel("inn", 10, 4, 2, 1))
+				var pos := Vector2i(x, y) * 16
+				p.canvas.blit_rect(desk, Rect2i(0, 0, 8, 16), pos)
+				p.canvas.blit_rect(desk, Rect2i(24, 0, 8, 16), pos + Vector2i(8, 0))
 			x += 1
 
 
@@ -312,6 +333,7 @@ func hall_blocks(place: int) -> PackedByteArray:
 
 
 func palace(p) -> void:
+	hall_tiles.clear()
 	if p.ids.has(0x39):
 		dungeon(p)
 		return
@@ -321,6 +343,7 @@ func palace(p) -> void:
 	if p.place in [9, 35]:
 		# 原版偏殿里这格通往楼上，扬州和涪水则是下地牢。
 		rows[3] = rows[3].replace("6a", "6b")
+	hall_tiles = "".join(rows).hex_decode()
 	p.stamp(0, 1, HALL, "/".join(rows))
 
 

@@ -20,6 +20,8 @@ const int FURNITURE = 7;
 const int CANVAS = 8;
 const int PILLAR = 9;
 const int RAMPART = 10;
+const int HALL_PROP = 11;
+const int CHEST = 12;
 const int CAVERN = 2;
 const int RUIN = 6;
 

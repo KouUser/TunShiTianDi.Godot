@@ -405,6 +405,8 @@ static func commit_battle_state(app, result) -> void:
 
 static func complete_battle(app, outcome: int) -> void:
 	if outcome == BattleTypes.BattleOutcome.VICTORY:
+		if app.battle_controller.presentation.victory_announced:
+			return
 		# A1CD branches before A34F/B026 and generic rewards. This is
 		# Cao Pi's first army; Sima Yi's coup is a separate scripted loss.
 		if app.battle_id == 0x3D:
@@ -424,6 +426,10 @@ static func complete_battle(app, outcome: int) -> void:
 					app.state.set_flag(0x630000 + (enemy.id << 8) + 0x90, true)
 					app.state.set_flag(CampaignFlags.general_available(enemy.id), true)
 		var completed_id: int = app.battle_id
+		# 连战首波和放行剧情有独立的演出。普通战斗获胜后，剧情等待期间也停下战斗曲。
+		if completed_id not in [0x46, 0x4D, 0x48]:
+			app.battle_controller.presentation.victory_announced = true
+			app.audio_player.stop_music()
 		if completed_id >= 0:
 			# A379 calls B026 and completes its fixed victory message
 			# and inline callbacks before A380 selects the next route.
@@ -475,11 +481,11 @@ static func complete_battle(app, outcome: int) -> void:
 
 
 static func show_ordinary_battle_victory(app) -> void:
+	app.audio_player.jingle(SoundRules.VICTORY_MUSIC)
 	var victory_context := RomTextContext.new()
 	victory_context.target_id = app.battle.enemies[0].id
 	var victory: String = app.format_rom_text(app.database.dialogue(0x3B), victory_context)
 	var celebrate := func() -> void:
-		app.audio_player.jingle(SoundRules.VICTORY_MUSIC)
 		app.battle_controller.play_victory_celebration(func() -> void: show_battle_rewards(app))
 	load(M_BATTLE_SURRENDER).show_source_aftermath_message(app, victory, celebrate, false, 0x3B)
 

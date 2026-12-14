@@ -20,6 +20,7 @@ var text_formatter: RomTextFormatter = null
 @onready var ending_scene: EndingScene = $EndingScene
 @onready var opening_scene: OpeningScene = $OpeningScene
 @onready var ui_scene: UiScene = $UiControls
+@onready var touch_controls: TouchControls = $TouchControls
 @onready var transition_scene: TransitionScene = $TransitionLayer
 var navigation: WorldNavigation = null
 var world_view: WorldView = null
@@ -1113,7 +1114,7 @@ var transition_camera_x: int = 0
 var transition_camera_y: int = 0
 var visual_frame_accumulator: float = 0.0
 
-var unhandled_callbacks: Array = []
+var unhandled_callbacks: Dictionary = {}
 var wait_remaining: float = 0.0
 var wait_interrupt: int = 0
 var wait_complete: int = 0
@@ -1386,7 +1387,6 @@ var roster_main_menu = null
 
 var statistics_officer: int = 0
 var statistics_reserve: bool = false
-var statistics_lessons: bool = false
 
 var field_talk_generation: int = 0
 var field_talk_actor = null
@@ -1530,10 +1530,6 @@ func show_shop_sale_items(shop, seller) -> void:
 
 func quote_shop_sale(shop, seller, index: int) -> void:
 	GameShopsScript.quote_shop_sale(self, shop, seller, index)
-
-
-func shop_sale_again(shop, id: int) -> void:
-	GameShopsScript.shop_sale_again(self, shop, id)
 
 
 func open_food_shop() -> void:

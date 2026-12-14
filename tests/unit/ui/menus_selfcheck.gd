@@ -221,42 +221,70 @@ func _initialize() -> void:
 	_ok(app2.field_item_command == 2, "ShowEquipmentMenu 置 fieldItemCommand=Equipment(2)")
 	_ok(app2.menu.entries.size() == 3, "装备选人菜单 3 条目")
 	app2.menu.entries[0].selected.call()
-	_ok(app2.selected_member == 0 and app2.menu.entries.size() == 1
-			and app2.menu.entries[0].menu_label == _db.item(0x41).name, "备用只列未装备的 0x41")
-	_ok(app2.field_item_list.is_valid(), "fieldItemList 已挂（返回链 ?? 兜底就绪）")
-	# 左右切到当前装备，确认仍能卸下；取消回到同一部位。
+	_ok(app2.selected_member == 0 and app2.menu.entries.size() == 7
+			and app2.menu.entries[0].menu_label.begins_with("武器")
+			and app2.menu.entries[4].menu_label.begins_with("饰品")
+			and app2.menu.entries[5].menu_label == "最强装备"
+			and app2.menu.entries[6].menu_label == "全部卸下", "装备首页固定五个部位和两个整套操作")
+	_ok(app2.field_item_list.is_valid(), "装备返回链已挂")
+	app2.held_dialogue_buttons = 8
+	app2.fresh_dialogue_buttons = 8
 	GameMenusScript.update_original_menu_input(app2, 0.04)
+	_ok(app2.menu.selection == 5, "从武器向上进入最强装备")
 	app2.held_dialogue_buttons = 1
+	app2.fresh_dialogue_buttons = 1
 	GameMenusScript.update_original_menu_input(app2, 0.04)
+	_ok(app2.menu.selection == 6, "向右移到同一行的全部卸下")
+	app2.menu.move(1)
+	_ok(app2.menu.selection == 0, "整套操作向下返回武器")
+	app2.menu.move(-1, true)
+	_ok(app2.menu.selection == 0, "普通部位不响应横向切换")
 	app2.held_dialogue_buttons = 0x80
 	app2.fresh_dialogue_buttons = 0x80
 	GameMenusScript.update_original_menu_input(app2, 0.04)
-	_ok(app2.current_item == 0x40 and app2.menu.entries[0].menu_label == "卸下", "切到穿戴区操作武器")
+	_ok(app2.menu.entries.size() == 2 and app2.menu.entries[0].menu_label == "卸下"
+			and app2.menu.entries[1].menu_label == _db.item(0x41).name, "确认武器后才列出卸下与可用武器")
 	app2.menu.back.call()
-	app2.menu.move(1)
-	_ok(app2.menu.entries.size() == 1 and app2.menu.entries[0].menu_label == _db.item(0x41).name,
-			"穿戴区末项向下回到备用首项")
-	m0.armor = 0x59
-	m0.shield = OfficerLoot.BASE_ID + 0x31
 	m0.equipment_bag = [0x59, 0x59, 0x40]
-	GameMenusScript.show_member_equipment(app2)
-	_ok(app2.menu.entries.size() == 2 and app2.menu.entries[0].menu_label == _db.item(0x59).name + "×2"
-			and app2.menu.entries[1].menu_label == _db.item(0x40).name, "同款数量只计备用，跨过堆叠仍指向正确实物")
-	app2.menu.move(-1)
-	app2.menu.entries[app2.menu.selection].selected.call()
-	_ok(app2.current_item == m0.shield and app2.menu.entries[0].menu_label == "卸下",
-			"从备用首项向上，跳过未穿戴的部位")
-	m0.equipment_bag.clear()
-	GameMenusScript.show_member_equipment(app2)
-	_ok(m0.spare_indices().is_empty() and app2.menu.show_cursor, "没有备用时仍可选择穿戴部位")
+	m0.armor = 0
 	app2.menu.entries[1].selected.call()
-	_ok(app2.current_item == 0x59 and app2.menu.entries[0].menu_label == "卸下", "无备用仍能卸甲")
+	_ok(app2.menu.entries.size() == 1 and app2.menu.entries[0].menu_label == _db.item(0x59).name + "×2",
+			"空护甲位只显示可穿护甲，同款合并且没有卸下")
+	app2.menu.back.call()
+	_ok(app2.menu.selection == 1, "取消返回原部位")
+	app2.menu.entries[0].selected.call()
+	_ok(app2.menu.entries.size() == 1 and app2.menu.entries[0].menu_label == "卸下",
+			"没有合用的备用武器，仍能卸下已穿戴的武器")
+	app2.menu.back.call()
 	m0.unequip_all()
 	m0.equipment_bag.clear()
 	GameMenusScript.show_member_equipment(app2)
-	_ok(app2.menu.entries.is_empty() and not app2.menu.show_cursor, "全部为空不生成虚假装备格")
+	app2.menu.entries[4].selected.call()
+	_ok(app2.menu.entries.is_empty() and not app2.menu.show_cursor, "空位且无备用时不提供虚假操作")
+	app2.menu.back.call()
+	_ok(app2.menu.selection == 4 and app2.menu.entries.size() == 7, "空部位仍可返回饰品行")
 	app2.menu.back.call()
 	_ok(app2.menu.entries.size() == 3, "空装备页能返回选人")
+
+	for command in [GameMenusScript.FieldCommand.ITEMS, GameMenusScript.FieldCommand.EQUIPMENT]:
+		var picker := _make_app()
+		var party: Array = picker.state.party
+		var focus = party[2]
+		GameMenusScript.show_field_command_menu(picker, command)
+		picker.menu.entries[command].selected.call()
+		picker.menu.move(2)
+		picker.menu.entries[2].selected.call()
+		picker.state.formation = [party[1].id, focus.id, party[0].id]
+		picker.menu.back.call()
+		_ok(picker.menu.selection == 1 and picker.selected_member == 2, "返回时按武将找回阵型中的新位置 %d" % command)
+		picker.menu.back.call()
+		_ok(picker.menu.selection == command, "再返回停在原指令 %d" % command)
+		picker.menu.entries[command].selected.call()
+		_ok(picker.menu.selection == 1 and picker.selected_member == 2, "重新进入仍选中原持有人 %d" % command)
+		picker.menu.entries[1].selected.call()
+		picker.state.formation.erase(focus.id)
+		picker.menu.back.call()
+		_ok(picker.menu.selection == 0 and picker.selected_member == 1, "持有人离队时安全回到当前队首 %d" % command)
 
 	# ---- 4) 队列 → 编队编辑（B 键 ClosedUnchanged → ReturnToWorld）----
 	var app3 := _make_app()

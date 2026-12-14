@@ -300,9 +300,75 @@ func _gait_expect(counter: int) -> int:
 	return next
 
 
+func _check_silver_key(db) -> void:
+	var app := _make_app(db, 0x6A)
+	var state = app.state
+	state.gold = 12000
+	var merchant = app.world_actors.definition(app.world_actors.get_actor(0x6A, 7))
+	var spoken := CampaignFlags.npc_spoken(0x6A, 7)
+	for member in state.party:
+		for item in range(0x28, 0x30):
+			member.add_item(item)
+	for i in 2:
+		var offer = app.world_actors.interaction(merchant, state)
+		_check(offer.back().id == 0x2AC, "满包未成交时商人仍提供银钥匙")
+		state.set_flag(spoken, true)
+		DLG.queue_actions(app, app.campaign.resolve_callback(CampaignRuntime.YES_KEY_PURCHASE, state))
+		_tick_panel_to_completion(app)
+		app.dialogue = null
+		if i == 0:
+			_check(state.gold == 12000 and not state.has_item(0x18) and not state.flag(spoken),
+				"全队行囊已满不扣钱，保留购买资格")
+			state.party[0].remove_inventory_at(0)
+	_check(state.gold == 8000 and state.party[0].quantity(0x18) == 1, "银钥匙成功入包才扣四千金")
+	var repeat = app.world_actors.interaction(merchant, state).back()
+	_check(repeat.id == 0x2AD and db.dialogue(repeat.id).callbacks.is_empty(), "成交后再次交谈不再出售")
+
+
+func _check_zhao_yun(db) -> void:
+	# 读档后直接交信、上次在别处见过赵云、上次和其他武将说话。
+	for previous in [null, [0x0D, 0], [0x7F, 3]]:
+		var app := _make_app(db, 0x28 if previous == null else previous[0])
+		if previous != null:
+			var actor = app.world_actors.get_actor(previous[0], previous[1])
+			app.world_actors.interaction(app.world_actors.definition(actor), app.state)
+		var state = app.state
+		state.place = 0x28
+		state.x = 135
+		state.y = 521
+		state.direction = 0
+		app.world_actors.enter_scene(state, app.campaign)
+		var holder = state.member(0xA9)
+		holder.add_item(0x22)
+		_check(app.world_actors.npc_at(0x28, 135, 520) != null, "交信前赵云在广宗原位")
+		var actions = app.campaign.resolve_field_item(
+			0x22, state, holder.physical_slot, holder.inventory.find(0x22))
+		var line = db.dialogue(actions[0].id)
+		var question = app.campaign.resolve_callback(line.callbacks[0].address, state)
+		_check(question.size() == 1 and question[0].kind == Kind.PROMPT_YES_NO,
+			"广宗交信弹出招募确认，之前的对话为 %s" % str(previous))
+		if question.is_empty() or question[0].kind != Kind.PROMPT_YES_NO:
+			continue
+		var join = app.campaign.resolve_callback(question[0].id, state).back()
+		_check(join.kind == Kind.TRY_JOIN_PARTY and join.id == 0xD7 and join.place == 0x28
+			and join.x == 0, "招募目标是广宗的赵云")
+		DLG.try_original_story_recruit(app, join)
+		_check(state.has_character(0xD7) and not state.has_item(0x22)
+			and app.world_actors.npc_at(0x28, 135, 520) == null, "赵云入队后收信并立即离开原位")
+		_tick_panel_to_completion(app)
+		app.dialogue = null
+		app.world_actors.enter_scene(state, app.campaign)
+		_check(app.world_actors.npc_at(0x28, 135, 520) == null, "重新进入广宗后赵云不再出现")
+		holder.add_item(0x22)
+		var repeat = app.campaign.resolve_field_item(0x22, state)
+		_check(repeat.size() == 1 and repeat[0].id == 0x00A, "即使额外持有信函也不能再次招募赵云")
+
+
 func _initialize() -> void:
 	var db = RomDatabaseScript.load_data()
 	_check(db != null and db.data != null, "RomDatabase.Load()")
+	_check_silver_key(db)
+	_check_zhao_yun(db)
 
 	print("── S0 常量与 ROM 回调面")
 	var kp: Dictionary = KM.KongMingPhase

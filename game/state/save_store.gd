@@ -151,6 +151,7 @@ static func _to_dict(state) -> Dictionary:
 		"smokeFromTactic": _flag(state.smoke_from_tactic),
 		"reserve": _ints(state.reserve),
 		"issuedWeapons": _ints(state.issued_weapons),
+		"equipmentBag": _ints(state.equipment_bag),
 		"vacantSlots": vacant,
 		"sharedItemSlots": _ints(state.shared_item_slots),
 		"legacySearchMigrated": _flag(state.legacy_search_migrated),
@@ -282,6 +283,7 @@ static func _from_dict(d: Dictionary):
 		state.shared_item_slots = _zeros(0xC8)
 	if d.has("legacySearchMigrated"):
 		state.legacy_search_migrated = _flag(d["legacySearchMigrated"])
+	state.read_equipment_bag(d)
 	return state
 
 

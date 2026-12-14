@@ -29,6 +29,9 @@ const SIMA_LINE_WAITS: Array = [1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 2, 2]
 
 ## BattleMusicForPresentation 经 _RtCall 调入，默认 -1）。
 static func battle_music_for_presentation(app) -> int:
+	# 战斗对象在结算结束前仍要绘制，胜利曲和升级曲播完后不再续播战斗曲。
+	if app.battle_controller != null and app.battle_controller.presentation.victory_announced:
+		return -1
 	return app.sima_music if app.sima_music_held \
 			else BattleOpeningRules.music_id(app.battle_id, app.battle.enemies[0].id)
 
@@ -154,7 +157,8 @@ static func update_special_battle(app, delta_time: float) -> bool:
 static func tick_sima_frames(app, delta_time: float, newly_pressed: int) -> void:
 	if app.sima_phase == SimaPhase.COUNTERSPELL:
 		app.sima_pending_presses |= newly_pressed
-	app.sima_frame_accumulator += minf(0.25, delta_time)
+	# 反计的 256 帧窗口和台词等待都按 60 Hz 计时，不能把一秒内的方向键合成一次输入。
+	app.sima_frame_accumulator += minf(0.25, delta_time) * 60.0
 	while app.sima_script_active and app.mode != ScreenMode.TRANSITION \
 			and app.sima_frame_accumulator >= 1:
 		app.sima_frame_accumulator -= 1.0

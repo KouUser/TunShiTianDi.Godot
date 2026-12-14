@@ -106,6 +106,16 @@ func enter_scene(state, runtime) -> void:
 		deployed_one_time_lines[npc.slot] = dialogue[1]
 	runtime.apply_npc_deployment_changes(actors, state)
 	runtime.apply_npc_scripted_changes(actors, state)
+	if place == PlaceMap.LOU_SANG_PLACE or place in WorldVisualRules.ISLAND_TOWNS:
+		for actor in actors:
+			if not database.on_land_bank(place, actor.x, actor.y, state.map_variants):
+				continue
+			var taken := func(cell: Vector2i) -> bool: return occupied(actor, state, cell.x, cell.y)
+			var dest := WorldNavigation.inland(database, state, Vector2i(actor.x, actor.y), taken)
+			actor.x = dest.x
+			actor.y = dest.y
+			actor.previous_x = dest.x
+			actor.previous_y = dest.y
 
 
 func definition(actor):

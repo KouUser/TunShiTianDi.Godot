@@ -30,6 +30,7 @@ func attach_display(display: Sprite2D) -> void:
 
 func bind_ground(texture: Texture2D) -> void:
 	landscape.set_shader_parameter("map_tex", texture)
+	atmosphere.particles.set_shader_parameter("field_light", canvas.light_map.get_texture())
 	landscape.set_shader_parameter("cloud_noise", CLOUD_NOISE)
 
 
@@ -64,7 +65,7 @@ func sync_tiles(cells: Dictionary[Vector2i, Vector3i], blocks: Dictionary[Vector
 	canvas.build_relief(layout, blocks, _base, landscape, focus)
 	lighting.configure(layout, _base, area, blocks, landscape)
 	var cell := Vector2i(state.x, ViewportRules.encoded_tile_y_to_continuous_tile_y(state.y))
-	atmosphere.field(layout, blocks, cell)
+	atmosphere.field(layout, blocks, cell, lighting.mood)
 	landscape.set_shader_parameter("beam_strength", atmosphere.beam_strength())
 	# 大地图和城镇（含楼桑村）共用日照。雪越密，地面接收到的直射光越少。
 	var sunlight := 0.0
@@ -90,7 +91,7 @@ func _sync_layers(cells: Dictionary[Vector2i, Vector3i], area: Rect2i, shared: R
 	pixels.resize(extent.x * extent.y)
 	for cell in cells:
 		var index := cell - area.position * 2
-		pixels[index.y * extent.x + index.x] = 255 if cells[cell].z else 128
+		pixels[index.y * extent.x + index.x] = 255 if cells[cell].z > 0 else 128
 	var mask := Image.create_from_data(extent.x, extent.y, false, Image.FORMAT_R8, pixels)
 	if _map_cells == null or _map_cells.get_size() != Vector2(extent):
 		_map_cells = ImageTexture.create_from_image(mask)
@@ -129,7 +130,8 @@ func _change_place(layout: PlaceTerrain, revision: int) -> void:
 func _scatter_petals(page: TerrainPage) -> void:
 	var blossoms := PackedVector2Array()
 	for i in page.baked.size():
-		if page.baked[i] == 0x37 and i % 3 == 1:
+		if page.baked[i] == 0x37 and i % 3 == 1 \
+				and not WorldVisualRules.land_bank_at(_place, page.baked, i, page.bounds.size.x):
 			var cell := Vector2(i % page.bounds.size.x, i / page.bounds.size.x)
 			blossoms.append(cell + Vector2(0.5, 0.7))
 	canvas.scatter(blossoms)

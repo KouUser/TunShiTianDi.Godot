@@ -257,11 +257,11 @@ static func read_inventory(state) -> Array:
 		var member = state.member_at_physical_slot(slot)
 		var inventory = null
 		if member != null:
-			inventory = member.inventory + member.equipment_bag
+			inventory = member.inventory
 		else:
 			for vacant in state.vacant_slots:
 				if vacant.physical_slot == slot:
-					inventory = vacant.inventory + vacant.equipment_bag
+					inventory = vacant.inventory
 					break
 		if inventory != null:
 			for i in inventory.size():
@@ -329,9 +329,9 @@ func _run_case(test: Dictionary) -> void:
 	fixture.food = before_food
 	fixture.random_seed = pack(before_random)
 	fixture.legacy_search_migrated = true
+	fixture.equipment_bag.clear()
 	for member in fixture.party:
 		member.inventory.clear()
-		member.equipment_bag.clear()
 		member.weapon = 0
 		member.armor = 0
 		member.helmet = 0
@@ -433,6 +433,14 @@ func _run_case(test: Dictionary) -> void:
 	if hidden_slot >= 0:
 		check_result(fixture.flag(CHEST.hidden_flag_key(hidden_slot)) == (expected_hidden_flag != 0),
 			case_name + "6680 marker matches source CPU")
+	# 旧版寻宝记录将装备写进受领者的八格里，现按实物数量对比全队装备。
+	var gear := []
+	for at in 56:
+		var id := _int(expected_inventory[at])
+		if FieldInventoryRules.equipment_group(id) >= 0:
+			gear.append(id)
+			expected_inventory[at] = 0
+	check_result(fixture.equipment_bag == gear, case_name + " team equipment matches", str(fixture.equipment_bag))
 	check_result(equal(read_inventory(fixture), expected_inventory),
 		case_name + " awarded items and remaining inventory match",
 		str(read_inventory(fixture)))
@@ -443,7 +451,7 @@ func _run_case(test: Dictionary) -> void:
 	var loaded: Array = store.try_load(1)
 	var saved_ok: bool = loaded[0]
 	var loaded_state = loaded[1]
-	check_result(saved_ok and equal(read_inventory(loaded_state), read_inventory(fixture)) \
+	check_result(saved_ok and loaded_state.equipment_bag == fixture.equipment_bag and equal(read_inventory(loaded_state), read_inventory(fixture)) \
 			and CHEST.opened_mask(loaded_state, place) == expected_box_flags,
 		case_name + " save roundtrip preserves exact discovery and inventory",
 		String(loaded[2]) if loaded.size() > 2 else "")

@@ -1,9 +1,9 @@
 ## 城池制图。门和桥定位主街，徐州城的门楼、民居、墙体和石路组合保持原始像素比例。
 extends RefCounted
 
-const EXTERIOR := [0x3a, 0xb9, 0xba]
-const WALLS := [0x38, 0x39, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x42, 0x4d, 0x50,
-		0x55, 0x5e, 0x5f, 0xae, 0xaf, 0xb4]
+const EXTERIOR := WorldVisualRules.TOWN_EXTERIOR
+const WALLS := WorldVisualRules.TOWN_WALLS
+const Art := preload("res://tools/town_art.gd")
 const DOORS := [0x31, 0x35, 0x36, 0xc3]
 const BRIDGES := [0x7d, 0x9d, 0xb0, 0xb1, 0xb2]
 const PARTS := "res://tools/map_parts/city.json"
@@ -206,18 +206,14 @@ func draw_wells(p) -> void:
 	if not p.ids.has(0x43):
 		return
 	var well: Image = p.motif(0x0f, "2d")
-	const START := [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 3, 5]
-	const END := [4, 7, 8, 8, 11, 12, 13, 13, 13, 13, 14, 16, 16, 16, 15, 12]
 	for i in p.ids.size():
 		if p.ids[i] != 0x43:
 			continue
 		var cell := Vector2i(i % p.size.x, i / p.size.x)
 		var dest := cell * 16
-		# 紧靠下一排瓦檐时把井架往后让三个像素，井底仍在原来的阻挡格内。
-		if p.at(cell.x, cell.y + 1) in [0x21, 0x24, 0x4f] and p.at(cell.x, cell.y - 1) == 0x69:
-			dest.y -= 3
+		dest.y -= WorldVisualRules.well_lift(p.ids, i, p.size.x)
 		for row in 16:
-			var src := Rect2i(START[row], row, END[row] - START[row], 1)
+			var src := Rect2i(Art.WELL_LEFT[row], row, Art.WELL_END[row] - Art.WELL_LEFT[row], 1)
 			p.canvas.blit_rect(well, src, dest + src.position)
 
 
@@ -361,7 +357,7 @@ func wall(p, pos: Vector2i) -> void:
 	var y := pos.y
 	var v: int = p.at(x, y)
 	solid[pos] = true
-	var side := v in [0x39, 0x3b, 0x55, 0xae, 0xaf, 0xb4]
+	var side := v in WorldVisualRules.TOWN_SIDE_WALLS
 	# 徐州两侧直墙为 06；04、05 是城门两边的收边石，不是直墙。
 	if side:
 		p.stamp(x, y, 2, "06")
@@ -376,13 +372,12 @@ func wall(p, pos: Vector2i) -> void:
 			p.stamp(x, y - 1, 2, "06")
 			solid[pos + Vector2i.UP] = true
 		return
-	var cap_y := y
-	if p.at(x, y - 1) in EXTERIOR:
-		cap_y = y - 1
-	elif p.at(x, y + 1) not in EXTERIOR:
+	var extension := WorldVisualRules.rampart_extension(v, p.at(x, y - 1), p.at(x, y + 1))
+	if extension == 0:
 		p.stamp(x, y, 2, face)
 		foundations[pos] = true
 		return
+	var cap_y := y + mini(extension, 0)
 	p.stamp(x, cap_y, 2, cap + "/" + face)
 	solid[Vector2i(x, cap_y)] = true
 	solid[Vector2i(x, cap_y + 1)] = true
@@ -402,8 +397,8 @@ func wall(p, pos: Vector2i) -> void:
 func house(p, pos: Vector2i) -> void:
 	var x := pos.x
 	var y := pos.y
-	var n: int = p.span(x + 1, y, [0x21, 0x25, 0xc4])
-	if n < 1 or p.at(x + n + 1, y) not in [0x22, 0x26, 0xbf]:
+	var n: int = p.span(x + 1, y, WorldVisualRules.HOUSE_SPAN)
+	if n < 1 or p.at(x + n + 1, y) not in WorldVisualRules.HOUSE_END:
 		return
 	var traditional: bool = p.at(x, y) == 0x4f
 	houses[pos] = n + 2
@@ -587,12 +582,40 @@ func palace(p, pos: Vector2i) -> void:
 			roads[point] = true
 		if not island and part in ["70", "43"]:
 			var below := point + Vector2i.DOWN
-			if p.at(below.x, below.y) in [0x69, 0x8b, 0x8d] and not roads.has(below):
+			if p.at(below.x, below.y) in [0x69, 0x8b, 0x8d, 0x2f] and not roads.has(below):
 				yards[below] = "1c"
 		p.stamp(point.x, point.y, 2, part)
 		if dx in [0, 7]:
 			palace_yard_edge(p, point, dx, part)
 		solid[point] = true
+	if style == "grove":
+		garden_edges(p, left)
+
+
+# 宫苑紧邻河道或树丛时，院外没有一格空地可以铺过渡。
+# 从二代院沿只取草色，合在院内黄土上，石灯、树冠、檐影和铺路石不动。
+func garden_edges(p, left: Vector2i) -> void:
+	var grass := [PaletteDisplay.color(0x29).to_rgba32(), PaletteDisplay.color(0x19).to_rgba32()]
+	var soil := PaletteDisplay.color(0x27).to_rgba32()
+	var top := 0 if p.place == 99 else -1
+	for dx in [0, 7]:
+		for dy in range(top, 5):
+			var cell := left + Vector2i(dx, dy)
+			var outside := cell + (Vector2i.LEFT if dx == 0 else Vector2i.RIGHT)
+			if p.at(outside.x, outside.y) not in [0x40, 0x2f] or roads.has(cell):
+				continue
+			var edge := "6c" if dx == 0 else "49"
+			if dy == top:
+				edge = "63" if dx == 0 else "48"
+			elif dy == 4:
+				edge = "6b" if dx == 0 else "40"
+			var fringe: Image = p.motif(2, edge)
+			for y in 16:
+				for x in 16:
+					var pixel := fringe.get_pixel(x, y)
+					var pos := cell * 16 + Vector2i(x, y)
+					if pixel.to_rgba32() in grass and p.canvas.get_pixelv(pos).to_rgba32() == soil:
+						p.canvas.set_pixelv(pos, pixel)
 
 
 # 石灯、檐影和院树也带整格黄土，露在草地或雪地旁时一并收边。

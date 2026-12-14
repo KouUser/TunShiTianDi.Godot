@@ -1,62 +1,107 @@
 #include "res://game/world/hd2d/light_noise.gdshaderinc"
 
 uniform sampler2D panorama : source_color, filter_nearest, repeat_disable;
+uniform sampler2D panorama_motion : filter_nearest, repeat_disable;
+// 与地面云影分开计时，窗口自检可单独定格远景。
+uniform float scenery_seconds = -1.0;
 uniform vec2 span;
-uniform vec2 trim;
 uniform int terrain;
 uniform float horizon;
+
+float mirror_column(float x, float width) {
+	return width - abs(mod(x, 2.0 * width) - width);
+}
+
+// 只在天际线以上按整像素取样。每种地形在图集中依次存蒙版、云层、旗后底景。
+vec3 moving_scenery(vec2 pixel, float width, float seconds, vec3 base) {
+	int band = textureSize(panorama_motion, 0).y / 24;
+	ivec2 at = ivec2(pixel) + ivec2(0, terrain * 3 * band);
+	vec3 mask = texelFetch(panorama_motion, at, 0).rgb;
+	float t = scenery_seconds < 0.0 ? seconds : scenery_seconds;
+	if (terrain == 3 && pixel.y >= horizon - 16.0) {
+		// 远浪一同向岸边流动，各行只相差一像素左右，避免浪花被切碎。
+		float drift = t * (16.0 * width / 3600.0) + sin(pixel.y * 0.46 - t * TAU * 0.4);
+		int x = int(mod(pixel.x - round(drift), width));
+		return texelFetch(panorama, ivec2(x, int(pixel.y)), 0).rgb;
+	}
+	if (mask.g > 0.0) {
+		if (terrain == 0 || terrain == 2) {
+			// 一阵风依次经过草丛和树冠。越靠近根部，摆幅越小。
+			float gust = sin(t * TAU * 0.35 - pixel.x * 0.075 + pixel.y * 0.07);
+			gust += 0.32 * sin(t * TAU * 0.55 - pixel.x * 0.17);
+			int dx = int(round(gust * mask.g));
+			ivec2 delta = ivec2(dx, 0);
+			if (pixel.x + float(dx) > 0.0 && pixel.x + float(dx) < width &&
+					texelFetch(panorama_motion, at + delta, 0).g > 0.0) {
+				return texelFetch(panorama, ivec2(pixel) + delta, 0).rgb;
+			}
+		} else if (terrain == 7) {
+			// 岩壁亮棱上偶尔泛起一小片冷光，石柱保持静止。
+			float ripple = sin(pixel.x * 0.12 + pixel.y * 0.19 - t * TAU * 0.2);
+			return base + vec3(0.07, 0.14, 0.20) * smoothstep(0.88, 1.0, ripple);
+		} else {
+			// 旗面沿离杆距离逐渐起伏，尾端最多移动一格，大营旗最多两格。
+			float wave = sin(t * TAU * 0.8 - pixel.x * 0.048 - 2.4 * mask.g);
+			int dy = int(round(wave * mask.g * (terrain == 6 ? 2.0 : 1.0)));
+			ivec2 delta = ivec2(0, -dy);
+			if (texelFetch(panorama_motion, at + delta, 0).b > 0.5) {
+				return texelFetch(panorama, ivec2(pixel) + delta, 0).rgb;
+			}
+			if (mask.b > 0.5) base = texelFetch(panorama_motion, at + ivec2(0, 2 * band), 0).rgb;
+		}
+	}
+	if (mask.r > 0.5) {
+		int x = int(mirror_column(pixel.x - floor(t * (8.0 * width / 3600.0)), width));
+		return texelFetch(panorama_motion, ivec2(x, at.y + band), 0).rgb;
+	}
+	return base;
+}
 
 void battle_light(vec2 st, float clock_seconds, out vec3 albedo, out vec3 emission) {
 	vec2 p = floor(st * span * 16.0) + 0.5;
 	vec2 sheet = vec2(textureSize(panorama, 0));
 	float col = p.x + floor((sheet.x - span.x * 16.0) * 0.5);
-	float row = p.y + step(trim.x, p.y) * trim.y;
-	if (row > sheet.y) row = sheet.y - 8.0 + mod(row, 8.0);
-	float x = sheet.x - abs(mod(col, 2.0 * sheet.x) - sheet.x);
-	vec3 src = linear_color(texture(panorama, vec2(x, row) / sheet).rgb);
+	float row = p.y;
+	if (row > sheet.y) row = sheet.y - 8.0 + mod(row - sheet.y, 8.0);
+	vec2 pixel = vec2(mirror_column(col, sheet.x), row);
+	vec3 src = texture(panorama, pixel / sheet).rgb;
+	if (row < horizon) src = moving_scenery(pixel, sheet.x, clock_seconds, src);
+	src = linear_color(src);
 	// 树冠投下的光斑随风轻晃，地面的像素和阵位仍然固定。
 	vec2 canopy = p;
 	if (terrain == 2) {
 		canopy.x += 2.7 * sin(1.7 * clock_seconds - p.x * 0.043 + p.y * 0.015);
 	}
 	float dapple = noise2(canopy * vec2(0.033, 0.057));
-	float gap = smoothstep(0.34, 0.86, noise2(vec2(dot(p,vec2(0.023,0.014)),p.y * 0.005)));
-	float light = 0.66 + 0.37 * dapple + 0.39 * gap;
+	// 洞窟只留漫反射，避免室外的斜向光带穿过岩顶。
+	float light = 0.89 + 0.19 * dapple;
+	if (terrain != 7) {
+		float gap = smoothstep(0.34, 0.86, noise2(vec2(dot(p,vec2(0.023,0.014)),p.y * 0.005)));
+		light = 0.66 + 0.37 * dapple + 0.39 * gap;
+	}
+	// 全景已按部件上色。只计算入射光和反光，避免按单个通道重映射颜色。
 	vec3 color = src;
 	vec3 shine = vec3(0.0);
+	if (terrain == 3 && p.y >= horizon - 16.0 && p.y < horizon) {
+		float water = smoothstep(0.025, 0.14, src.b - src.r);
+		float glint = smoothstep(0.68, 0.94, noise2((p - vec2(clock_seconds * 9.0, 0.0)) * vec2(0.16, 0.8)));
+		shine = vec3(0.30, 0.56, 0.76) * glint * water * src.g;
+	}
 	if (p.y < horizon) {
-		if (src.g > 0.13 && src.r < src.g * 0.55 && src.b < 0.02) {
-			color = src.g > 0.52 ? vec3(0.295,0.557,0.072) : vec3(0.017,0.193,0.069);
+		if (terrain != 7) {
+			shine += vec3(0.026,0.035,0.044) * (1.0 - p.y / horizon);
 		}
-		if (terrain == 3) {
-			float glint = smoothstep(0.65,0.94,noise2((p - vec2(clock_seconds * 9.0, 0.0)) * vec2(0.16,0.8)));
-			color = mix(vec3(0.01,0.08,0.15),vec3(0.05,0.61,0.73),src.g);
-			shine = vec3(0.45,0.87,1.0) * glint * src.g;
-		} else if (terrain != 7) {
-			shine = vec3(0.095,0.12,0.13) * (1.0 - p.y / horizon);
-		}
-		color += vec3(0.01,0.008,0.017);
 	} else {
-		// 用原有的地面点阵区分亮暗，两侧阵列下的地面压低亮度，留出白字对比度。
-		float dots = max(src.b, min(src.g,src.r) * 0.85);
-		if (terrain == 0 || terrain == 2) {
-			color = mix(vec3(0.022,0.095,0.044), vec3(0.065,0.215,0.061), src.g);
-			if (terrain == 2) light *= 0.61 + 0.52 * dapple;
-		} else if (terrain == 7) {
-			color = mix(src * 0.97, vec3(0.075,0.079,0.125), 0.47);
-			shine = vec3(0.21,0.055,0.01) * pow(abs(st.x - 0.5)*2.0, 3.0) * gap;
-		} else {
-			color = mix(vec3(0.145,0.063,0.023),vec3(0.28,0.154,0.061),dots);
-			if (terrain == 3) color *= vec3(0.88,1.06,1.62);
-			if (terrain == 6) color *= vec3(1.15,0.86,0.72);
-		}
-		light *= 0.54 + 0.46 * smoothstep(0.0,14.0,p.y - horizon);
-		light *= 1.16 - 0.34 * smoothstep(0.0,0.30,abs(st.x - 0.5));
+		// 阵位下只留柔和的明暗变化，主体和白色兵力读数不受强光斑干扰。
+		// 用交界处的几行像素平滑切换光照，避免门扇和岸线中间出现水平亮度断层。
+		float ground_mix = smoothstep(0.0, 8.0, p.y - horizon);
+		light = mix(light, 0.94, ground_mix * (terrain == 2 ? 0.60 : 0.76));
+		light *= 1.0 - 0.22 * ground_mix * smoothstep(0.1, 0.32, abs(st.x - 0.5));
+		if (terrain == 7) color += vec3(0.018,0.014,0.016) * ground_mix;
 		if (cloud_strength > 0.0) {
 			vec2 ground = p - vec2(span.x * 8.0, horizon);
 			float shade = cloud_cover(ground, clock_seconds);
-			// 墙脚已有阴影，近处保留偏冷的天空散射光和地面点阵。
-			float weight = cloud_strength * smoothstep(0.0, 18.0, ground.y);
+			float weight = 0.48 * cloud_strength * smoothstep(0.0, 18.0, ground.y);
 			color *= cloud_light(shade, weight);
 		}
 	}

@@ -25,8 +25,6 @@ class ShopWindow extends RefCounted:
 	var template: int = 0
 	var gold: int = 0
 	var panel_ref = null
-	var sale_owner = null
-	var sale_indices: Array = []
 
 
 static func owns_shop(app, shop) -> bool:
@@ -225,7 +223,7 @@ static func shop_menu(app, shop, template: int, entries: Array, back: Callable,
 		panel.uses_wide_canvas = true
 		panel.actor_window_override = func(_current) -> Rect2i: return purchase.bounds(app.wide_canvas_width())
 		panel.content_draw = func(target, _painter, current: MenuPanel) -> void:
-			purchase.draw(app, target, current, template, shop.stock_selection, shop.recipient_id)
+			purchase.draw(app, target, current, template, shop.stock_selection)
 		return window
 	var window_ref: WeakRef = weakref(window)
 	panel.background_draw = func(target, painter) -> void:
@@ -239,8 +237,6 @@ static func shop_menu(app, shop, template: int, entries: Array, back: Callable,
 		var active: ShopWindow = window_ref.get_ref()
 		if active != null:
 			draw_shop_window(app, target, painter, active)
-			if app.mode == ScreenMode.MENU:
-				draw_sale_details(app, target, active)
 	return window
 
 
@@ -307,59 +303,71 @@ static func select_shop_stock(app, shop, item) -> void:
 			app.audio_player.effect(0x0C)
 		show_shop_stock(app, shop, "金钱不足。")
 		return
-	show_shop_recipients(app, shop, item)
+	if FieldInventoryRules.equipment_group(item.id) < 0:
+		show_shop_recipients(app, shop, item)
+		return
+	# 购买和穿戴分成两步。确认前不扣钱，买完不选人也能保存在大背包。
+	var amount: int = app.state.equipment_bag.count(item.id)
+	show_shop_feedback(app, "大背包已有%d件，花%d金买入？" % [amount, item.price & 0xFFFF])
+	shop_question(app, shop, buy_shop_item.bind(app, shop, item, null),
+			show_shop_stock.bind(app, shop, "请选择商品。"))
 
 
 static func show_shop_recipients(app, shop, item, feedback = null) -> void:
-	show_shop_feedback(app, feedback if feedback != null else item.name + "交给谁？")
+	var gear := FieldInventoryRules.equipment_group(item.id) >= 0
+	var prompt: String = "已入大背包，选择武将装备或取消。" if gear else item.name + "交给谁？"
+	show_shop_feedback(app, feedback if feedback != null else prompt)
 	var entries: Array = []
 	var selected: int = 0
 	for member in shop.purchase.members:
-		var recipient = member
 		if member.id == shop.recipient_id:
 			selected = entries.size()
-		var pick := func() -> void:
-			buy_shop_item(app, shop, item, recipient)
+		var pick := equip_purchase.bind(app, shop, item, member) if gear else buy_shop_item.bind(app, shop, item, member)
 		entries.append(MenuEntry.new(str(GameMenus.field_name(app, member)), pick))
-	var back := func() -> void:
-		show_shop_stock(app, shop, "请选择商品。")
+	var back := show_shop_stock.bind(app, shop, item.name + "已留在大背包。" if gear else "请选择商品。")
 	shop_menu(app, shop, 0x0C, entries, back, selected)
 
 
 static func buy_shop_item(app, shop, item, recipient) -> void:
-	if not owns_shop(app, shop) or app.state.member_at_physical_slot(recipient.physical_slot) != recipient:
+	if not owns_shop(app, shop):
 		return
-	shop.recipient_id = recipient.id
-	var name: String = app.database.character(recipient.id).name
+	var gear := FieldInventoryRules.equipment_group(item.id) >= 0
+	if not gear and (recipient == null or app.state.member_at_physical_slot(recipient.physical_slot) != recipient):
+		return
 	var price: int = item.price & 0xFFFF
 	if (app.state.gold & 0xFFFFFF) < price:
 		if app.audio_player != null:
 			app.audio_player.effect(0x0C)
 		show_shop_stock(app, shop, "金钱不足。")
 		return
+	if gear:
+		app.state.give_item(item.id)
+		app.state.gold -= price
+		show_shop_recipients(app, shop, item)
+		return
+	shop.recipient_id = recipient.id
+	var name: String = app.database.character(recipient.id).name
 	if not recipient.add_item(item.id):
-		show_shop_recipients(app, shop, item, name + "的背包已满。")
+		show_shop_recipients(app, shop, item, name + "的道具已满。")
 		return
-	app.state.gold = ((app.state.gold & 0xFFFFFF) - price) & 0xFFFFFF
-	if FieldInventoryRules.equipment_group(item.id) >= 0:
-		if not recipient.can_equip(item.id):
-			show_shop_stock(app, shop, name + "无法装备" + item.name + "，已放入备用栏。")
-			return
-		# 已完成购买。确认只切换刚入袋的那一件，取消也保留商品。
-		var index: int = OfficerInventory.SPARES + recipient.equipment_bag.size() - 1
-		var store := func() -> void:
-			show_shop_stock(app, shop, name + "已将" + item.name + "放入备用栏。")
-		var equip := func() -> void:
-			if recipient.entry_id(index) != item.id or not recipient.toggle_equipment(index):
-				store.call()
-				return
-			if recipient.id == app.state.strategist_id:
-				app.recalculate_strategy_capacity()
-			show_shop_stock(app, shop, name + "装备了" + item.name + "。")
-		show_shop_feedback(app, name + "收下了" + item.name + "。是否立即装备？")
-		shop_question(app, shop, equip, store)
-		return
+	app.state.gold -= price
 	show_shop_stock(app, shop, name + "收下了" + item.name + "。")
+
+
+static func equip_purchase(app, shop, item, recipient) -> void:
+	if not owns_shop(app, shop) or app.state.member_at_physical_slot(recipient.physical_slot) != recipient:
+		return
+	shop.recipient_id = recipient.id
+	var name: String = app.database.character(recipient.id).name
+	var at: int = app.state.equipment_bag.rfind(item.id)
+	if at < 0:
+		show_shop_stock(app, shop, "大背包中没有这件装备。")
+	elif not recipient.toggle_equipment(OfficerInventory.SPARES + at):
+		show_shop_recipients(app, shop, item, name + "无法装备，请换人或取消。")
+	else:
+		if recipient.id == app.state.strategist_id:
+			app.recalculate_strategy_capacity()
+		show_shop_stock(app, shop, name + "装备了" + item.name + "。")
 
 
 static func shop_question(app, shop, yes: Callable, no: Callable) -> void:
@@ -369,94 +377,99 @@ static func shop_question(app, shop, yes: Callable, no: Callable) -> void:
 	], no)
 
 
-static func show_shop_sellers(app, shop) -> void:
-	var ask := func() -> void:
-		refresh_shop_resources(app, shop)
-		var entries: Array = []
-		for member in GameMenus.field_members(app):
-			var seller = member
-			var pick := func() -> void: select_shop_seller(app, shop, seller)
-			entries.append(MenuEntry.new(str(GameMenus.field_name(app, member)), pick))
-		var back := func() -> void: finish_shop(app, shop, 0x048)
-		shop_menu(app, shop, 0x03, entries, back)
-	shop_text(app, shop, 0x04F, ask)
+static func show_shop_sellers(app, shop, feedback: String = "", selection: int = 0) -> void:
+	shop.windows.clear()
+	shop.purchase = null
+	show_shop_feedback(app, feedback if feedback != "" else "出售道具还是装备？")
+	var back := show_shop_services.bind(app, shop) if shop.supplies else finish_shop.bind(app, shop, 0x048)
+	shop_menu(app, shop, 0x1C, [
+		MenuEntry.new("道具", _show_sale_list.bind(app, shop, false)),
+		MenuEntry.new("装备", _show_sale_list.bind(app, shop, true)),
+	], back, selection)
 
 
 static func select_shop_seller(app, shop, seller) -> void:
-	if not owns_shop(app, shop):
-		return
-	if seller.item_indices().is_empty() and seller.gear_indices().is_empty():
-		if app.audio_player != null:
-			app.audio_player.effect(0x0C)
-		var context := RomTextContext.new()
-		context.actor_id = seller.id
-		var retry := func() -> void:
-			show_shop_sellers(app, shop)
-		shop_text(app, shop, 0x051, retry, true,
-			DialogueWaitRules.DialogueWait.HELD_AB_WITH_DELAY, context)
-		return
 	show_shop_sale_items(app, shop, seller)
 
 
-static func show_shop_sale_items(app, shop, seller) -> void:
-	var ask := func() -> void:
-		var entries: Array = []
-		var indices: Array = seller.item_indices() + seller.gear_indices()
-		for index in indices:
-			var chosen: int = index
-			var pick := func() -> void: quote_shop_sale(app, shop, seller, chosen)
-			entries.append(MenuEntry.new(FieldMenuView.entry_label(app.database, seller, index), pick))
-		var back := func() -> void: finish_shop(app, shop, 0x048)
-		var sale = shop_menu(app, shop, 0x06, entries, back)
-		if sale != null:
-			sale.sale_owner = seller
-			sale.sale_indices = indices
-	shop_text(app, shop, 0x050, ask)
+static func show_shop_sale_items(app, shop, seller, selection: int = -1, feedback: String = "") -> void:
+	_show_sale_list(app, shop, seller == null, selection, feedback, seller)
+
+
+## 装备只列全队备用品。道具按持有人分行，同名道具也只扣所选武将的一件。
+static func _show_sale_list(app, shop, gear: bool, selection: int = -1, feedback: String = "", seller = null) -> void:
+	if not owns_shop(app, shop):
+		return
+	var entries := []
+	var view := ShopPurchaseView.new([], [])
+	view.sale_title = "装备" if gear else "道具"
+	if gear:
+		var quantities := {}
+		for id in app.state.equipment_bag:
+			quantities[id] = quantities.get(id, 0) + 1
+		for id in quantities:
+			var item = app.database.item(id)
+			if item == null:
+				continue
+			view.items.append(item)
+			view.sale_counts.append(quantities[id])
+			entries.append(MenuEntry.new(item.name, quote_shop_sale.bind(app, shop, null, id)))
+	else:
+		for member in GameMenus.field_members(app):
+			for at in member.item_indices():
+				var item = app.database.item(member.entry_id(at))
+				if item == null:
+					continue
+				if selection < 0 and member == seller:
+					selection = entries.size()
+				view.items.append(item)
+				view.sale_counts.append(member.quantity(item.id))
+				view.members.append(member)
+				entries.append(MenuEntry.new(item.name, quote_shop_sale.bind(app, shop, member, at)))
+	if entries.is_empty():
+		show_shop_sellers(app, shop, feedback + "没有可出售的%s。" % view.sale_title, int(gear))
+		return
+	shop.windows.clear()
+	shop.purchase = view
+	var back := show_shop_sellers.bind(app, shop, "", int(gear))
+	show_shop_feedback(app, feedback if feedback != "" else "请选择出售的%s。" % view.sale_title)
+	shop_menu(app, shop, 0x06, entries, back, selection)
 
 
 static func quote_shop_sale(app, shop, seller, index: int) -> void:
-	if not owns_shop(app, shop) or app.state.member_at_physical_slot(seller.physical_slot) != seller:
+	if not owns_shop(app, shop) or shop.purchase == null or shop.purchase.sale_title == "":
 		return
-	var stored: int = seller.entry_id(index)
-	var id: int = OfficerLoot.inventory_id(stored)
-	if id < 0x28:
-		var back := func() -> void: show_shop_sale_items(app, shop, seller)
-		shop_text(app, shop, 0x064, back, true,
-			DialogueWaitRules.DialogueWait.HELD_AB_WITH_DELAY)
+	var gear := seller == null
+	var row: int = app.menu.selection
+	var item = shop.purchase.items[row]
+	var id: int = item.id
+	if gear:
+		if index != id or not app.state.equipment_bag.has(id):
+			show_shop_sale_items(app, shop, seller, row)
+			return
+	elif shop.purchase.members[row] != seller or index < 0 or index >= OfficerInventory.WORN \
+			or app.state.member_at_physical_slot(seller.physical_slot) != seller or seller.entry_id(index) != id:
+		show_shop_sale_items(app, shop, seller, row)
 		return
-	var item = app.database.item(id)
-	if item == null:
-		push_error("Unknown source sale item " + ("%02X" % id))
+	var quote := ShopPurchaseView.sale_price(item)
+	if quote <= 0:
+		show_shop_sale_items(app, shop, seller, row, "店家不收购" + item.name + "。")
 		return
-	var expected: int = seller.entry_raw(index)
-	var quote: int = ((item.price & 0xFFFF) * 0xC0) >> 8
 	app.current_item = id
-	var context := RomTextContext.new()
-	context.actor_id = seller.id
-	context.item_id = id
-	context.amount = quote
-	context.price = quote
+	shop.purchase.sale_row = row
 	var yes := func() -> void:
-		if not owns_shop(app, shop) or app.state.member_at_physical_slot(seller.physical_slot) != seller:
+		var sold := false
+		if gear:
+			sold = app.state.take_spare(id)
+		elif app.state.member_at_physical_slot(seller.physical_slot) == seller:
+			sold = app.state.remove_physical_item_at(seller.physical_slot, index, id)
+		if not sold:
+			show_shop_sale_items(app, shop, seller, row, "物品已变动，请重新选择。")
 			return
-		#8F35 pays out, removes the exact physical slot, then D5FE/8D70.
-		#The source never chooses another owner's identical item.
-		if not app.state.remove_physical_item_at(seller.physical_slot, index, expected):
-			return
-		app.state.gold = ((app.state.gold & 0xFFFFFF) + quote) & 0xFFFFFF
-		refresh_shop_resources(app, shop)
-		shop_sale_again(app, shop, 0x053)
-	var no := func() -> void: shop_sale_again(app, shop, 0x054)
-	var ask := func() -> void: shop_question(app, shop, yes, no)
-	shop_text(app, shop, 0x052, ask, true,
-		DialogueWaitRules.DialogueWait.AUTOMATIC, context)
-
-
-static func shop_sale_again(app, shop, id: int) -> void:
-	var again := func() -> void: show_shop_sellers(app, shop)
-	var done := func() -> void: finish_shop(app, shop, 0x055)
-	var ask := func() -> void: shop_question(app, shop, again, done)
-	shop_text(app, shop, id, ask)
+		app.state.gold = mini(0xFFFFFF, app.state.gold + quote)
+		show_shop_sale_items(app, shop, seller, row, "售出%s，获得%d金。" % [item.name, quote])
+	show_shop_feedback(app, "以%d金卖出一件%s？" % [quote, item.name])
+	shop_question(app, shop, yes, show_shop_sale_items.bind(app, shop, seller, row))
 
 
 static func open_food_shop(app) -> void:
@@ -492,39 +505,6 @@ static func buy_shop_food(app, shop, selection: int) -> void:
 	app.state.gold = ((app.state.gold & 0xFFFFFF) - cost) & 0xFFFFFF
 	app.state.food = ((app.state.food & 0xFFFFFF) + amount) & 0xFFFFFF
 	show_food_stock(app, shop, "已买入" + str(amount) + "兵粮。")
-
-
-static func draw_sale_details(app, target, window) -> void:
-	var at: int = window.panel_ref.selection
-	if window.sale_owner == null or at < 0 or at >= window.sale_indices.size():
-		return
-	var index: int = window.sale_indices[at]
-	var owner = window.sale_owner
-	var item = app.database.item(owner.entry_id(index))
-	if item == null:
-		return
-	var group := FieldInventoryRules.equipment_group(item.id)
-	var first: String = item.name + "　" + ItemDetails.gear_power(item)
-	var second := ItemDetails.weapon_effect(item)
-	if group == 0:
-		first = WeaponRules.item_label(item.id) + "类　" + first
-	if group < 0:
-		first = " ".join(ItemDetails.effects(item.id))
-	elif owner.worn_entry(index) and group < 4:
-		var before := BattleLoadout.equipment_totals(app.database, owner)
-		var after := BattleLoadout.equipment_totals(app.database, owner, group, 0)
-		second = "卸下后 攻击%d(%s) 防御%d(%s)" % [after.x, ItemDetails.change_label(after.x - before.x),
-				after.y, ItemDetails.change_label(after.y - before.y)]
-	var lines := [first] if second == "" else [first, second]
-	var box := Rect2i(1, 181 - 8 - lines.size() * 14, 254, 8 + lines.size() * 14)
-	if box.position.y < window.panel_ref.y + window.panel_ref.height:
-		lines = [first + "  " + second]
-		box = Rect2i(1, 160, 254, 22)
-	UiSkin.frame(target, box)
-	for i in lines.size():
-		var size := mini(10, 238 / maxi(1, lines[i].length()))
-		UiSkin.text(target, lines[i], box.position.x + 8, box.position.y + 4 + i * 14, 238, 14,
-				size, null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 
 
 static func draw_shop_window(app, target, painter, window) -> void:

@@ -5,8 +5,8 @@ const BANKS := [0x00, 0x02, 0x04, 0x06, 0x07, 0x09, 0x0b, 0x0d, 0x11, 0x13, 0x4f
 const LIBRARY := "res://tools/map_parts/scenery.png"
 const Terrain := preload("res://tools/fc2_terrain.gd")
 const WOODS := [0x06, 0x39]
-const HOMES := [0x24, 0x4f, 0xbe]
-const PATHS := [0x68, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f, 0x70, 0x71, 0x72, 0x7b]
+const HOMES := WorldVisualRules.HOUSE_START
+const PATHS := WorldVisualRules.TOWN_PATHS
 const LAWNS := [0x3a, 0x69, 0xc6, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78,
 	0x79, 0x7a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f]
 const CAVE_STONE := HdTerrain.CAVE_STONE
@@ -185,6 +185,8 @@ func town() -> void:
 		village()
 	else:
 		settlements.compose(self)
+	if category == 5:
+		Terrain.grouped_trees(self)
 
 
 # 二代绵竹关、巴关火烧后的 4F 图页。保留一代四座城门、两处能进的屋子和护城河。
@@ -286,7 +288,7 @@ func village() -> void:
 	for y in [15, 16]:
 		ids[y * size.x + 22] = 0x24
 	surface(LAWNS + PATHS + [0x2f, 0x37, 0x7d], 0x0f, "1819/1918")
-	banks.village_banks(self)
+	var bank_cells := banks.village_banks(self)
 	for pos in [Vector2i(6, 9), Vector2i(7, 12), Vector2i(16, 8), Vector2i(22, 5),
 			Vector2i(26, 12), Vector2i(23, 12), Vector2i(26, 22)]:
 		if at(pos.x, pos.y) == 0x69 and at(pos.x + 1, pos.y) == 0x69 \
@@ -304,8 +306,8 @@ func village() -> void:
 		var shade := motif(0x0f, "575f5f5f56").duplicate() as Image
 		Terrain.clear_ground(shade, 0x17)
 		canvas.blend_rect(shade, Rect2i(0, 0, 80, 8), Vector2i(origin.x, door.y + 1) * 16)
-	Terrain.grove(self, [0x2f], motif(0x0f, "07"), 0x17)
-	Terrain.grove(self, [0x37], motif(0x28, "07"), 0x17)
+	Terrain.grove(self, [0x2f], motif(0x0f, "07"), 0x17, bank_cells)
+	Terrain.grove(self, [0x37], motif(0x28, "07"), 0x17, bank_cells)
 	ids = blocks
 
 

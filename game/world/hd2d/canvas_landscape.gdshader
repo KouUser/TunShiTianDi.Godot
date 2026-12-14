@@ -13,12 +13,24 @@ uniform vec4 lamps[16];
 uniform vec3 lamp_colors[16];
 
 // 沿日光反向采样，树冠、屋檐的投影朝底座收拢，山石的投影则贴近地面。
-float occlusion(vec2 point, vec2 extent, float receiver, float distance) {
+float occlusion(vec2 point, vec2 extent, float receiver, float distance, inout float contact) {
 	vec2 pos = point - vec2(0.756, overworld ? 0.44 : 0.71) * distance;
 	vec4 cell = texture(relief, pos / extent);
 	if (cell.a == 0.0) return 0.0;
 	int kind = int(round(cell.r * 255.0));
+	// 殿柱、鼎和卧榻已经烘焙投影，保留高度受光，避免再叠一层偏移的软影。
+	if (kind == PILLAR || kind == HALL_PROP) return 0.0;
 	float h = height_at(cell, pos.y);
+	if (kind == CHEST) {
+		// 箱脚离格边 1 像素。按到箱脚的距离渐淡，避免按采样步长留下阶梯状色带。
+		if (receiver > 0.0 || distance > 0.7) return 0.0;
+		vec2 edge = max((point - floor(pos)) * 16.0 - vec2(15.0), vec2(0.0));
+		float reach = length(edge * vec2(0.9, 1.08));
+		float shade = 1.0 - smoothstep(1.5, 5.4 + 2.8 * h, reach);
+		// 火把、帐灯照亮的地面也要保留贴地的实影。
+		contact = max(contact, 0.79 * shade);
+		return shade;
+	}
 	if (kind == RIDGE) h = 0.26 + min(h, 1.0) * 0.16;
 	else if (kind == LEAVES && overworld) h = 0.16 + 0.23 * h;
 	else if (kind == LEAVES) {
@@ -29,7 +41,6 @@ float occlusion(vec2 point, vec2 extent, float receiver, float distance) {
 	else if (kind == STONE) h = mood == CAVERN ? 0.28 : 0.08;
 	else if (kind == RAMPART) h = 0.36;
 	else if (kind == FURNITURE) h *= 0.55;
-	else if (kind == PILLAR) h *= 0.56;
 	else if (kind == ROOF || kind == WALL || kind == CANVAS) h *= 0.8;
 	return smoothstep(-0.10, 0.19, h - receiver - distance);
 }
@@ -48,12 +59,13 @@ void fragment() {
 	vec3 color, glow;
 	light_surface(st, p, map_color(st), kind, h, color, glow);
 
-	float shade = occlusion(cell, extent, h, 0.12);
-	shade = max(shade, occlusion(cell, extent, h, 0.34));
-	shade = max(shade, occlusion(cell, extent, h, 0.67));
+	float contact = 0.0;
+	float shade = occlusion(cell, extent, h, 0.12, contact);
+	shade = max(shade, occlusion(cell, extent, h, 0.34, contact));
+	shade = max(shade, occlusion(cell, extent, h, 0.67, contact));
 	if (!overworld) {
-		shade = max(shade, occlusion(cell, extent, h, 0.94));
-		shade = max(shade, occlusion(cell, extent, h, 1.34));
+		shade = max(shade, occlusion(cell, extent, h, 0.94, contact));
+		shade = max(shade, occlusion(cell, extent, h, 1.34, contact));
 	}
 	float slope = kind == 0 ? 0.0 : sample_data.b * 8.0 - 4.0;
 	// 还原原来日照方向在南北坡面上的分量，避免垂直墙面和屋顶一样亮。
@@ -67,5 +79,5 @@ void fragment() {
 		lighting += lamp_colors[i] * (lamps[i].z * fade * fade / r2);
 	}
 	glow += sunbeams(st, span.x / span.y, seconds, false);
-	COLOR = vec4(film_color(color * lighting + glow), 1.0);
+	COLOR = vec4(film_color(color * lighting * (1.0 - contact) + glow), 1.0);
 }

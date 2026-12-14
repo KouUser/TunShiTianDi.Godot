@@ -104,7 +104,6 @@ class FakeApp extends RefCounted:
 	var roster_main_menu = null
 	var statistics_officer: int = 0
 	var statistics_reserve: bool = false
-	var statistics_lessons: bool = false
 	var statistics_back: Callable = Callable()
 	# ── 本体方法桩/转发 ──
 	var return_to_world_calls: int = 0
@@ -157,24 +156,25 @@ func _check_purchases(db) -> void:
 	app.menu.selection = 3
 	_check_shop_footer(app, description, "请选择商品")
 	app.menu.entries[3].selected.call()
-	var buy: Callable = app.menu.entries[1].selected
+	_check_shop_footer(app, description, "大背包已有")
+	app.menu.entries[1].selected.call()
+	_ok(app.state.gold == 5000 and app.state.equipment_bag.is_empty(), "取消购买不扣款不入袋")
+	app.menu.entries[3].selected.call()
+	var buy: Callable = app.menu.entries[0].selected
 	buy.call()
 	buy.call()
-	_check_shop_footer(app, description, "是否立即装备")
-	_ok(app.state.gold == 5000 - armor.price and recipient.armor == old_armor,
-		"购买只收一次款，确认换装前保留原装备")
-	app.menu.entries[0].selected.call()
-	_ok(recipient.armor == armor.id and recipient.equipment_bag.has(old_armor)
-			and app.menu.selection == 3, "确认后换装，旧甲入备用栏并回到原商品")
-	for cancel in [false, true]:
+	_check_shop_footer(app, description, "已入大背包")
+	_ok(app.state.gold == 5000 - armor.price and recipient.armor == old_armor
+			and app.state.equipment_bag == [armor.id], "购买只收一次款，无需指定持有人")
+	app.menu.entries[1].selected.call()
+	_ok(recipient.armor == armor.id and app.state.equipment_bag == [old_armor]
+			and app.menu.selection == 3, "立即穿戴，旧甲回到大背包并返回原商品")
+	for i in 2:
 		app.menu.entries[3].selected.call()
-		app.menu.entries[1].selected.call()
-		if cancel:
-			app.menu.back.call()
-		else:
-			app.menu.entries[1].selected.call()
-	_ok(recipient.equipment_bag.count(armor.id) == 2 and app.state.gold == 5000 - 3 * armor.price,
-		"选否和取消均保留新装备，且不重复扣款")
+		app.menu.entries[0].selected.call()
+		app.menu.back.call()
+	_ok(app.state.equipment_bag.count(armor.id) == 2 and app.state.gold == 5000 - 3 * armor.price,
+		"取消穿戴保留新装备，不重复扣款")
 	ShopsMod.open_shop(app, 5, true)
 	app.menu.entries[0].selected.call()
 	var medicine = app.shop_session.purchase.items[0]
@@ -183,6 +183,51 @@ func _check_purchases(db) -> void:
 	app.menu.entries[1].selected.call()
 	_ok(recipient.quantity(medicine.id) == 1 and app.menu.entries[0].menu_label == medicine.name,
 		"道具入包后直接回到商品列表")
+	# 从商品退回服务选择，出售只列全队备用，按原价四分之三逐件结算。
+	app.menu.back.call()
+	app.menu.entries[1].selected.call()
+	var options := []
+	for entry in app.menu.entries:
+		options.append(entry.menu_label)
+	_ok(app.dialogue.current == "出售道具还是装备？" and options == ["道具", "装备"],
+			"出售分类「%s」%s" % [app.dialogue.current, options])
+	app.menu.entries[1].selected.call()
+	_ok(app.menu.entries.size() == 2 and app.shop_session.purchase.sale_title == "装备"
+			and app.shop_session.purchase.sale_counts == [1, 2], "装备栏含备用防具，已穿戴同款不计入可售数量")
+	var before_sale: int = app.state.gold
+	app.menu.selection = 1
+	app.menu.entries[1].selected.call()
+	_check_shop_footer(app, description, "卖出一件")
+	app.menu.back.call()
+	_ok(app.state.gold == before_sale and app.state.equipment_bag.count(armor.id) == 2, "取消报价保留库存")
+	app.menu.entries[1].selected.call()
+	var sell: Callable = app.menu.entries[0].selected
+	sell.call()
+	sell.call()
+	_ok(app.state.gold == before_sale + ((armor.price * 3) >> 2) and app.state.equipment_bag.count(armor.id) == 1
+			and recipient.armor == armor.id, "售卖一次只扣一件，重复回调无效，身上同款保留")
+	app.menu.back.call()
+	_ok(app.menu.selection == 1, "从装备清单返回仍选中装备")
+	app.state.party[0].add_item(medicine.id)
+	recipient.add_item(medicine.id)
+	recipient.add_item(0x1D)
+	app.menu.entries[0].selected.call()
+	_ok(app.menu.entries.size() == 3 and app.shop_session.purchase.sale_counts == [1, 2, 1]
+			and app.shop_session.purchase.members == [app.state.party[0], recipient, recipient],
+			"直接列出道具，同款按持有人分行")
+	var cash: int = app.state.gold
+	app.menu.selection = 2
+	app.menu.entries[2].selected.call()
+	_ok(app.state.gold == cash and recipient.quantity(0x1D) == 1 and app.menu.entries.size() == 3, "剧情物品受保护")
+	app.menu.selection = 1
+	app.menu.entries[1].selected.call()
+	app.menu.entries[0].selected.call()
+	_ok(recipient.quantity(medicine.id) == 1 and app.state.party[0].quantity(medicine.id) == 1
+			and app.state.gold == cash + ((medicine.price * 3) >> 2), "道具只扣所选武将一件")
+	app.menu.back.call()
+	app.state.equipment_bag.clear()
+	app.menu.entries[1].selected.call()
+	_ok(app.dialogue.current == "没有可出售的装备。" and app.menu.selection == 1, "没有备用装备时简短提示并保留选择")
 	ShopsMod.cancel_shops(app)
 	app.menu = null
 
@@ -386,6 +431,8 @@ func _initialize() -> void:
 		var is_gear := FieldInventoryRules.equipment_group(target_item.id) >= 0
 		var before: int = recipient.equipment_bag.count(target_item.id) if is_gear else recipient.quantity(target_item.id)
 		ShopsMod.select_shop_stock(app2, session, target_item)
+		if is_gear:
+			app2.menu.entries[0].selected.call()
 		var recipient_menu = null
 		for window in session.windows:
 			if window.template == 0x0C:
@@ -402,8 +449,11 @@ func _initialize() -> void:
 		_ok(recip_labels == recip_expected and recip_expected.size() == 3,
 			"shop recipients == 3 field members, labels==FieldName, got=" + str(recip_labels))
 		var price: int = target_item.price & 0xFFFF
-		recipient_menu.entries[0].selected.call()  # → BuyOriginalShopItem(0xA8)
-		_ok(session.recipient_id == 0xA8, "shop recipient recorded")
+		if is_gear:
+			recipient_menu.back.call()
+		else:
+			recipient_menu.entries[0].selected.call()
+			_ok(session.recipient_id == 0xA8, "shop recipient recorded")
 		_ok(app2.state.gold == (50000 - price) & 0xFFFFFF,
 			"shop gold exact: %d - %d(&0xFFFF) &0xFFFFFF got=%d" % [50000, target_item.price, app2.state.gold])
 		var after: int = recipient.equipment_bag.count(target_item.id) if is_gear else recipient.quantity(target_item.id)
@@ -526,19 +576,14 @@ func _initialize() -> void:
 	var record_back := func() -> void:
 		back_box[0] += 1
 	SheetMod.show_officer_sheet(app3, view_id, true, record_back)
-	_ok(app3.mode == ScreenMode.STATISTICS and app3.statistics_lessons == false \
+	_ok(app3.mode == ScreenMode.STATISTICS and app3.statistics_officer == view_id \
 			and app3.menu == null and app3.dialogue == null,
 		"ShowOfficerSheet state reset")
 	SheetMod.update_officer_sheet(app3, app3.CONFIRM_BUTTON)
-	_ok(app3.statistics_lessons == true, "officer sheet Confirm toggles lessons")
 	SheetMod.update_officer_sheet(app3, FieldInputRules.DOWN)
-	_ok(app3.statistics_lessons == true, "officer sheet Down forces lessons")
 	SheetMod.update_officer_sheet(app3, FieldInputRules.UP)
-	_ok(app3.statistics_lessons == false, "officer sheet Up clears lessons")
-	SheetMod.update_officer_sheet(app3, app3.CONFIRM_BUTTON)  # 重开 lessons，测 Cancel 两段式
-	SheetMod.update_officer_sheet(app3, app3.CANCEL_BUTTON)
-	_ok(app3.statistics_lessons == false and back_box[0] == 0,
-		"officer sheet Cancel (lessons) clears first, no back")
+	_ok(app3.mode == ScreenMode.STATISTICS and app3.statistics_officer == view_id and back_box[0] == 0,
+		"属性和课程同页，确认和上下键不翻页")
 	SheetMod.update_officer_sheet(app3, app3.CANCEL_BUTTON)
 	_ok(back_box[0] == 1, "officer sheet Cancel invokes back")
 	SheetMod.update_officer_sheet(app3, FieldInputRules.LEFT)

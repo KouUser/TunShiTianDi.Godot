@@ -6,6 +6,10 @@ var scale: float = 1.0
 
 
 func _init(screen) -> void:
+	if GameDisplay.touch_enabled:
+		# 以安全区宽度铺开整页，长屏最多占用 216 行。
+		scale = minf(0.24, float(screen.canvas_width) / 1920.0)
+		return
 	var reference: float = float(GameDisplay.LOGICAL_HEIGHT) / 1080.0
 	var aspect: float = float(screen.canvas_width) / (1920.0 * reference)
 	scale = minf(reference * pow(aspect, 0.8), (float(screen.canvas_width) / 2.0 - 4.0) / 868.0)
@@ -36,29 +40,28 @@ var overview: Rect2i:
 	get: return centered(-160.0, 0.0, 1300.0, 900.0)
 
 
-# 右栏和左侧面板上下对齐，两个方向的框间距相同。
+# 右栏固定在主菜单的位置，切到紧凑的物品或装备页时也保持原有行距。
 const COLUMN_GAP := 24.0
 const SIDEBAR_LEFT := 490.0 + COLUMN_GAP
 const SIDEBAR_WIDTH := 810.0 - SIDEBAR_LEFT
 const COMMAND_HEIGHT := 560.0
 
 var commands: Rect2i:
+	get: return rect(SIDEBAR_LEFT, 450, SIDEBAR_WIDTH, COMMAND_HEIGHT)
+
+
+var level_badge: Rect2i:
 	get:
-		var area := rect(SIDEBAR_LEFT, 450, SIDEBAR_WIDTH, COMMAND_HEIGHT)
-		if inventory_body.has_area():
-			area.position.y = inventory_body.position.y
-			var height := inventory_details.end.y - area.position.y - pixels(COLUMN_GAP)
-			area.size.y = roundi(height * 7.0 / 11.0)
-		return area
+		var menu := commands
+		var inset := pixels(42)
+		return Rect2i(menu.position.x + inset, menu.end.y + pixels(COLUMN_GAP),
+				menu.size.x - 2 * inset, pixels(86))
 
 var resources: Rect2i:
 	get:
-		var area := rect(SIDEBAR_LEFT, 450 - COMMAND_HEIGHT - COLUMN_GAP,
-				SIDEBAR_WIDTH, 900 - COMMAND_HEIGHT - COLUMN_GAP)
-		if inventory_body.has_area():
-			area.position.y = commands.end.y + pixels(COLUMN_GAP)
-			area.end.y = inventory_details.end.y
-		return area
+		var menu := commands
+		var top := level_badge.get_center().y
+		return Rect2i(menu.position.x, top, menu.size.x, overview.end.y - top)
 
 
 var skill_details: Rect2i:
@@ -104,33 +107,43 @@ var inventory: Rect2i:
 
 var gear_officer: Rect2i
 var gear_face: Rect2i
-var spare_gear: Rect2i
-var worn_gear: Rect2i
+var gear_list: Rect2i
 var gear_stats: Rect2i
 var inventory_body: Rect2i
 var inventory_details: Rect2i
 
 
-## 物品和装备页共用单行说明框。按头像和列表行高确定总高度，右栏随之居中。
+## 只借用行内空隙，给方向键旁的文字留出位置。窄屏优先保留五位兵力的空间。
+func inventory_text_area(line: Rect2i) -> Rect2i:
+	if not GameDisplay.touch_enabled:
+		return line
+	var inset := clampi(GameDisplay.touch_pad_right + pixels(12) - line.position.x, 0, pixels(128))
+	return line.grow_individual(-inset, 0, 0, 0)
+
+
+func inventory_caption() -> Rect2i:
+	var pad := pixels(38)
+	return inventory_text_area(inventory_details.grow_individual(-pad, 0, -pad, 0))
+
+
+## 左侧与默认右栏共用顶边和底边。增加的高度用于装备行距和兵力条，头像保持原尺寸。
 func fit_inventory() -> void:
 	var area := overview
 	var gap := pixels(COLUMN_GAP)
-	var spare_width := maxi(56, pixels(318))
-	var worn_width := maxi(68, pixels(360))
-	var profile_width := area.size.x - spare_width - gap - worn_width
+	# 部位和换装选项复用同一列，不随库存数量改变头像区的宽度。
+	var list_width := pixels(702)
+	var profile_width := area.size.x - list_width
 	# 保持原头像上限，留出五位兵力和军师星号的空间。小窗改为上下排。
 	var face_size := mini(pixels(254), profile_width - pixels(104) - 46)
 	if face_size < 38 or profile_width < 102:
 		face_size = pixels(168)
-	var top := maxi(66, face_size + 2 * pixels(42))
-	var stats := maxi(30, pixels(166))
-	var footer := maxi(16, pixels(88))
-	var y := area.get_center().y - ((top + stats + footer + 2 * gap) >> 1)
-	gear_officer = Rect2i(area.position.x, y, profile_width + worn_width, top)
-	worn_gear = Rect2i(gear_officer.end.x - worn_width, y, worn_width, top)
-	spare_gear = Rect2i(area.end.x - spare_width, y, spare_width, top)
-	gear_stats = Rect2i(area.position.x, y + top + gap, area.size.x, stats)
-	inventory_body = Rect2i(area.position.x, y, area.size.x, gear_stats.end.y - y)
-	inventory_details = Rect2i(area.position.x, inventory_body.end.y + gap, area.size.x, footer)
-	var inset := pixels(34) if face_size < 38 else (top - face_size) >> 1
+	var top := commands.size.y
+	var footer := maxi(16, pixels(100))
+	var y := area.position.y
+	gear_officer = Rect2i(area.position.x, y, area.size.x, top)
+	gear_list = Rect2i(area.position.x + profile_width, y, list_width, top)
+	inventory_details = Rect2i(area.position.x, area.end.y - footer, area.size.x, footer)
+	inventory_body = area.grow_individual(0, 0, 0, -footer - gap)
+	gear_stats = inventory_body.grow_individual(0, -top - gap, 0, 0)
+	var inset := pixels(34 if face_size < 38 else 42)
 	gear_face = Rect2i(area.position.x + inset, y + inset, face_size, face_size)

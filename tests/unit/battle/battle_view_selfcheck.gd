@@ -77,8 +77,8 @@ func _initialize() -> void:
 	for cmd in totals_screen.commands:
 		if cmd.text != "":
 			texts.append(cmd.text)
-	_check(texts == ["等级", "12", "经验", "7001", "金钱", "502", "兵粮", "16777215"],
-			"战后结算显示等级、经验、金钱和兵粮")
+	_check(texts == ["历练", "12", "经验", "7001", "金钱", "502", "兵粮", "16777215"],
+			"战后结算显示历练、经验、金钱和兵粮")
 
 	# 帧 1：首命令相位（无全景，散阵读数列）。
 	var screen := PixelScreen.new()
@@ -129,23 +129,13 @@ func _initialize() -> void:
 		var panorama_screen := PixelScreen.new(1152, true)
 		panorama_screen.rasterize = false
 		BattleBackdrop.draw(panorama_screen, terrain)
-		# 检查三段横向拼接及每一段内的纵向接缝。山口分开绘制门拱、门槛和补齐的地面。
-		var is_pass := terrain == BattleBackdrop.BackdropTerrain.MOUNTAIN_PASS
-		var strips_ok := panorama_screen.commands.size() == (9 if is_pass else 3)
+		# 各地形都连续显示前 240 行。关隘的 24～35 行也有门楼，不能沿用旧图的跳行。
+		var strips_ok := panorama_screen.commands.size() == 3
 		var x := 0
-		var y := 0
 		for strip in panorama_screen.commands:
-			strips_ok = strips_ok and strip.x == x and strip.y == y and strip.height > 0
-			if is_pass:
-				match y:
-					0: strips_ok = strips_ok and strip.source_y == 0 and strip.height == 24
-					24: strips_ok = strips_ok and strip.source_y == 36 and strip.height == 204
-					228: strips_ok = strips_ok and strip.source_y % 8 == 0 and strip.height == 12
-					_: strips_ok = false
-			y += strip.height
-			if y == PixelScreen.HEIGHT:
-				x += strip.width
-				y = 0
+			strips_ok = strips_ok and strip.x == x and strip.y == 0 and strip.source_y == 0 \
+					and strip.height == PixelScreen.HEIGHT and strip.width > 0
+			x += strip.width
 			var tint: Color = strip.color
 			if terrain == BattleBackdrop.BackdropTerrain.CAVE:
 				strips_ok = strips_ok and tint == Color.WHITE
@@ -153,7 +143,7 @@ func _initialize() -> void:
 				strips_ok = strips_ok and tint == panorama_screen.commands[0].color \
 					and tint.r == tint.g and tint.g == tint.b and tint.a == 1.0 \
 					and tint.r > 0.0 and tint.r <= 0.61
-		_check(strips_ok and x == panorama_screen.canvas_width and y == 0,
+		_check(strips_ok and x == panorama_screen.canvas_width,
 				"全景亮度和拼接一致 " + BattleBackdrop.TERRAIN_NAMES[terrain])
 		panorama_screen.dispose()
 

@@ -66,11 +66,18 @@ var field_portrait_bounds:
 # Dialogue Panel's CanvasScaler matches width and height against 1920×1080 with a 0.2 height weight.
 static func field_scale(canvas_width: int) -> float:
 	canvas_width = GameDisplay.hud_width(canvas_width)
+	if GameDisplay.touch_enabled:
+		return minf(0.25, (canvas_width - 8.0) / 1400.0)
 	return GameDisplay.LOGICAL_HEIGHT / 1080.0 * pow(float(canvas_width) / (float(GameDisplay.LOGICAL_HEIGHT) * (1920.0 / 1080.0)), 0.8)
 
 static func field_profile(frame: Rect2i, scale: float) -> Rect2i:
 	var size := roundi(230.0 * scale)
 	return Rect2i(frame.position.x + roundi(35.0 * scale), frame.position.y - roundi(60.0 * scale), size, size)
+
+
+static func _body_size(scale: float) -> int:
+	var points := roundi(42.0 * scale)
+	return maxi(10, points) if GameDisplay.touch_enabled and GameplaySettings.pixel_font() else points
 
 static func field_frame(canvas_width: int) -> Rect2i:
 	canvas_width = GameDisplay.hud_width(canvas_width)
@@ -79,7 +86,7 @@ static func field_frame(canvas_width: int) -> Rect2i:
 	var height := roundi(240.0 * scale)
 	if GameplaySettings.pixel_font():
 		# 按完整一行预留 24 格带头像对白或 30 格旁白。逐字显示期间字号保持不变。
-		var advance := PixelUiFont.full_width(roundi(42.0 * scale))
+		var advance := PixelUiFont.full_width(_body_size(scale))
 		var portrait_line := roundi(295.0 * scale) + ceili(24 * advance)
 		var plain_line := roundi(35.0 * scale) + ceili(30 * advance)
 		var needed := maxi(portrait_line, plain_line) + roundi(45.0 * scale)
@@ -215,7 +222,7 @@ func draw(screen, art: RomArt, clock: float) -> void:
 	var line_height := roundi(FIELD_BODY_LINE_HEIGHT * scale)
 	if GameplaySettings.pixel_font():
 		line_height = maxi(10, line_height)
-	var font_size := roundi(42.0 * scale)
+	var font_size := _body_size(scale)
 	# 预留三行，短对白同样从首行开始。
 	var top := UiSkin.centered_rows_top(frame, 3, line_height)
 	for i in range(first, lines.size()):

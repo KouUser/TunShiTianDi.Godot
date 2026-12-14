@@ -63,13 +63,15 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 			held = fresh & 15
 		var direction: int = 0
 		var horizontal := (held & 12) == 0 and (held & 3) != 0
-		var across: bool = horizontal and current.switch_section.is_valid()
 		var adjust: bool = horizontal and current.selection >= 0 and current.selection < current.entries.size() \
 				and current.entries[current.selection] is FieldSetting
-		var usable: bool = across or adjust or (held & 12) != 0 or current.columns > 1 and (held & 3) != 0
+		var usable: bool = adjust or (held & 12) != 0 or horizontal and (current.columns > 1 or current.move_target.is_valid())
 		if not usable:
 			app.menu_repeat_byte = 0xF0
 		else:
+			# 换装后立即换方向也要响应第一下，跨页面一直按住的方向仍按原节拍连发。
+			if current.move_target.is_valid() and (fresh & held) != 0:
+				app.menu_repeat_byte = 0xF0
 			app.menu_repeat_byte = (app.menu_repeat_byte + 0x10) & 255
 			if app.menu_repeat_byte == 0:
 				direction = -current.columns if (held & 8) != 0 else current.columns if (held & 4) != 0 else -1 if (held & 2) != 0 else 1
@@ -77,10 +79,10 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 			var moved := true
 			if adjust:
 				moved = current.entries[current.selection].adjust(direction)
-			elif across:
-				current.switch_section.call(0)
 			else:
-				current.move(direction)
+				var previous: int = current.selection
+				current.move(direction, horizontal)
+				moved = current.selection != previous
 			if moved and app.audio_player != null:
 				app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.MENU_MOVE))
 			if app.menu != current:
@@ -159,13 +161,15 @@ static func draw_reference_confirmation(app, target, owner, selection: int) -> v
 static func show_commands(app) -> void:
 	show_field_command_menu(app, FieldCommand.GENERALS)
 
-static func show_field_command_menu(app, selected) -> void:
+static func show_field_command_menu(app, selected, return_member = null) -> void:
 	var labels: Array = FIELD_COMMAND_LABELS
+	var gear_owner = return_member if selected == FieldCommand.EQUIPMENT else null
+	var item_owner = return_member if selected == FieldCommand.ITEMS else null
 	show_menu(app, "", [
 		MenuEntry.new(labels[FieldCommand.GENERALS], func(): show_party(app)),
 		MenuEntry.new(labels[FieldCommand.TEAM], func(): show_team_commands(app)),
-		MenuEntry.new(labels[FieldCommand.EQUIPMENT], func(): show_equipment_menu(app)),
-		MenuEntry.new(labels[FieldCommand.ITEMS], func(): show_inventory(app)),
+		MenuEntry.new(labels[FieldCommand.EQUIPMENT], func(): show_equipment_menu(app, gear_owner)),
+		MenuEntry.new(labels[FieldCommand.ITEMS], func(): show_inventory(app, item_owner)),
 		MenuEntry.new(labels[FieldCommand.TACTICS], func(): load("res://game/ui/game_field_tactics.gd").show_field_tactics(app)),
 		MenuEntry.new(labels[FieldCommand.SAVE], func(): show_field_save(app)),
 		MenuEntry.new(labels[FieldCommand.SETTINGS], func(): show_field_settings(app)),
@@ -386,29 +390,36 @@ static func show_strategists(app) -> void:
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
 	load("res://game/ui/game_field_overview.gd").present_field_party_picker(app, FieldCommand.TEAM, 1)
 
-static func show_inventory(app) -> void:
-	app.field_item_command = FieldCommand.ITEMS
-	show_field_member_menu(app, func(): show_field_command_menu(app, FieldCommand.ITEMS), func(): show_member_inventory(app), false)
+static func show_inventory(app, owner = null) -> void:
+	show_field_member_menu(app, false, owner)
 
-static func show_equipment_menu(app) -> void:
-	app.field_item_command = FieldCommand.EQUIPMENT
-	show_field_member_menu(app, func(): show_field_command_menu(app, FieldCommand.EQUIPMENT), func(): show_member_equipment(app), true)
+static func show_equipment_menu(app, owner = null) -> void:
+	show_field_member_menu(app, true, owner)
 
-# Both categories use the same member picker and preview only their own items.
-static func show_field_member_menu(app, back: Callable, select: Callable, equipment: bool) -> void:
+## 选人时，装备页选择穿戴者，道具页选择持有人。返回时按阵型定位。
+static func show_field_member_menu(app, equipment: bool, owner = null) -> void:
+	var command := FieldCommand.EQUIPMENT if equipment else FieldCommand.ITEMS
+	app.field_item_command = command
 	var members: Array = field_members(app)
 	var entries: Array = []
 	for member in members:
 		var captured = member
 		var pick := func():
 			app.selected_member = app.state.party.find(captured)
-			select.call()
+			if equipment:
+				show_member_equipment(app)
+			else:
+				show_member_inventory(app)
 		entries.append(MenuEntry.new(menu_member_name(app, member), pick))
+	var back := func():
+		var focused = members[app.menu.selection] if not members.is_empty() else null
+		show_field_command_menu(app, command, focused)
 	show_menu(app, "", entries, back)
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
 	app.menu.selection_changed = func(index): app.selected_member = app.state.party.find(members[index])
-	if members.size() > 0:
-		app.selected_member = app.state.party.find(members[0])
+	if not members.is_empty():
+		app.menu.selection = maxi(0, members.find(owner))
+		app.menu.selection_changed.call(app.menu.selection)
 	load("res://game/ui/game_field_overview.gd").present_field_inventory(app, null, equipment, true)
 
 static func field_item_indices(app, owner, equipment: bool) -> Array:
@@ -425,27 +436,55 @@ static func field_item_labels(app, database, owner, indices: Array) -> Array:
 static func show_member_inventory(app) -> void:
 	app.field_item_list = func(): show_member_inventory(app)
 	var owner = app.state.party[app.selected_member]
-	show_field_item_list(app, owner, owner.item_indices(), func(): show_inventory(app),
+	show_field_item_list(app, owner, owner.item_indices(), show_inventory.bind(app, owner),
 			func(index): show_item_actions(app, index))
 	GameFieldOverview.present_field_inventory(app, owner, false)
 
 
-static func show_member_equipment(app, worn: bool = false, row: int = 0) -> void:
+## 固定五个可选部位，空位也可以打开大背包。换装或取消后光标留在原处。
+static func show_member_equipment(app, row: int = 0) -> void:
 	var owner = app.state.party[app.selected_member]
-	var spares: Array = owner.spare_indices()
-	var equipped: Array = owner.worn_indices()
-	# 光标只在有实物的部位停留。最后一件移走后，自动回到仍有内容的栏。
-	worn = not equipped.is_empty() and (worn or spares.is_empty())
-	var indices := equipped if worn else spares
-	app.field_item_list = show_member_equipment.bind(app, worn, row)
-	show_field_item_list(app, owner, indices, func(): show_equipment_menu(app),
-			func(index): show_equipment_actions(app, index))
-	app.menu.selection = clampi(row, 0, maxi(0, indices.size() - 1))
-	if not spares.is_empty() and not equipped.is_empty():
-		var last := (spares.size() if worn else equipped.size()) - 1
-		app.menu.switch_section = func(direction: int):
-			show_member_equipment(app, not worn, last if direction < 0 else 0)
-	GameFieldOverview.present_field_inventory(app, owner, true, false, -1, null, worn)
+	var entries: Array = []
+	var indices: Array = []
+	for group in OfficerInventory.SLOTS.size():
+		var index := OfficerInventory.WORN + group
+		var id: int = owner.entry_id(index)
+		var item = app.database.item(id) if id != 0 else null
+		var label: String = FieldEquipmentView.SLOT_LABELS[group] + "　" + (item.name if item != null else "无")
+		entries.append(MenuEntry.new(label, show_equipment_actions.bind(app, group)))
+		indices.append(index)
+	for action in FieldEquipmentView.BULK_LABELS:
+		entries.append(MenuEntry.new(FieldEquipmentView.BULK_LABELS[action], apply_equipment_set.bind(app, owner, action)))
+		indices.append(action)
+	app.field_item_list = show_member_equipment.bind(app, row)
+	show_menu(app, "", entries, show_equipment_menu.bind(app, owner))
+	configure_menu(app, 97, 17, 94, entries.size())
+	app.menu.selection = clampi(row, 0, entries.size() - 1)
+	app.menu.move_target = equipment_move_target
+	GameFieldOverview.present_equipment(app, owner, indices)
+
+
+## 保留五个部位的固定索引。顶部两项同占一行，纵向进入时先落在最强装备。
+static func equipment_move_target(row: int, delta: int, horizontal: bool) -> int:
+	var first_action := OfficerInventory.SLOTS.size()
+	if horizontal:
+		if row < first_action:
+			return row
+		return first_action + posmod(row - first_action + delta, FieldEquipmentView.BULK_LABELS.size())
+	return posmod(mini(row, first_action) + delta, first_action + 1)
+
+
+static func apply_equipment_set(app, owner, action: int) -> void:
+	if app.state.party[app.selected_member] != owner:
+		return
+	var strategist: bool = owner.id == app.state.strategist_id
+	if action == FieldEquipmentView.EQUIP_BEST:
+		owner.equip_best(app.database)
+	else:
+		owner.unequip_all()
+	if strategist:
+		app.recalculate_strategy_capacity()
+	show_member_equipment(app, OfficerInventory.SLOTS.size() + FieldEquipmentView.BULK_LABELS.keys().find(action))
 
 
 static func show_field_item_list(app, owner, indices: Array, back: Callable, select: Callable) -> void:
@@ -472,27 +511,25 @@ static func show_item_actions(app, index: int) -> void:
 	configure_menu(app, 177, 169, 62, 3)
 	load("res://game/ui/game_field_overview.gd").present_field_inventory(app, owner, false, false, index)
 
-static func show_equipment_actions(app, index: int) -> void:
+## 部位菜单的每一行直接对应一件实物，空位没有卸下操作。
+static func show_equipment_actions(app, group: int) -> void:
 	var owner = app.state.party[app.selected_member]
-	if owner.entry_id(index) == 0:
-		show_member_equipment(app)
-		return
-	app.current_item = owner.entry_id(index)
-	app.field_item_list = show_member_equipment.bind(app, owner.worn_entry(index), app.menu.selection)
-	show_menu(app, "", [
-		MenuEntry.new(field_equipment_toggle_label(app, owner, index), func(): equip_item(app, index)),
-		MenuEntry.new(ui(app, "give", "交给"), func(): transfer_item(app, index)),
-		MenuEntry.new(ui(app, "discard", "丢弃"), func(): discard_field_item(app, index)),
-	], _field_item_list_or(app, func(): show_member_equipment(app)))
-	configure_menu(app, 177, 169, 62, 3)
-	load("res://game/ui/game_field_overview.gd").present_field_inventory(app, owner, true, false, index)
+	var worn := OfficerInventory.WORN + group
+	var entries: Array = []
+	var indices: Array = []
+	if owner.entry_id(worn) != 0:
+		entries.append(MenuEntry.new(ui(app, "unequip", "卸下"), equip_item.bind(app, worn)))
+		indices.append(worn)
+	for index in owner.compatible_spares(group):
+		entries.append(MenuEntry.new(FieldMenuView.entry_label(app.database, owner, index), equip_item.bind(app, index)))
+		indices.append(index)
+	app.field_item_list = show_member_equipment.bind(app, group)
+	show_menu(app, "", entries, app.field_item_list)
+	configure_menu(app, 97, 17, 94, OfficerInventory.SLOTS.size() + FieldEquipmentView.BULK_LABELS.size())
+	app.menu.show_cursor = not entries.is_empty()
+	GameFieldOverview.present_equipment(app, owner, indices, group)
 
-static func field_equipment_toggle_label(app, owner, index: int) -> String:
-	if not owner.worn_entry(index) and not owner.can_equip(owner.entry_id(index)):
-		return "不可装备"
-	return ui(app, "unequip", "卸下") if owner.worn_entry(index) else ui(app, "equip", "装备")
 
-##        Action completed = null, int? amount = null) ----
 static func say_field_item(app, dialogue_id: int, owner, target = null, completed: Callable = Callable(), amount = null) -> void:
 	var context := RomTextContext.new()
 	context.actor_id = owner.id
@@ -500,7 +537,7 @@ static func say_field_item(app, dialogue_id: int, owner, target = null, complete
 	context.target_id = owner.id if target == null else target.id
 	context.item_id = app.current_item
 	context.amount = amount
-	# 装备已经移位，提示期间也要显示新的备用数量与穿戴状态。
+	# 装备已经移位，提示期间先恢复更新后的穿戴页。
 	if app.field_item_command == FieldCommand.EQUIPMENT and app.field_item_list is Callable and app.field_item_list.is_valid():
 		app.field_item_list.call()
 	if app.menu != null:
@@ -523,6 +560,7 @@ static func discard_field_item(app, index: int) -> void:
 static func equip_item(app, index: int) -> void:
 	var owner = app.state.party[app.selected_member]
 	var equipped: bool = owner.worn_entry(index)
+	app.current_item = owner.entry_id(index)
 	if not owner.toggle_equipment(index):
 		app.say("%s只能装备%s类武器。" % [field_name(app, owner), WeaponRules.officer_label(owner.id)],
 				-1, func(): show_member_equipment(app))
@@ -533,6 +571,8 @@ static func equip_item(app, index: int) -> void:
 
 static func transfer_item(app, index: int) -> void:
 	var owner = app.state.party[app.selected_member]
+	if index < 0 or index >= OfficerInventory.WORN or owner.entry_id(index) == 0:
+		return
 	var entries: Array = []
 	for target in field_members(app):
 		var captured = target
@@ -770,11 +810,12 @@ static func load_record(app, slot: int) -> void:
 	app.starting_house_music = false
 	if source_title_resume and not app.state.has_saved_position:
 		records.apply_original_record_resume_location(app)
+	app.party_trail.attach(app.state)
+	app.navigation.restore_bank_position(app.state, app.party_trail)
 	app.walk_frame_accumulator = 0.0
 	app.visual_x = app.state.x * 16
 	app.visual_y = ViewportRules.tile_y_to_pixel_y(app.state.y)
 	app.moving = false
-	app.party_trail.attach(app.state)
 	app.world_actors.enter_scene(app.state, app.campaign)
 	app.story_queue.clear()
 	app.story_actions_completed = Callable()

@@ -1,5 +1,8 @@
 ## Godot --headless --path . -s res://tools/bake_maps.gd
 ## 按地点轮廓、成组建筑和地表连接关系合成完整底图。用连续 Y 寻址，去掉每区最后一行存储填充。
+## 原件来自 map_parts/scenery.png。街屋与皇宫外观的轮廓在 town_art.gd，色阶在 map_colors.gd。
+## 正殿用 palace_colors.gd，民居与店铺用 room_colors.gd 分色。scenery_cutouts.gd 处理投影和前景。
+## 同一处修改会传到所有使用该原件的地图。用 fc2_scenery_smoke 和 scenery_alpha_smoke 核对成品。
 ## 重新生成会覆盖同名底图。生成后运行 bake_ground_tiles.gd，再用 --import 导入 PNG。
 extends SceneTree
 
@@ -177,13 +180,7 @@ func _save_page(place: int, category: int, area: Rect2i, data: PackedByteArray, 
 	# 只有地点 0 是已整幅分色的大地图。独立关隘也使用地表图集。
 	if place != 0:
 		var is_dungeon: bool = category == 3 and not index[str(place)].is_empty()
-		colors.paint(image, place, category, data, is_dungeon)
-		if category == 3 and not is_dungeon:
-			Cutouts.trim_column_shadows(image, data, TerrainPage.wall_margin(place, category))
-		if category == 4 and place not in TerrainPage.TENT_ROOMS:
-			Cutouts.trim_camp(image, painter.outposts.structures, _soil(6, category))
-		if place == PlaceMap.LOU_SANG_PLACE:
-			Cutouts.trim_huts(image, data, _soil(0x0f, colors.Scene.VILLAGE))
+		Cutouts.paint_page(image, painter, colors, place, category, data, is_dungeon)
 	var err := image.save_png(ROOT + file)
 	if err != OK:
 		push_error("Cannot write %s (%s)" % [file, error_string(err)])
@@ -192,10 +189,3 @@ func _save_page(place: int, category: int, area: Rect2i, data: PackedByteArray, 
 	index[str(place)].append({"image": file, "x": area.position.x, "y": area.position.y,
 		"width": area.size.x, "height": area.size.y, "offset": offset})
 	count += 1
-
-
-## 分离旧投影后露出的土面必须与营地、村庄周围同相位。
-func _soil(bank: int, scene: int) -> Image:
-	var soil := painter.motif(bank, "1819/1918").duplicate() as Image
-	colors.paint(soil, -1, scene, PackedByteArray([0x69, 0x69, 0x69, 0x69]))
-	return soil

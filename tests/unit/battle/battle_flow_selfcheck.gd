@@ -422,7 +422,10 @@ func _run_in_tree() -> void:
 			"B2 归属旗标位段：0x630000+(0x%X<<8)+0x90 == GeneralAvailable 同位（非失败证据）" % recruit_id)
 	_ok(outsider > 0 and not app.state.flag(0x630000 + (outsider << 8) + 0x90),
 			"B2 反证：非本仗且 recruitEnabled==0 的 0x%X 未被写旗" % outsider)
-	BATTLE.complete_battle(app, BattleTypes.BattleOutcome.VICTORY)   # 二次调用走旗标已存在分支
+	_ok(SPECIAL.battle_music_for_presentation(app) == -1, "B2 胜利后不再请求战斗曲")
+	var victory_starts: int = app.audio_player.music_start_count(SoundRules.VICTORY_MUSIC)
+	BATTLE.complete_battle(app, BattleTypes.BattleOutcome.VICTORY)
+	_ok(app.audio_player.music_start_count(SoundRules.VICTORY_MUSIC) == victory_starts, "B2 不重复触发胜利演出")
 	_ok(app.state.defeated_battles.count(completed_id) == 1
 			and app.state.flag(0x630000 + (recruit_id << 8) + 0x90),
 			"B2 defeatedBattles 幂等：重复胜仗不重复登记（%d 项）" % app.state.defeated_battles.count(completed_id))

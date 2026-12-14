@@ -37,8 +37,8 @@ func _inspect(cost: int, note := "") -> void:
 		elif node is Label:
 			labels.append(node)
 	frames.sort_custom(func(a, b): return a.position.x < b.position.x)
-	_check(frames.size() == 4, "左侧列表、说明和右侧两框")
-	if frames.size() != 4:
+	_check(frames.size() == 5, "左侧列表、说明和右侧指令、历练及资源框")
+	if frames.size() != 5:
 		return
 	var top := frames[0] if frames[0].position.y < frames[1].position.y else frames[1]
 	var bottom := frames[1] if top == frames[0] else frames[0]

@@ -393,6 +393,10 @@ func block_at(global_x: int, global_y: int, category: int, map_variant_flags = n
 		var painted := terrain.edited_block(place, global_x, global_y)
 		if painted >= 0:
 			return resolve_chest(painted, place, global_x, global_y, opened_chest_mask)
+	# 韩忠洞开启时在洞顶接一排山脊。与洞门读取同一剧情变体，通行和画面共用山格。
+	if global_y == 97 and global_x >= 295 and global_x <= 297 and category == 0 and place <= 0 \
+			and rom_block_at(297, 98, 0, map_variant_flags) == 0x07:
+		return 0x09
 	# 汜水关内寨的北门与南门同宽。编辑器烘焙与运行时碰撞共用这个开口。
 	if place == WorldTransitionRules.SI_SHUI_CAMP and global_y == WorldTransitionRules.CAMP_NORTH_Y and global_x in [387, 388]:
 		return 0x90
@@ -409,7 +413,27 @@ func behavior_at(global_x: int, global_y: int, category: int, map_variant_flags 
 	if global_x < 0 or global_x >= 512 or global_y < 0 or global_y >= 1024:
 		return 0x15
 	var block := block_at(global_x, global_y, category, map_variant_flags, place, opened_chest_mask)
-	return data.tilesets[tileset_for_category(category)].behaviors[block]
+	var behavior: int = data.tilesets[tileset_for_category(category)].behaviors[block]
+	if category == 5 and behavior < 0x0e and on_land_bank(place, global_x, global_y, map_variant_flags, block):
+		return 0x14
+	return behavior
+
+
+## 地表编号继续用于选图，玩家和漫步 NPC 共用岸壁的阻挡行为。跨区纵坐标要跳过存储填充行。
+func on_land_bank(place: int, x: int, y: int, flags, block := -1) -> bool:
+	if place != PlaceMap.LOU_SANG_PLACE and place not in WorldVisualRules.ISLAND_TOWNS:
+		return false
+	if block < 0:
+		block = block_at(x, y, 5, flags, place)
+	if block in WorldVisualRules.TOWN_CHANNEL:
+		return false
+	var up := ViewportRules.offset_tile_y(y, -1)
+	var down := ViewportRules.offset_tile_y(y, 1)
+	var sides := WorldVisualRules.land_bank(place, block,
+			block_at(x - 1, y, 5, flags, place), block_at(x + 1, y, 5, flags, place),
+			block_at(x, up, 5, flags, place), block_at(x, down, 5, flags, place),
+			block_at(x - 1, down, 5, flags, place), block_at(x + 1, down, 5, flags, place))
+	return WorldVisualRules.exposed_bank(place, block, sides)
 
 
 func terrain_behavior_at(global_x: int, global_y: int, category: int, map_variant_flags = null, place: int = -1, opened_chest_mask: int = 0) -> int:

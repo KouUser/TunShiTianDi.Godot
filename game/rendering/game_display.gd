@@ -10,8 +10,12 @@ const WINDOWED_HEIGHT: int = 960
 
 ## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。
 static var touch_enabled := OS.has_feature("android") or "--touch-controls" in OS.get_cmdline_user_args()
+## 手机连接手柄后仍要保留系统安全区和移动端帧率限制。
+static var gamepad_connected := false
 static var safe_margin := Vector2i.ZERO
 static var touch_hud_width := 0
+## 十字键图案右缘，用于微调下方文字的起点，不参与整页缩放。
+static var touch_pad_right := -LOGICAL_WIDTH
 
 
 ## 让系统在当前显示器上切换全屏，保留桌面分辨率。
@@ -46,15 +50,10 @@ static func toggle_fullscreen() -> void:
 		apply_default_fullscreen()
 
 
-## 对称留出触控区，避免刘海、手势条和两侧的按键遮住宽菜单、战斗与对白。
+## 只扣除刘海和手势区。触控键叠在画面上，不参与游戏画幅或菜单缩放。
 static func play_area(window: Vector2i, margin: Vector2i) -> Rect2i:
 	var safe := (window - 2 * margin).max(Vector2i.ONE)
-	var side := roundi(minf(safe.x * 0.18, safe.y * 0.405))
-	var width := mini(safe.x - 2 * side, floori(safe.y * 16.0 / 9.0))
-	width = maxi(1, width)
-	var height := mini(safe.y, floori(width * float(LOGICAL_HEIGHT) / LOGICAL_WIDTH))
-	var size := Vector2i(width, maxi(1, height))
-	return Rect2i((window - size) / 2, size)
+	return Rect2i((window - safe) / 2, safe)
 
 
 ## 只约束文字、指令和头像。两侧的地图和战场继续画到屏幕边缘。

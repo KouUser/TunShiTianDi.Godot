@@ -171,6 +171,10 @@ static func apply_original_guan_zhang_state(app) -> void:
 	for battle_id in [0x28, 0x29]:
 		app.state.set_flag(SiegeRules.ownership_flag(battle_id),
 			not SiegeRules.is_owned(app.state, battle_id))
+	# 满编时孔明可能在编成所。利用关张刚腾出的空位归队，不调走其他武将。
+	if app.state.is_in_reserve(0xD5):
+		var maximum := maxi(1, NostalgicOfficer.army_cap(app.database.character(0xD5), app.state.level))
+		app.state.withdraw_member(app.state.reserve.find(0xD5), maximum, app.database)
 	var kong_ming = app.state.member(0xD5)
 	if kong_ming != null and not app.state.is_alive(kong_ming):
 		kong_ming.soldiers = kong_ming.maximum_soldiers

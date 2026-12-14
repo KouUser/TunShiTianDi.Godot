@@ -124,6 +124,17 @@ func _initialize() -> void:
 		_check(WorldVisualRules.shore_coords(bank) == Vector2i(sample[5], 0)
 				and WorldVisualRules.water_shadow_mask(bank) == sample[6],
 				"城市岸线和投影独立 %s" % str(sample))
+	# 洞窟 4 的池子两端沿墙接水，上下仍然接地面。土洞、地下密道也按同一规则选边。
+	for sample in [
+			[0xcd, 0xbf, 0xbf, 0x2c, WorldVisualRules.CAVE_WALL_RIM + 9],
+			[0xbf, 0x2c, 0xb7, 0xbf, WorldVisualRules.CAVE_WALL_RIM + 6],
+			[0xd8, 0xd2, 0xbf, 0xbf, WorldVisualRules.EARTH_WALL_RIM + 3],
+			[0xe3, 0xbf, 0xbf, 0x04, WorldVisualRules.CAVE_WALL_RIM + 9],
+			[0xbf, 0xdd, 0xdd, 0xbf, WorldVisualRules.CAVE_WALL_RIM + 6],
+			[0xcd, 0xbf, 0xbf, 0xb7, WorldVisualRules.CAVE_RIM + 9],
+			[0xb7, 0xbc, 0xbd, 0xbe, WorldVisualRules.CAVE_RIM + 15]]:
+		var cells := PackedByteArray([0xbf, sample[0], 0xbf, sample[3], 0xbf, sample[1], 0xbf, sample[2], 0xbf])
+		_check(WorldVisualRules.shore_mask(cells, 4, 3) == sample[4], "洞窟水面贴墙 %s" % str(sample))
 
 	# ---- 6. MapBlock 命令流（图块 + 水四象限，解码像素直接进 Blit）----
 	var screen := PixelScreen.new()

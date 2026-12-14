@@ -686,26 +686,20 @@ func _check_officer_profiles(done: Array) -> void:
 	_v("validation_select", [0])
 	_v("validation_select", [1])
 	check_result(bool(_v("officer_sheet_has_text", ["云长"])) \
-			and bool(_v("officer_sheet_has_text", ["245"])) \
-			and bool(_v("officer_sheet_has_text", ["185"])),
+			and bool(_v("officer_sheet_has_text", [str(guan.strength)])) \
+			and NativeSmokeDriver.validation_soldier_bar_rendered(app),
 		"Field officer sheet renders Guan Yu and his troop cap",
 		String(_v("validation_menu_labels")))
 	await app.capture_frame_async(output + "/officer-base.png")
-	# L372-374 Down 打开已习得能力页
-	await _v_await("validation_press_mapped_button", [4])
-	check_result(bool(_v("officer_sheet_has_text", ["炼火计"])),
-		"Down opens the officer's learned abilities")
-	await app.capture_frame_async(output + "/officer-abilities.png")
-	# L375-376 Right 切到张飞（能力页）
+	check_result(bool(_v("officer_sheet_has_text", ["炼火计"])) \
+			and bool(_v("officer_sheet_has_text", ["习得阵法"])) \
+			and NativeSmokeDriver.validation_speed_stat_rendered(app),
+		"Officer attributes, tactics and formations appear together")
 	await _v_await("validation_press_mapped_button", [1])
 	check_result(bool(_v("officer_sheet_has_text", ["益德"])) \
+			and NativeSmokeDriver.validation_speed_stat_rendered(app) \
 			and not bool(_v("officer_sheet_has_text", ["炼火计"])),
-		"Right selects Zhang Fei on the abilities page")
-	# L377-378 Cancel 回属性页
-	await _v_await("validation_press_mapped_button", [0x40])
-	check_result(bool(_v("officer_sheet_has_text", ["速"])) and bool(_v("officer_sheet_has_text", ["120"])),
-		"Back from abilities restores the selected officer's attributes")
-	# L379-381 再 Cancel 回武将选择菜单
+		"Right switches attributes and lessons to Zhang Fei together")
 	await _v_await("validation_press_mapped_button", [0x40])
 	check_result(bool(_v("validation_is_menu")), "Back from attributes returns to officer selection")
 	_v("validation_world")
@@ -882,8 +876,6 @@ func _check_roster_npc_menu(done: Array) -> void:
 	check_result(bool(_v("officer_sheet_has_text", ["武器类型"])),
 		"Reserve officer opens the same attribute sheet")
 	await app.capture_frame_async(output + "/officer-reserve.png")
-	await _v_await("validation_press_mapped_button", [4])
-	await _v_await("validation_press_mapped_button", [0x40])
 	await _v_await("validation_press_mapped_button", [0x40])
 	check_result(bool(_v("validation_is_menu")) and int(_v("validation_menu_selection")) == 0 \
 			and int(_v("validation_menu_count")) == 2,
@@ -961,7 +953,7 @@ func _check_lu_bu_passages(done: Array) -> void:
 	var stored: Array = app.state.store_member(9)
 	var moved := false
 	if bool(stored[0]):
-		moved = app.state.withdraw_member(app.state.reserve.find(0xBC), 100)
+		moved = app.state.withdraw_member(app.state.reserve.find(0xBC), 100, app.database)
 	check_result(bool(stored[0]) and moved,
 		"Recruited Lu Bu moves from reserve to the travelling party",
 		"store " + str(stored[0]) + " withdraw " + str(moved))

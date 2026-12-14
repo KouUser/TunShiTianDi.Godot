@@ -124,7 +124,7 @@ func inside(p) -> void:
 	var door: int = p.ids.find(0x90, (y + height - 1) * p.size.x + x) % p.size.x
 	assert(p.at(x + width - 1, y) == 0x19 and p.at(door, y + height - 1) == 0x90)
 	p.surface([0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d], 6, "18")
-	p.surface([0x90], 0x0e, "78")
+	p.surface([0x90, 0x01, 0x02], 0x0e, "78")
 	# 把后帘移到上方预留的帐外土地。整排暗部独占原墙格，宝箱和藏物仍在原坐标。
 	assert(y > 0)
 	for j in range(-1, height):
@@ -148,7 +148,7 @@ func inside(p) -> void:
 				var dest := Vector2i(col * 16 + inset, row * 16)
 				p.canvas.blit_rect(p.motif(0x0e, part), Rect2i(inset, 0, w, 16), dest)
 				p.cover(col, row, 1, 1)
-			elif j == 0 or id == 0x90:
+			elif j == 0 or id == 0x90 or WorldVisualRules.is_chest(p.category, id):
 				if j == 0:
 					p.stamp(col, row, 0x0e, "72" if i == 1 else "79")
 				elif i == 1:

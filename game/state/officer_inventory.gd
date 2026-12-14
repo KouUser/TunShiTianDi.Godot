@@ -17,8 +17,28 @@ var accessory: int = 0:
 		accessory = value
 		if old != value:
 			_accessory_changed(old)
-var equipment_bag: Array = []
+# 入队后只引用 GameState 的大背包。尚未入队时用于接收旧存档拆出的备用装备。
+var _spares: Array = []
+var _uses_team_bag := false
+var equipment_bag: Array:
+	get:
+		return _spares
+	set(items):
+		if not is_same(_spares, items):
+			_spares.assign(items)
 var _invalid_record := false
+
+
+func join_equipment_bag(team_bag: Array) -> void:
+	if not _uses_team_bag:
+		team_bag.append_array(_spares)
+	_spares = team_bag
+	_uses_team_bag = true
+
+
+func leave_equipment_bag() -> void:
+	_spares = []
+	_uses_team_bag = false
 
 
 func _accessory_changed(_old: int) -> void:
@@ -30,7 +50,7 @@ func is_equipped(item: int) -> bool:
 
 
 func holds(item: int) -> bool:
-	return inventory.has(item) or equipment_bag.has(item) or is_equipped(item)
+	return inventory.has(item) or is_equipped(item)
 
 
 func add_item(item: int) -> bool:
@@ -56,7 +76,7 @@ func worn_indices() -> Array:
 	return indices
 
 
-## 商店与剧情要能找到身上的装备，备用栏只统计未穿戴的实物。
+## 换装界面合并个人穿戴和全队备用，编号始终指向一件实物。
 func gear_indices() -> Array:
 	return worn_indices() + spare_indices()
 
@@ -69,6 +89,15 @@ func spare_indices() -> Array:
 		if not seen.has(item):
 			seen[item] = true
 			indices.append(SPARES + i)
+	return indices
+
+
+func compatible_spares(group: int) -> Array:
+	var indices := []
+	for index in spare_indices():
+		var item := entry_id(index)
+		if FieldInventoryRules.equipment_group(item) == group and can_equip(item):
+			indices.append(index)
 	return indices
 
 
@@ -98,7 +127,7 @@ func find_raw_entry(raw: int) -> int:
 	var index := inventory.find(raw)
 	if index >= 0:
 		return index
-	for gear in gear_indices():
+	for gear in worn_indices():
 		if entry_raw(gear) == raw:
 			return gear
 	return -1
@@ -149,9 +178,40 @@ func unequip_all() -> void:
 			toggle_equipment(WORN + group)
 
 
+## 自动配装只比较武器和三件防具。同分保留当前装备，饰品完全由玩家选择。
+func best_loadout(database) -> Array:
+	var choices := [0, 0, 0, 0, accessory]
+	var scores := [-1, -1, -1, -1]
+	for index in gear_indices():
+		var item_id := entry_id(index)
+		var group := FieldInventoryRules.equipment_group(item_id)
+		if group < 0 or group >= scores.size() or not can_equip(item_id):
+			continue
+		var item = database.item(item_id)
+		if item == null:
+			continue
+		var score: int = item.defense
+		if group == 0:
+			score = item.attack * 2 + int(item.two_attacks)
+		if score > scores[group]:
+			scores[group] = score
+			choices[group] = item_id
+	return choices
+
+
+func equip_best(database) -> void:
+	var best := best_loadout(database)
+	for group in 4:
+		if best[group] == 0 or best[group] == get(SLOTS[group]):
+			continue
+		# 每次换装都会移动实物下标，按编号重新定位，避免换错或多取。
+		var index := equipment_bag.find(best[group])
+		if index >= 0:
+			toggle_equipment(SPARES + index)
+
+
 func copy_from(other: OfficerInventory) -> void:
 	copy_items_from(other)
-	equipment_bag = other.equipment_bag.duplicate()
 	for slot in SLOTS:
 		set(slot, other.get(slot))
 
@@ -163,9 +223,10 @@ func valid_inventory() -> bool:
 		var item: int = get(SLOTS[group])
 		if item != 0 and FieldInventoryRules.equipment_group(item) != group:
 			return false
-	for item in equipment_bag:
-		if FieldInventoryRules.equipment_group(item) < 0:
-			return false
+	if not _uses_team_bag:
+		for item in equipment_bag:
+			if FieldInventoryRules.equipment_group(item) < 0:
+				return false
 	for item in inventory:
 		if item <= 0 or FieldInventoryRules.equipment_group(item) >= 0 or inventory.count(item) != 1:
 			return false
@@ -176,8 +237,9 @@ func valid_inventory() -> bool:
 
 
 func bag_data() -> Dictionary:
+	# 保留空数组标记，区分已分栏存档与把已穿戴副本混入 inventory 的老档。
 	var data := {"inventory": inventory.duplicate(), "itemCounts": item_counts.duplicate(),
-			"equipmentBag": equipment_bag.duplicate()}
+			"equipmentBag": [] if _uses_team_bag else equipment_bag.duplicate()}
 	for slot in SLOTS:
 		data[String(slot)] = get(slot)
 	return data

@@ -125,6 +125,10 @@ func check_service(id: int, town: int, door: Vector2i) -> void:
 			if not page.bounds.has_point(counter) or not clerk.visible:
 				continue
 			var front := counter + Vector2i.DOWN
+			if page.baked.has(0x51) and (page.baked.count(0x08) != 1 or page.block_at(counter) != 0x08 \
+					or behavior(1, counter + Vector2i.RIGHT) >= 0x0e):
+				fail("Inn counter must occupy only the tile in front of the clerk, warp %d" % id)
+				return
 			state.direction = 0
 			state.x = front.x
 			state.y = ViewportRules.continuous_tile_y_to_encoded_tile_y(front.y)

@@ -17,6 +17,7 @@ func _initialize() -> void:
 	database = RomDatabase.load_data()
 	state = GameState.new_game(true)
 	check_items()
+	check_team_equipment()
 	check_growth()
 	check_growth_resume()
 	check_loadout()
@@ -28,6 +29,65 @@ func _initialize() -> void:
 	check_garrisons()
 	print("FAILS=", failures)
 	quit(1 if failures else 0)
+
+
+func all_gear(team: GameState) -> Array:
+	var items := team.equipment_bag.duplicate()
+	for officer in team.party:
+		for at in officer.worn_indices():
+			items.append(officer.entry_id(at))
+	items.sort()
+	return items
+
+
+func check_team_equipment() -> void:
+	var team := GameState.new_game(true)
+	check(team.recruit(0xD7, database)[0], "赵云入队")
+	var zhao = team.member(0xD7)
+	var liu = team.member(0xA8)
+	team.equipment_bag = [0x59, 0x41, 0x59]
+	check(team.take_spare(0x59) and liu.equipment_bag == [0x59, 0x41] and zhao.compatible_spares(1) == [OfficerInventory.SPARES],
+			"整包替换后队员仍共用库存，移除同款不会改变其他装备行号")
+	team.equipment_bag.clear()
+	for item in [0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x30, 0x31, 0x32]:
+		liu.add_item(item)
+	liu.add_item(0x31)
+	zhao.add_item(0x31)
+	for item in [0x138, 0x138, 0x140, 0x12A, 0x12F, 0x137, OfficerLoot.TIGER_TALLY,
+			OfficerLoot.MENGDE_BOOK, 0x2A9, 0x112, 0x113, 0x12C]:
+		check(team.give_item(item), "全队装备不受道具八格限制")
+	var original := all_gear(team)
+	check(liu.quantity(0x31) == 2 and zhao.quantity(0x31) == 1 and liu.spare_indices().size() == 11,
+			"同种道具分人计数，同种装备合并显示")
+	check(zhao.toggle_equipment(OfficerInventory.SPARES + team.equipment_bag.find(OfficerLoot.TIGER_TALLY)),
+			"任一队员可从共享背包取用饰品")
+	var boosted: int = zhao.maximum_soldiers
+	zhao.equip_best(database)
+	check([zhao.weapon, zhao.armor, zhao.helmet, zhao.shield] == [0x140, 0x12A, 0x12F, 0x137]
+			and zhao.accessory == OfficerLoot.TIGER_TALLY and zhao.maximum_soldiers == boosted,
+			"自动装备按武器系别选强，忽略更高攻击的刀，不改饰品与兵力")
+	liu.equip_best(database)
+	check(liu.weapon == 0x138 and team.equipment_bag.count(0x138) == 1 and liu.accessory == 0
+			and liu.armor == OfficerLoot.OPENING_ARMOR, "只取一件，不抢他人装备，不填空饰品栏")
+	var same := team.to_dict()
+	liu.equip_best(database)
+	check(team.to_dict() == same, "反复最强装备不改库存或顺序")
+	for cycle in 3:
+		check(team.store_member(0xD7)[0] and team.equipment_bag.count(OfficerLoot.TIGER_TALLY) == 1
+				and team.equipment_bag.has(0x140) and all_gear(team) == original, "进编卸下，饰品也回大背包")
+		var encoded := SaveStore._to_dict(team)
+		for entry in encoded.party + encoded.vacantSlots:
+			check(entry.get("equipmentBag", []).is_empty(), "共享库存不写入个人或空槽")
+		team = SaveStore._deserialize(JSON.stringify(encoded))
+		check(team.validate() and team.withdraw_member(0, 500, database), "存档后从编成所取出")
+		zhao = team.member(0xD7)
+		check([zhao.weapon, zhao.armor, zhao.helmet, zhao.shield, zhao.accessory] == [0x140, 0x12A, 0x12F, 0x137, 0]
+				and zhao.quantity(0x31) == 1 and team.member(0xA8).quantity(0x31) == 2
+				and all_gear(team) == original, "出编只装备四件，反复存取总量守恒")
+	zhao.unequip_all()
+	check(team.member(0xA9).toggle_equipment(OfficerInventory.SPARES + team.equipment_bag.find(0x12A))
+			and team.member(0xA9).armor == 0x12A and all_gear(team) == original,
+			"全部卸下后另一人能立即使用同一件防具")
 
 
 func check_items() -> void:
@@ -192,6 +252,9 @@ func check_weapon_families() -> void:
 		owner.add_item(0x59)
 		check(owner.toggle_equipment(OfficerInventory.SPARES) and owner.armor == 0x59, "防具不限系")
 	var legacy := SaveStore._to_dict(state)
+	legacy.erase("equipmentBag")
+	legacy["vacantSlots"][0]["equipmentBag"] = [0x59, OfficerLoot.TIGER_TALLY]
+	legacy["vacantSlots"][0]["shield"] = 0x132
 	var first: Dictionary = legacy["party"][0]
 	first["weapon"] = 0x52
 	first["inventory"] = [0x31]
@@ -202,11 +265,12 @@ func check_weapon_families() -> void:
 	legacy["party"][1]["inventory"] = [0xD2, 0x52, 0x59]
 	legacy["party"][2]["weapon"] = 0x52
 	var loaded = SaveStore._deserialize(JSON.stringify(legacy))
-	check(loaded.party[0].weapon == 0 and loaded.party[0].equipment_bag == [0x52, 0x40, 0x52]
-			and loaded.party[0].quantity(0x31) == 3, "分栏旧档不合武器归袋，保留副本和道具")
-	check(loaded.party[1].weapon == 0 and loaded.party[1].equipment_bag == [0x52, 0x59, 0x52]
-			and loaded.party[2].weapon == 0x52, "旧档穿戴镜像只抵扣一次，合规武器不动")
+	check(loaded.party[0].weapon == 0 and loaded.party[0].quantity(0x31) == 3, "分栏旧档不合武器归袋，保留道具")
+	check(loaded.party[1].weapon == 0 and loaded.party[2].weapon == 0x52, "旧档穿戴镜像只抵扣一次，合规武器不动")
+	check(loaded.equipment_bag == [0x52, 0x40, 0x52, 0x52, 0x59, 0x52, 0x59, OfficerLoot.TIGER_TALLY, 0x132]
+			and loaded.vacant_slots[0].shield == 0, "旧档全队和空槽的全部实物合并一次")
 	var again = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(loaded)))
+	check(again.equipment_bag == loaded.equipment_bag and again.validate(), "大背包再次存读档不重复")
 	for i in loaded.party.size():
 		check(again.party[i].bag_data() == loaded.party[i].bag_data(), "迁移不重复")
 	var horseman := GameState.PartyMember.new()
@@ -214,7 +278,7 @@ func check_weapon_families() -> void:
 	horseman.weapon = 0x52
 	loaded.equip_signature_weapon(horseman, true)
 	loaded.equip_signature_weapon(horseman, true)
-	check(horseman.weapon == 0x52 and horseman.equipment_bag == [0x2B0], "旧档同系武器继续穿戴，名器只补一次")
+	check(horseman.weapon == 0x52 and loaded.equipment_bag.count(0x2B0) == 1, "旧档同系武器继续穿戴，名器只补一次")
 	var stash = loaded.vacant_slots[0]
 	stash.weapon = 0x52
 	check(loaded.occupy_slot(0x71, stash.physical_slot, 100, 100) and loaded.member(0x71).weapon == 0x271
@@ -269,11 +333,12 @@ func check_signature_weapons() -> void:
 	owner = party.member(0xD6)
 	party.equip_signature_weapon(owner)
 	check(owner.weapon == 0x46 and owner.equipment_bag.count(0x2D6) == 1 and party.validate(), "读档保留手动换装")
-	check(party.store_member(0xD7)[0] and party.withdraw_member(0, 500) and not party.member(0xD7).holds(0x2D7), "赵云出库不补发")
+	check(party.store_member(0xD7)[0] and party.withdraw_member(0, 500, database) and not party.member(0xD7).holds(0x2D7), "赵云出库不补发")
 	owner.toggle_equipment(OfficerInventory.SPARES + owner.equipment_bag.find(0x2D6))
-	check(party.store_member(0xD6)[0] and party.recruit(0x08, database)[0] and not party.member(0x08).holds(0x2D6), "入库武器随人")
+	check(party.store_member(0xD6)[0] and party.equipment_bag.count(0x2D6) == 1
+			and party.recruit(0x08, database)[0] and not party.member(0x08).holds(0x2D6), "入库卸下名器，新人不继承")
 	party = GameState.from_dict(party.to_dict())
-	check(party.withdraw_member(0, 500) and party.member(0xD6).weapon == 0x2D6, "换位出库保留武器")
+	check(party.withdraw_member(0, 500, database) and party.member(0xD6).weapon == 0x2D6, "换位出库保留武器")
 	print("signature weapons=", weapons.size(), " aliases=", OfficerLoot.SIGNATURE_ALIASES.size())
 
 
@@ -438,7 +503,7 @@ func check_boss_drops() -> void:
 	party = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(party)))
 	check(party.validate() and party.party[0].inventory.size() == 8, "首领武器不占道具格")
 	for weapon in won:
-		check(party.party[0].holds(weapon), "保存首领武器 %X" % weapon)
+		check(party.has_item(weapon), "保存首领武器 %X" % weapon)
 
 
 func check_reinforcements() -> void:

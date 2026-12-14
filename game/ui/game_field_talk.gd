@@ -260,10 +260,10 @@ static func draw_original_field_talk_ui(app, target) -> void:
 	if popup and body_on_top:
 		target.draw_layer = "Menu"
 		app.menu.draw(target, app.art)
-	# 购买界面在商品说明下方显示店主提示，避免再绘制一次通用对白。
-	var buying: bool = popup and app.mode == ScreenMode.MENU and app.shop_session != null \
+	# 买卖界面在商品说明下方显示店主提示，避免再绘制一次通用对白。
+	var trading: bool = popup and app.mode == ScreenMode.MENU and app.shop_session != null \
 			and app.shop_session.purchase != null
-	if body != null and not buying:
+	if body != null and not trading:
 		target.draw_layer = "Dialogue"
 		body.draw(target, app.art, app.clock)
 	if popup and not body_on_top:

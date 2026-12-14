@@ -72,6 +72,7 @@ var stats_index: int = 0
 var retain_command_menu: bool = false
 var first_command_menu: bool = true
 var hide_army: bool = false
+var victory_announced := false
 var post_victory_summary: bool = false
 var suppress_enemy_column: bool = false
 var retain_capture_menu: bool = false

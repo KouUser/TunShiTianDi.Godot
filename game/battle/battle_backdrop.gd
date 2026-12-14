@@ -15,14 +15,12 @@ class BackdropTerrain:
 
 const DRAW_LAYER: String = "Battle Background"
 const PANORAMA_WIDTH := 1024
+# 1080p 时场景使用 4 倍整像素，需 270 行。普通窗口只取前 240 行。
+const PANORAMA_HEIGHT := 270
 const TERRAIN_COUNT := BackdropTerrain.CAVE + 1
 const PANORAMA_FOLDER := "res://assets/resources/Rom/Battle/Panoramas/"
 const TERRAIN_NAMES: Array[String] = [
 	"Plains", "Hills", "Forest", "Water", "MountainPass", "City", "FortifiedCamp", "Cave"]
-
-# 山口原图第 24～35 行为门拱下的重复砖墙。略去这段，城楼与门槛仍按原像素绘制。
-const PASS_WALL_Y := 24
-const PASS_WALL_TRIM := 12
 
 static var panoramas = []
 
@@ -108,17 +106,9 @@ static func borders_water(database: RomDatabase, state, x: int, y: int, category
 			return true
 	return false
 
-# 只调制远景和地面。浅色沙地压暗更多，洞窟保留原有暗部细节。
+# CPU 快照没有云影，适当降低地面亮度，洞窟保留原有暗部细节。
 static func _brightness(terrain: int) -> float:
-	match terrain:
-		BackdropTerrain.CAVE:
-			return 1.0
-		BackdropTerrain.HILLS:
-			return 0.60
-		BackdropTerrain.PLAINS, BackdropTerrain.FOREST:
-			return 0.50
-		_:
-			return 0.46
+	return 1.0 if terrain == BackdropTerrain.CAVE else 0.60
 
 
 static func draw(screen, terrain: int) -> void:
@@ -136,15 +126,11 @@ static func draw(screen, terrain: int) -> void:
 	screen.draw_layer = DRAW_LAYER
 	var value := _brightness(terrain)
 	var tint := Color(value, value, value, 1.0)
-	# 天际线从顶边起画，增加左右取景，底部按原有的 8 行地面纹理续铺。
+	# 天际线从顶边起画。中央的 FC2 景条和城门在所有尺寸下都逐行保留。
 	var pad := Vector2i.ZERO
 	if screen is UiScene and screen.battle_scene != null:
 		pad = GameDisplay.art_padding(screen.canvas_width, screen.ratio)
-	var trim := PASS_WALL_TRIM if terrain == BackdropTerrain.MOUNTAIN_PASS else 0
-	var split_y := PASS_WALL_Y if trim > 0 else 0
-	var height := GameDisplay.LOGICAL_HEIGHT - trim
-	var extra := 2 * pad.y + trim
-	var ground := GameDisplay.LOGICAL_HEIGHT - ceili(extra / 8.0) * 8
+	var height := GameDisplay.LOGICAL_HEIGHT + 2 * pad.y
 	var span: int = screen.canvas_width + 2 * pad.x
 	var left: int = ViewportRules.floor_divide(panorama.width - span, 2)
 	var x := 0
@@ -155,12 +141,11 @@ static func draw(screen, terrain: int) -> void:
 		var mirror: bool = (strip & 1) != 0
 		var source_x: int = panorama.width - offset - width if mirror else offset
 		var dst_x: int = x - pad.x - screen.center_offset_x
-		if split_y > 0:
-			screen.blit(panorama, source_x, 0, width, split_y, dst_x, 0, mirror, tint)
-		screen.blit(panorama, source_x, split_y + trim, width, height - split_y,
-			dst_x, split_y, mirror, tint)
-		if extra > 0:
-			screen.blit(panorama, source_x, ground, width, extra, dst_x, height, mirror, tint)
+		screen.blit(panorama, source_x, 0, width, mini(height, panorama.height), dst_x, 0, mirror, tint)
+		# 仅当移动端安全区外仍需要补景时，和着色器一样延续最下方的 8 行。
+		for y in range(panorama.height, height, 8):
+			screen.blit(panorama, source_x, panorama.height - 8, width, mini(8, height - y),
+				dst_x, y, mirror, tint)
 		x += width
 	screen.draw_layer = previous_layer
 
@@ -173,7 +158,7 @@ static func panorama(terrain: int) -> PixelImage:
 		return cached
 	var texture := BattleCharacterArt.load_png(PANORAMA_FOLDER + TERRAIN_NAMES[index] + ".png")
 	if texture == null or texture.source_texture == null or texture.width != PANORAMA_WIDTH or \
-		texture.height != GameDisplay.LOGICAL_HEIGHT:
+		texture.height != PANORAMA_HEIGHT:
 		push_error("Missing or malformed battle panorama: " + TERRAIN_NAMES[index])
 		return null
 	panoramas[index] = texture

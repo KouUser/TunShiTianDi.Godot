@@ -4,8 +4,8 @@ extends Node
 
 const SequelTacticAudioScript := preload("res://game/audio/sequel_tactic_audio.gd")
 
-const MUSIC_VOLUME_LINEAR: float = 0.45
-const EFFECTS_VOLUME_LINEAR: float = 0.55
+const MUSIC_VOLUME_LINEAR: float = 0.72
+const EFFECTS_VOLUME_LINEAR: float = 0.85
 const EFFECT_SLOTS: int = 8
 const EFFECT_CLIP_COUNT: int = 0x15
 const MUSIC_TRACK_COUNT: int = 0x33
@@ -91,15 +91,10 @@ func _ensure_players() -> void:
 func _make_player(player_name: String, volume_linear: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = player_name
-	p.volume_db = _linear_volume_to_db(volume_linear) # Unity 线性 → Godot dB（见文件头决策）
+	p.volume_db = linear_to_db(volume_linear)
 	p.bus = "SFX" if player_name.begins_with("Effect") else "Music"
 	add_child(p)
 	return p
-
-
-## 4.7 无 AudioServer.linear_to_db 绑定（实测），按 Godot 原实现直算。
-static func _linear_volume_to_db(v: float) -> float:
-	return log(maxf(v, 1e-9)) * 20.0
 
 
 func effect_count(id: int) -> int:

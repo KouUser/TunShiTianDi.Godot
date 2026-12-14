@@ -690,7 +690,7 @@ func _smoke_field_menu(done: Array, res: Array) -> void:
 	check_result(NativeSmokeDriver.validation_menu_count(app) == 7 \
 			and NativeSmokeDriver.validation_menu_labels(app) == "部将|队列|装备|物品|谋略|保存|设置",
 		"K opens the seven field menu entries", NativeSmokeDriver.validation_menu_labels(app))
-	# 没有备用装备时默认展示穿戴栏。卸下短剑后从第一件防具向上切换。
+	# 在同一个武器部位完成卸下和重新穿戴。
 	NativeSmokeDriver.validation_select(app, 2)
 	NativeSmokeDriver.validation_select(app, 0)
 	NativeSmokeDriver.validation_select(app, 0)
@@ -698,17 +698,16 @@ func _smoke_field_menu(done: Array, res: Array) -> void:
 	await _dismiss_field_item_message()
 	check_result(app.state.party[0].weapon == 0 and app.state.party[0].equipment_bag == [0x109],
 		"Equipment menu unequips the starting Bronze Sword")
-	await NativeSmokeDriver.validation_press_mapped_button(app, 0x08)
 	NativeSmokeDriver.validation_select(app, 0)
 	NativeSmokeDriver.validation_select(app, 0)
 	await _dismiss_field_item_message()
 	check_result(app.state.party[0].weapon == 0x109, "Equipment menu re-equips the Bronze Sword")
 	var leader = app.state.party[0]
 	check_result(NativeSmokeDriver.validation_is_menu(app) and leader.spare_indices().is_empty() \
-			and NativeSmokeDriver.validation_menu_count(app) == 4 \
-			and NativeSmokeDriver.validation_menu_labels(app) \
-				== "|".join(GameMenus.field_item_labels(app, app.database, leader, leader.worn_indices())),
-		"The menu shows only the four worn pieces when there are no spares",
+			and NativeSmokeDriver.validation_menu_count(app) == 7 \
+			and NativeSmokeDriver.validation_menu_selection(app) == 0 \
+			and NativeSmokeDriver.validation_menu_labels(app).ends_with("饰品　无|最强装备|全部卸下"),
+		"Re-equipping returns to the weapon row of the five-slot equipment page",
 		NativeSmokeDriver.validation_menu_labels(app))
 	await NativeSmokeDriver.validation_press_mapped_button(app, 0x40)
 	check_result(NativeSmokeDriver.validation_is_menu(app) \

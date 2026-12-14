@@ -8,13 +8,17 @@ const STAT_GROUPS := [[0, 3], [1, 2], [4, 5]]
 const GAIN := "↗"
 const LOSS := "↘"
 const SLOT_LABELS := ["武器", "护甲", "头盔", "盾牌", "饰品"]
-const PAGE_SIZE := 5
+const EQUIP_BEST := -2
+const REMOVE_ALL := -3
+const BULK_LABELS := {EQUIP_BEST: "最强装备", REMOVE_ALL: "全部卸下"}
+const PAGE_SIZE := 6
 
 var current: Array[int]
 var projected: Array[int]
 var description: String
 var blocked := false
-var _selection := -2
+var _selection := -4
+var _current_only := false
 
 
 func _init(app, owner) -> void:
@@ -29,16 +33,22 @@ static func attributes(app, member) -> Array[int]:
 			unit.defense, roundi(10000.0 * odds.x / odds.y)]
 
 
-func preview(app, owner, index: int) -> void:
-	if _selection == index:
+func preview(app, owner, index: int, current_only: bool = false) -> void:
+	if _selection == index and _current_only == current_only:
 		return
 	_selection = index
+	_current_only = current_only
 	var id: int = owner.entry_id(index)
 	var item = app.database.item(id) if id != 0 else null
 	description = ItemDetails.equipment_description(item)
 	projected = []
 	blocked = false
-	if item == null:
+	var bulk := BULK_LABELS.has(index)
+	if not bulk and (current_only or item == null):
+		return
+	var worn: bool = owner.worn_entry(index)
+	if not bulk and not worn and not owner.can_equip(id):
+		blocked = true
 		return
 	var sample := GameState.PartyMember.new()
 	sample.id = owner.id
@@ -46,9 +56,16 @@ func preview(app, owner, index: int) -> void:
 	sample.base_soldiers = owner.base_soldiers
 	sample.copy_from(owner)
 	sample.soldiers = owner.soldiers
-	if not sample.toggle_equipment(index):
-		blocked = true
-		return
+	# 只改样本上的穿戴，不复制或取出大背包里的实物。
+	if bulk:
+		var best := index == EQUIP_BEST
+		description = "选用最强武器和防具，保留饰品" if best else "卸下武器、防具和饰品"
+		var gear: Array = owner.best_loadout(app.database) if best else []
+		for i in OfficerInventory.SLOTS.size():
+			sample.set(OfficerInventory.SLOTS[i], gear[i] if best else 0)
+	else:
+		var group := FieldInventoryRules.equipment_group(id)
+		sample.set(OfficerInventory.SLOTS[group], 0 if worn else id)
 	projected = attributes(app, sample)
 
 
@@ -59,26 +76,22 @@ static func _value(stat: int, value: int) -> String:
 
 
 func draw(app, target, painter: RomArt, layout: FieldMenuLayout, owner, index: int,
-		spares: Array, panel: MenuPanel, actions: bool) -> void:
-	preview(app, owner, index)
-	var worn: bool = owner.worn_entry(index)
+		panel: MenuPanel, opened_slot: int = -1) -> void:
+	preview(app, owner, index, opened_slot < 0)
 	UiSkin.frame(target, layout.gear_officer)
 	_draw_officer(app, target, painter, layout, owner)
-	var slot: int = index - OfficerInventory.WORN if worn and panel.show_cursor and not actions else -1
-	_draw_worn(app, target, layout, owner, slot)
-	if actions:
-		# 操作和交给对象直接借用备用栏，始终露出属性表和装备说明。
-		_draw_actions(app, target, layout, panel)
-	else:
-		_draw_spares(app, target, layout, spares, 0 if worn else panel.selection, panel.show_cursor and not worn)
+	_draw_gear_list(app, target, layout, owner, index, panel, opened_slot)
 	_draw_table(app, target, layout)
 	UiSkin.frame(target, layout.inventory_details)
-	var line := layout.inventory_details.grow_individual(-layout.pixels(38), 0, -layout.pixels(38), 0)
+	var line := layout.inventory_caption()
 	var caption := description
 	if blocked:
 		GameFieldOverview.draw_reference_text(app, target, layout, "无法装备", line, 38,
 				ItemDetails.change_color(-1), HORIZONTAL_ALIGNMENT_RIGHT)
-		line.size.x -= maxi(36, layout.pixels(196))
+		var reserve := maxi(36, layout.pixels(196))
+		if GameDisplay.touch_enabled and GameplaySettings.pixel_font():
+			reserve = maxi(reserve, ceili(PixelUiFont.full_width(layout.pixels(38)) * 4) + 4)
+		line.size.x -= reserve
 		if line.size.x < 160:
 			caption = ItemDetails.equipment_description(app.database.item(owner.entry_id(index)), true)
 	elif not projected.is_empty() and current[CRITICAL] != projected[CRITICAL]:
@@ -88,7 +101,7 @@ func draw(app, target, painter: RomArt, layout: FieldMenuLayout, owner, index: i
 		odds.position.x = line.end.x - odds.size.x
 		line.end.x = odds.position.x - layout.pixels(30)
 		_draw_stat(app, target, layout, odds, CRITICAL)
-		if PixelUiFont.SMALL.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > line.size.x:
+		if not BULK_LABELS.has(index) and PixelUiFont.SMALL.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > line.size.x:
 			var item = app.database.item(owner.entry_id(index))
 			var effect := "会心+80个百分点" if item.id == OfficerLoot.BENHU_TALLY else ItemDetails.gear_power(item)
 			caption = item.name + "　" + effect
@@ -99,34 +112,31 @@ static func _draw_officer(app, target, painter: RomArt, layout: FieldMenuLayout,
 	var face := layout.gear_face
 	UiSkin.scaled_portrait(target, painter, owner.id, face, true)
 	var pad := face.position.x - layout.gear_officer.position.x
-	var right := layout.worn_gear.position.x
+	var right := layout.gear_list.position.x
 	var width := mini(right - face.end.x - pad, maxi(44, layout.pixels(214)))
 	var info := Rect2i(face.end.x + pad, face.position.y, width, face.size.y)
 	var name := GameMenus.menu_member_name(app, owner)
 	var family := WeaponRules.officer_label(owner.id, owner.weapon) + "类"
 	var troops := "%d/%d" % [owner.soldiers, owner.maximum_soldiers]
 	var bar_height := layout.pixels(18)
-	var bar := Rect2i(info.position.x, info.end.y - bar_height, info.size.x, bar_height)
-	var count := info
+	var bar := Rect2i(face.position.x, layout.gear_officer.end.y - pad - bar_height,
+			right - face.position.x - pad, bar_height)
+	var count := Rect2i(face.position.x, face.end.y, bar.size.x, bar.position.y - face.end.y)
 	if face.size.x < 38:
 		# 窄窗口的姓名和五位数兵力各占一整行。
 		GameFieldOverview.draw_reference_text(app, target, layout, family, info, 36, UiSkin.muted)
-		bar = Rect2i(face.position.x, layout.gear_officer.end.y - pad - bar_height,
-				right - face.position.x, bar_height)
-		var lines := Rect2i(face.position.x, face.end.y, bar.size.x, bar.position.y - face.end.y)
 		GameFieldOverview.draw_reference_text(app, target, layout, name,
-				FieldMenuLayout.row(lines, 0, 2), 40, null, HORIZONTAL_ALIGNMENT_CENTER)
-		count = FieldMenuLayout.row(lines, 1, 2)
+				FieldMenuLayout.row(count, 0, 2), 40, null, HORIZONTAL_ALIGNMENT_CENTER)
+		count = FieldMenuLayout.row(count, 1, 2)
 	else:
 		var profile = NostalgicOfficer.get_entry(owner.id)
 		var style: String = profile.style_name if profile != null else ""
-		var rows := 3 if style.is_empty() else 4
-		info.end.y = bar.position.y - 1
+		var rows := 2 if style.is_empty() else 3
 		GameFieldOverview.draw_reference_text(app, target, layout, name, FieldMenuLayout.row(info, 0, rows), 44)
 		if not style.is_empty():
 			_draw_profile_line(app, target, layout, FieldMenuLayout.row(info, 1, rows), "表字", style)
-		_draw_profile_line(app, target, layout, FieldMenuLayout.row(info, rows - 2, rows), "擅长", family)
-		count = FieldMenuLayout.row(info, rows - 1, rows)
+		_draw_profile_line(app, target, layout, FieldMenuLayout.row(info, rows - 1, rows), "擅长", family)
+		count = count.grow_individual(0, -layout.pixels(60), 0, 0)
 	GameFieldOverview.draw_reference_text(app, target, layout, troops, count, 38, null, HORIZONTAL_ALIGNMENT_CENTER)
 	target.fill(bar.position.x, bar.position.y, bar.size.x, bar.size.y, Color8(82, 81, 84))
 	UiSkin.battle_hp(target, bar.position.x, bar.position.y, owner.soldiers, owner.maximum_soldiers,
@@ -141,8 +151,11 @@ static func _draw_profile_line(app, target, layout: FieldMenuLayout, line: Rect2
 ## 三列两行，首列给五位兵力多留两个数字的位置。
 func _draw_table(app, target, layout: FieldMenuLayout) -> void:
 	UiSkin.frame(target, layout.gear_stats)
-	var content := layout.gear_stats.grow(-layout.pixels(24))
-	var pad := clampi(floori((content.size.x - 166) / 10.0), 1, layout.pixels(44))
+	var inner := layout.gear_stats.grow(-layout.pixels(24))
+	var content := layout.inventory_text_area(inner)
+	var pad := clampi(floori((inner.size.x - 166) / 10.0), 1, layout.pixels(44))
+	# 三列各有两侧间距，优先从这六处匀出左端所需的宽度，保留数字的字号。
+	pad = maxi(1, pad - ceili((inner.size.x - content.size.x) / 6.0))
 	var side := floori((content.size.x - 16) / 3.0)
 	var left := content.position.x
 	for col in STAT_GROUPS.size():
@@ -158,16 +171,22 @@ func _draw_table(app, target, layout: FieldMenuLayout) -> void:
 
 
 func _draw_stat(app, target, layout: FieldMenuLayout, row: Rect2i, stat: int) -> void:
-	GameFieldOverview.draw_reference_text(app, target, layout, ATTRIBUTES[stat], row, 38, UiSkin.muted)
-	var values := row.grow_individual(-maxi(18, layout.pixels(94)), 0, 0, 0)
+	var label_width := maxi(18, layout.pixels(94))
+	var label := row
+	if GameDisplay.touch_enabled:
+		label.size.x = label_width - 1
+	GameFieldOverview.draw_reference_text(app, target, layout, ATTRIBUTES[stat], label, 38, UiSkin.muted)
+	var values := row.grow_individual(-label_width, 0, 0, 0)
+	if projected.is_empty():
+		GameFieldOverview.draw_reference_text(app, target, layout, _value(stat, current[stat]),
+				values, 39, null, HORIZONTAL_ALIGNMENT_RIGHT)
+		return
 	var center := values.get_center().x
 	var gap := maxi(8, layout.pixels(60))
 	var before := values
 	before.end.x = center - (gap >> 1)
 	GameFieldOverview.draw_reference_text(app, target, layout, _value(stat, current[stat]),
 			before, 39, null, HORIZONTAL_ALIGNMENT_RIGHT)
-	if projected.is_empty():
-		return
 	var delta := projected[stat] - current[stat]
 	var color := ItemDetails.change_color(delta)
 	var arrow := Rect2i(before.end.x, row.position.y, gap, row.size.y)
@@ -178,60 +197,73 @@ func _draw_stat(app, target, layout: FieldMenuLayout, row: Rect2i, stat: int) ->
 	GameFieldOverview.draw_reference_text(app, target, layout, _value(stat, projected[stat]), after, 39, color)
 
 
-static func _draw_actions(app, target, layout: FieldMenuLayout, panel: MenuPanel) -> void:
-	UiSkin.frame(target, layout.spare_gear)
-	var content := layout.spare_gear.grow(-layout.pixels(20))
-	var rows := mini(panel.entries.size(), maxi(1, floori(content.size.y / 9.0)))
-	if rows == 0:
+## 换装沿用部位列表的区域，武将、整套操作、属性和说明均保持原位。
+static func _draw_gear_list(app, target, layout: FieldMenuLayout, owner, index: int,
+		panel: MenuPanel, opened_slot: int) -> void:
+	var content := layout.gear_list.grow(-layout.pixels(20))
+	target.fill(content.position.x, content.position.y, 1, content.size.y, Color8(87, 86, 89))
+	var pad := content.size.x >> 3
+	content = content.grow_individual(-pad, 0, -pad, 0)
+	var header := FieldMenuLayout.row(content, 0, SLOT_LABELS.size() + 1)
+	_draw_bulk_actions(app, target, layout, header, index, opened_slot < 0)
+	var body := content.grow_individual(0, -header.size.y, 0, 0)
+	if opened_slot < 0:
+		for group in SLOT_LABELS.size():
+			var row := FieldMenuLayout.row(body, group, SLOT_LABELS.size())
+			_draw_slot(app, target, layout, owner, row, group, index == OfficerInventory.WORN + group)
 		return
-	var first := panel.selection - panel.selection % rows
-	for i in range(first, mini(first + rows, panel.entries.size())):
-		var row := FieldMenuLayout.row(content, i - first, rows, layout.pixels(86))
-		GameFieldOverview.draw_reference_text(app, target, layout, panel.entries[i].menu_label,
-				row, 39, null, HORIZONTAL_ALIGNMENT_CENTER)
+
+	var slot_row := FieldMenuLayout.row(body, 0, SLOT_LABELS.size())
+	_draw_slot(app, target, layout, owner, slot_row, opened_slot, false)
+	var choices := body.grow_individual(0, -slot_row.size.y, 0, 0)
+	if panel.entries.is_empty():
+		GameFieldOverview.draw_reference_text(app, target, layout, "暂无可用装备",
+				choices, 36, UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var count := panel.entries.size()
+	var first := panel.selection - panel.selection % PAGE_SIZE
+	var pages := ceili(float(count) / PAGE_SIZE)
+	var rows := clampi(count, SLOT_LABELS.size() - 1, PAGE_SIZE) + int(pages > 1)
+	for i in range(first, mini(first + PAGE_SIZE, count)):
+		var row := FieldMenuLayout.row(choices, i - first, rows)
 		if panel.show_cursor and i == panel.selection:
 			GameFieldOverview.draw_field_cursor(app, target, layout, row.position.x, row.get_center().y)
-
-
-static func _draw_spares(app, target, layout: FieldMenuLayout, items: Array, selected: int, focus: bool) -> void:
-	UiSkin.frame(target, layout.spare_gear)
-	var content := layout.spare_gear.grow(-layout.pixels(20))
-	var header := FieldMenuLayout.row(content, 0, PAGE_SIZE + 1)
-	var page := floori(float(maxi(0, selected)) / PAGE_SIZE)
-	var pages := ceili(float(items.size()) / PAGE_SIZE)
-	var title := "备用" if pages >= 10 else "备用装备"
-	GameFieldOverview.draw_reference_text(app, target, layout, title, header, 39, UiSkin.muted,
-			HORIZONTAL_ALIGNMENT_CENTER if pages <= 1 else HORIZONTAL_ALIGNMENT_LEFT)
+		row = row.grow_individual(-layout.pixels(32), 0, 0, 0)
+		GameFieldOverview.draw_reference_text(app, target, layout, panel.entries[i].menu_label, row, 38)
 	if pages > 1:
-		GameFieldOverview.draw_reference_text(app, target, layout, "%d/%d" % [page + 1, pages],
-				header, 33, UiSkin.muted, HORIZONTAL_ALIGNMENT_RIGHT)
-	if items.is_empty():
-		GameFieldOverview.draw_reference_text(app, target, layout, "暂无备用装备",
-				FieldMenuLayout.row(content, 1, PAGE_SIZE + 1), 36, UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(page * PAGE_SIZE, mini((page + 1) * PAGE_SIZE, items.size())):
-		var row := FieldMenuLayout.row(content, 1 + i % PAGE_SIZE, PAGE_SIZE + 1)
-		var inset := maxi(0, ((row.size.x - maxi(40, layout.pixels(184))) >> 1) - layout.pixels(24))
-		row = row.grow_individual(-inset, 0, 0, 0)
-		if focus and i == selected:
-			GameFieldOverview.draw_field_cursor(app, target, layout, row.position.x, row.get_center().y)
-		row = row.grow_individual(-layout.pixels(24), 0, 0, 0)
-		GameFieldOverview.draw_reference_text(app, target, layout, items[i], row, 38)
+		var page := floori(float(first) / PAGE_SIZE) + 1
+		GameFieldOverview.draw_reference_text(app, target, layout, "%d/%d" % [page, pages],
+				FieldMenuLayout.row(choices, rows - 1, rows), 33, UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-static func _draw_worn(app, target, layout: FieldMenuLayout, owner, slot: int) -> void:
-	var content := layout.worn_gear.grow(-layout.pixels(20))
-	var header := FieldMenuLayout.row(content, 0, SLOT_LABELS.size() + 1)
-	GameFieldOverview.draw_reference_text(app, target, layout, "当前装备", header, 39, UiSkin.muted,
-			HORIZONTAL_ALIGNMENT_CENTER)
-	for i in SLOT_LABELS.size():
-		var row := FieldMenuLayout.row(content, i + 1, SLOT_LABELS.size() + 1)
-		var inset := maxi(0, ((row.size.x - maxi(48, layout.pixels(222))) >> 1) - layout.pixels(24))
-		row = row.grow_individual(-inset, 0, 0, 0)
-		var id: int = owner.get(OfficerInventory.SLOTS[i])
-		var item = app.database.item(id) if id != 0 else null
-		if i == slot:
-			GameFieldOverview.draw_field_cursor(app, target, layout, row.position.x, row.get_center().y)
-		row = row.grow_individual(-layout.pixels(24), 0, 0, 0)
-		GameFieldOverview.draw_reference_text(app, target, layout, SLOT_LABELS[i], row, 34, UiSkin.muted)
-		var name := row.grow_individual(-maxi(18, layout.pixels(86)), 0, 0, 0)
-		GameFieldOverview.draw_reference_text(app, target, layout, item.name if item != null else "无", name, 37)
+static func _draw_slot(app, target, layout: FieldMenuLayout, owner, row: Rect2i, group: int, focused: bool) -> void:
+	if focused:
+		GameFieldOverview.draw_field_cursor(app, target, layout, row.position.x, row.get_center().y)
+	row = row.grow_individual(-layout.pixels(32), 0, -layout.pixels(24), 0)
+	GameFieldOverview.draw_reference_text(app, target, layout, SLOT_LABELS[group], row, 34, UiSkin.muted)
+	var id: int = owner.get(OfficerInventory.SLOTS[group])
+	var item = app.database.item(id) if id != 0 else null
+	var name := row.grow_individual(-maxi(18, layout.pixels(86)), 0, 0, 0)
+	GameFieldOverview.draw_reference_text(app, target, layout, item.name if item != null else "无", name, 37,
+			null, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+static func _draw_bulk_actions(app, target, layout: FieldMenuLayout, row: Rect2i, selected: int, home: bool) -> void:
+	var line := Color8(87, 86, 89)
+	var center := row.get_center().x
+	var inset := row.size.y >> 2
+	target.fill(row.position.x, row.end.y - 1, row.size.x, 1, line)
+	target.fill(center, row.position.y + inset, 1, row.size.y - 2 * inset, line)
+	for action in BULK_LABELS:
+		var option := row
+		if action == EQUIP_BEST:
+			option.end.x = center
+		else:
+			option.position.x = center
+			option.end.x = row.end.x
+		var pad := layout.pixels(29)
+		if home and selected == action:
+			GameFieldOverview.draw_field_cursor(app, target, layout, option.position.x + layout.pixels(8), option.get_center().y)
+		GameFieldOverview.draw_reference_text(app, target, layout, BULK_LABELS[action],
+				option.grow_individual(-pad, 0, -pad, 0), 37, null if home else UiSkin.muted,
+				HORIZONTAL_ALIGNMENT_CENTER)

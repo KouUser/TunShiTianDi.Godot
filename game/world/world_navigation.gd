@@ -57,6 +57,54 @@ func category(place: int) -> int:
 	return 0 if data == null else data.category
 
 
+## 旧存档和原始村民部署可能就在新岸壁上。沿相连陆地退到最近的空地，不跨河、门或桥。
+static func inland(db: RomDatabase, state: GameState, origin: Vector2i, occupied: Callable) -> Vector2i:
+	var queue := [origin]
+	var seen := {origin: true}
+	var index := 0
+	while index < queue.size():
+		var pos: Vector2i = queue[index]
+		index += 1
+		for dir: int in [3, 0, 1, 2]:
+			var cell := Vector2i(pos.x + DELTA_X[dir], neighbor_y(pos.y, dir))
+			if seen.has(cell) or not is_inside_map(cell.x, cell.y):
+				continue
+			seen[cell] = true
+			var block := db.block_at(cell.x, cell.y, 5, state.map_variants, state.place)
+			if block in WorldVisualRules.TOWN_CHANNEL or db.data.tilesets[2].behaviors[block] >= 6:
+				continue
+			queue.append(cell)
+			if db.on_land_bank(state.place, cell.x, cell.y, state.map_variants, block) or occupied.call(cell):
+				continue
+			if state.place == PlaceMap.LOU_SANG_PLACE and (db.block_at(cell.x - 1, cell.y, 5, state.map_variants, state.place) == 0x7d \
+					or db.block_at(cell.x + 1, cell.y, 5, state.map_variants, state.place) == 0x7d):
+				continue
+			return cell
+	return origin
+
+
+func restore_bank_position(state: GameState, trail: PartyTrail) -> void:
+	if state.place != PlaceMap.LOU_SANG_PLACE and state.place not in WorldVisualRules.ISLAND_TOWNS:
+		return
+	if database.on_land_bank(state.place, state.x, state.y, state.map_variants):
+		var taken := func(cell: Vector2i) -> bool:
+			for npc in get_npcs(state.place):
+				if npc.x == cell.x and npc.y == cell.y:
+					return true
+			return false
+		var dest := inland(database, state, Vector2i(state.x, state.y), taken)
+		state.x = dest.x
+		state.y = dest.y
+		trail.reset(state)
+		return
+	for point in state.world_trail:
+		var x := int(point.x) + int(point.visual_offset_x / 16)
+		var y := ViewportRulesScript.offset_tile_y(point.y, int(point.visual_offset_y / 16))
+		if database.on_land_bank(state.place, x, y, state.map_variants):
+			trail.reset(state)
+			return
+
+
 func can_enter(state: GameState, x: int, y: int, walk_through_walls: bool = false) -> bool:
 	if not is_inside_map(x, y):
 		return false

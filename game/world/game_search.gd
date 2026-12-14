@@ -40,6 +40,12 @@ static func try_interact_with_quest_item(app) -> bool:
 			if member.inventory.has(item):
 				holder = member
 				break
+	# 编成所和剧情离队都会保留原槽行囊，仍可在指定地点使用其中的剧情道具。
+	if holder == null:
+		for storage in app.state.vacant_slots:
+			if storage.inventory.has(item):
+				holder = storage
+				break
 	var lock_site: bool = item == 0x23 or item == 0x18
 	if holder == null and item != 0x23:
 		return false
@@ -50,7 +56,7 @@ static func try_interact_with_quest_item(app) -> bool:
 		if index < 0 or CampaignKeyEvents.nearby_quest_item(app.state) != item:
 			return
 		app.current_item = item
-		app.queue_actions(app.campaign.key_events.resolve_field_item(
+		app.queue_actions(app.campaign.resolve_field_item(
 				item, app.state, holder.physical_slot, index))
 		if app.field_quake_phase == GameFieldQuake.FieldQuakePhase.FRESH_AB:
 			app.begin_confirmed_field_quake()

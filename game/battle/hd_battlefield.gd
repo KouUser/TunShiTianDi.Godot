@@ -2,8 +2,10 @@ class_name HdBattlefield
 extends HdField
 ## 沿用地图的光照，阵位和读数保持原来的 UI 坐标。
 
-const HORIZONS := [27, 26, 33, 26, 34, 33, 34, 30]
+# 光照和景深的地面基准，对应 bake_fc2_battle.cjs 中 TOP + 24。关隘加高只调整墙身。
+const HORIZONS := [35, 36, 33, 34, 36, 36, 36, 34]
 const BATTLE_SHADER := preload("res://game/battle/canvas_battlefield.gdshader")
+const PANORAMA_MOTION := preload("res://assets/resources/Rom/Battle/PanoramaMotion.png")
 var terrain := -1
 var _snowfall := 0.0
 var _foot_count := 0
@@ -14,6 +16,7 @@ func _ready() -> void:
 	landscape = ShaderMaterial.new()
 	landscape.shader = BATTLE_SHADER
 	landscape.set_shader_parameter("cloud_noise", CLOUD_NOISE)
+	landscape.set_shader_parameter("panorama_motion", PANORAMA_MOTION)
 	canvas.ground.material = landscape
 
 
@@ -40,8 +43,6 @@ func show_ground(kind: int, panorama: Texture2D, dimensions: Vector2i, snowfall 
 	landscape.set_shader_parameter("terrain", kind)
 	landscape.set_shader_parameter("horizon", float(horizon))
 	focus.set_shader_parameter("horizon", float(horizon))
-	var pass_trim := BattleBackdrop.PASS_WALL_TRIM if kind == BattleBackdrop.BackdropTerrain.MOUNTAIN_PASS else 0
-	landscape.set_shader_parameter("trim", Vector2(BattleBackdrop.PASS_WALL_Y, pass_trim))
 
 
 func contact(point: Vector2, fallen: bool) -> void:

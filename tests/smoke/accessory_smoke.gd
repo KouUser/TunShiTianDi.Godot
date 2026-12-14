@@ -349,13 +349,14 @@ func check_white_feather_fan(db, setup) -> void:
 		check(rewards.size() <= 1 and (rewards.is_empty() or rewards[0][1] == zhou), "周瑜攻城单掉落")
 		var dropped: int = 0 if rewards.is_empty() else rewards[0][0]
 		outcomes[dropped] = true
-		if dropped == fan and not member.holds(fan):
+		if dropped == fan and not state.has_item(fan):
 			check(state.give_item(fan), "receive fan")
 	check(outcomes.size() == 3 and outcomes.has_all([0, 0x266, fan]), "无掉落、荡寇刀、白羽扇三选一")
 	member.accessory = OfficerLoot.TAIPING_ART
 	check(member.toggle_equipment(OfficerInventory.SPARES + member.equipment_bag.find(fan)), "equip fan")
-	member = GameState.PartyMember.from_dict(member.to_dict())
-	check(member.accessory == fan and member.equipment_bag.has(OfficerLoot.TAIPING_ART), "save fan")
+	var saved := GameState.from_dict(state.to_dict())
+	member = saved.party[0]
+	check(member.accessory == fan and saved.equipment_bag.has(OfficerLoot.TAIPING_ART), "save fan")
 	var caster = BattleLoadout.from_party(db, state, member)
 	var fight := BattleEngine.new([caster], [ally])
 	check(fight.adjusted_tactic_damage(db.tactic(SanguowaiTactics.TRAP), caster, ally, 1, 1000) == 1100, "fan trap")
@@ -513,7 +514,7 @@ func _initialize() -> void:
 		var rewards := BattleOfficerLoot.roll_rewards(siege)
 		check(rewards == [[OfficerLoot.TAIPING_ART, boss]], "张角只交出太平要术，缺席的张宝不发剑")
 		if battle_id == 2:
-			check(state.give_item(rewards[0][0]) and state.party[0].holds(rewards[0][0]), "reward")
+			check(state.give_item(rewards[0][0]) and state.has_item(rewards[0][0]), "reward")
 		else:
 			var guards := GameBattle.build_garrison(setup, db.data.battles[battle_id])
 			siege.enemies = guards

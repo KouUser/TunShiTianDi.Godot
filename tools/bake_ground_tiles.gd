@@ -1,5 +1,5 @@
 ## Godot --headless --path . -s res://tools/bake_ground_tiles.gd
-## 把美术已接好边的地图拆成原生 16×16 图块。相同像素只收录一次，不改变任何原图。
+## 把地图拆成原生 16×16 图块。地表和实际前景都相同的格子只收录一次。
 extends SceneTree
 
 const ROOT := "res://assets/maps/"
@@ -11,6 +11,7 @@ const COLUMNS := 32
 
 var tiles := TileSet.new()
 var positions := {}
+var resolved := {}
 var pieces: Array[Image] = []
 var cutouts: Array[Image] = []
 var cells := 0
@@ -48,8 +49,19 @@ func _initialize() -> void:
 	var source := TileSetAtlasSource.new()
 	source.texture = ImageTexture.create_from_image(atlas)
 	source.texture_region_size = SIZE
+	var wet_quarters := {}
 	for i in pieces.size():
 		source.create_tile(_coords(i))
+		if pieces[i].detect_alpha() == Image.ALPHA_NONE:
+			continue
+		# 仅在土岸露水的 8×8 象限下面铺动画，运行时无需逐像素查图。
+		var mask := 0
+		for q in 4:
+			var rect := Rect2i((q & 1) * 8, (q >> 1) * 8, 8, 8)
+			if pieces[i].get_region(rect).detect_alpha() != Image.ALPHA_NONE:
+				mask |= 1 << q
+		wet_quarters[_coords(i)] = mask
+	tiles.set_meta(&"bank_quarters", wet_quarters)
 	tiles.add_source(source, 0)
 	var err := ResourceSaver.save(tiles, OUTPUT, ResourceSaver.FLAG_COMPRESS)
 	print("Ground tiles: ", index.size(), " places, ", tiles.get_patterns_count(), " patterns, ",
@@ -80,16 +92,28 @@ func _add_page(file: String, place: int, ids: PackedByteArray, page_index: int) 
 		for x in size.x:
 			var cell := Vector2i(x, y)
 			var tile := image.get_region(Rect2i(cell * SIZE, SIZE))
-			var pixels := tile.get_data()
 			var slot := (y - margin) * size.x + x
-			var role := roles[slot] if slot >= 0 and slot < roles.size() else Cutouts.Kind.NONE
-			# 同色格有时是树影，有时是地面。前景不同的格不能共用一个图集位置。
-			pixels.append(role)
-			if not positions.has(pixels):
-				positions[pixels] = _coords(pieces.size())
-				pieces.append(tile)
-				cutouts.append(Cutouts.extract(tile, role))
-			pattern.set_cell(cell, 0, positions[pixels], 0)
+			var role := Cutouts.Kind.RAMPART_EDGE if scene == Cutouts.Scene.TOWN else Cutouts.Kind.NONE
+			if slot >= 0 and slot < roles.size():
+				role = roles[slot]
+			pattern.set_cell(cell, 0, _intern(tile, role), 0)
 	tiles.add_pattern(pattern)
 	cells += size.x * size.y
 	return true
+
+
+func _intern(tile: Image, role: int) -> Vector2i:
+	# 只按用途缓存抠图步骤。不同编号、不同建筑部位也可以共用同一个最终图块。
+	var key := tile.get_data()
+	key.append(role)
+	if resolved.has(key):
+		return resolved[key]
+	var foreground := Cutouts.extract(tile, role)
+	var pair := tile.get_data()
+	pair.append_array(foreground.get_data())
+	if not positions.has(pair):
+		positions[pair] = _coords(pieces.size())
+		pieces.append(tile)
+		cutouts.append(foreground)
+	resolved[key] = positions[pair]
+	return positions[pair]

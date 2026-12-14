@@ -12,11 +12,10 @@ const BATTLE_SOLDIER_BAR_WIDTH: int = 48
 const BATTLE_ACTOR_HEIGHT: int = 16
 const BATTLE_ACTOR_OFFSET_Y: int = 1
 const ARMY_NAME_SIZE := 12
-const ARMY_COUNT_SIZE := 8
 const TARGET_GAP := 3
 # 全景战场共用固定五排。人数不足时空出末排，其他阵位不动。
 const ARMY_TOP := 39
-const ARMY_BAR_HEIGHT := 5
+const ARMY_BAR_HEIGHT := 7
 const ARMY_BAR_OFFSET := BATTLE_ACTOR_OFFSET_Y + BATTLE_ACTOR_HEIGHT + 1
 const ARMY_ROW_HEIGHT := ARMY_BAR_OFFSET - BATTLE_ACTOR_OFFSET_Y + ARMY_BAR_HEIGHT
 const ARMY_ROW_SPACING := ARMY_ROW_HEIGHT + 4
@@ -180,16 +179,14 @@ static func str_null(s) -> String:
 
 
 func draw_post_victory_summary(screen, state) -> void:
-	var labels: Array[String] = ["等级", "经验", "金钱", "兵粮"]
-	var totals: Array[int] = [state.summary_level, state.summary_experience, state.summary_gold, state.summary_food]
 	var message := battle_message_bounds(screen, true)
 	var bounds := Rect2i(summary_left(screen), message.position.y, SUMMARY_WIDTH, message.size.y)
-	UiSkin.frame(screen, bounds)
-	var content := bounds.grow_individual(-6, -5, -6, -5)
-	for row in labels.size():
-		var line := FieldMenuLayout.row(content, row, labels.size())
-		draw_battle_value(screen, labels[row], str(maxi(0, totals[row])),
-			line.position.x, line.position.y, line.size.x, line.size.y)
+	# 结算与对话框上下对齐，历练小框跨在资源框上沿。
+	var badge := Rect2i(bounds.position.x + 11, bounds.position.y, SUMMARY_WIDTH - 22, 16)
+	var layout := FieldMenuLayout.new(screen)
+	layout.scale = float(DOCK_TEXT_SIZE) / 39.0
+	GameFieldOverview.draw_resource_summary(screen, layout, bounds.grow_individual(0, -8, 0, 0),
+			badge, state.summary_level, state.summary_experience, state.summary_gold, state.summary_food)
 
 
 static func summary_left(screen) -> int:
@@ -267,7 +264,6 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 	var larger_gauge: bool = panorama and screen is UiScene and screen.battle_scene.art_factor < 1.0
 	var hp_width := UiSkin.BATTLE_HP_WIDTH + (2 if larger_gauge else 0)
 	var hp_height := layout.bar_height + int(larger_gauge)
-	var count_limit := ARMY_COUNT_SIZE + int(larger_gauge)
 	var hp_bar_left: int = readout_anchor_x if enemy else readout_anchor_x + BATTLE_ACTOR_HEIGHT - hp_width
 	var text_x: int = hp_bar_left + hp_width + 3 if enemy else maxi(hp_bar_left - 51, 4 - screen.center_offset_x)
 	var text_end: int = GameDisplay.LOGICAL_WIDTH + screen.center_offset_x - 4 if enemy else hp_bar_left - 3
@@ -286,9 +282,8 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 		if panorama:
 			@warning_ignore("integer_division")
 			var name_size: int = clampi(text_width / maxi(1, str_null(unit.name).length()), 1, ARMY_NAME_SIZE)
-			@warning_ignore("integer_division")
-			var count_size: int = clampi(text_width * 2 / number.length(), 1, count_limit)
-			# 姓名跟随角色行，兵力与条形共用纵向中心，字号不参与定位。
+			# 宋体数字的可见字面约占字号的 77%，点阵字由读数控件按字面精确适配。
+			var count_size := mini(roundi(hp_height / 0.77), maxi(1, floori(text_width / (0.62 * number.length()))))
 			var name_y := layout.sprite_y(i)
 			var bar_y := y + layout.bar_offset - int(larger_gauge)
 			if screen is UiScene:

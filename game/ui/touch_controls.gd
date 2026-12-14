@@ -23,18 +23,40 @@ var _fingers: Dictionary[int, int] = {}
 var _down := 0
 var _pulse := 0
 var _unit := 1.0
+var _joypads: Array[int] = []
 
 
 func _ready() -> void:
-	visible = GameDisplay.touch_enabled
-	if not visible:
-		process_mode = Node.PROCESS_MODE_DISABLED
-		return
-	get_tree().quit_on_go_back = false
-	get_window().size_changed.connect(_layout)
-	get_window().focus_entered.connect(_layout)
-	_layout()
+	Input.joy_connection_changed.connect(_joy_changed)
+	get_window().focus_entered.connect(_refresh_devices)
+	if GameDisplay.touch_enabled:
+		get_tree().quit_on_go_back = false
+		get_window().size_changed.connect(_layout)
+	_refresh_devices()
 	set_process(false)
+
+
+func _refresh_devices() -> void:
+	_joypads = Input.get_connected_joypads()
+	_update_controls()
+
+
+func _joy_changed(device: int, connected: bool) -> void:
+	if connected:
+		if not _joypads.has(device):
+			_joypads.append(device)
+	else:
+		_joypads.erase(device)
+	if GameDisplay.gamepad_connected != (not _joypads.is_empty()):
+		_update_controls()
+
+
+func _update_controls() -> void:
+	GameDisplay.gamepad_connected = not _joypads.is_empty()
+	visible = GameDisplay.touch_enabled and not GameDisplay.gamepad_connected
+	set_process_input(visible)
+	if GameDisplay.touch_enabled:
+		_layout()
 
 
 func _layout() -> void:
@@ -49,16 +71,28 @@ func _layout() -> void:
 			margin = safe.position.max(window - safe.end).min(window / 4)
 	GameDisplay.safe_margin = margin
 	var play := GameDisplay.play_area(window, margin)
-	var side := float(play.position.x)
-	var span := side - margin.x
-	var height := float(window.y - 2 * margin.y)
-	_unit = minf(span, height * 0.43) / DESIGN
-	GameDisplay.touch_hud_width = maxi(256, 2 * floori(120.0 * play.size.x / play.size.y))
-	var center_y := margin.y + height * 0.684
-	var x := margin.x + span * 0.5
-	_place(_pad, Vector2(x, center_y))
-	_place($Confirm, Vector2(window.x - x, center_y) + Vector2(89, -77) * _unit)
-	_place($Cancel, Vector2(window.x - x, center_y) + Vector2(-89, 77) * _unit)
+	# 超宽屏的文字不能随宽度无限放大，否则最上和最下两行会超出屏幕。
+	GameDisplay.touch_hud_width = clampi(2 * floori(120.0 * play.size.x / play.size.y), 256, 460)
+	if not visible:
+		GameDisplay.touch_pad_right = -GameDisplay.LOGICAL_WIDTH
+		return
+	_layout_buttons(play, window)
+
+
+func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
+	var height := float(play.size.y)
+	var span := minf(play.size.x * 0.17, height * 0.37)
+	_unit = span / DESIGN
+	var center_y := play.position.y + height * 0.684
+	# 在系统安全区内再留出手指边距，连按键的外扩触摸区也不贴边。
+	_place(_pad, Vector2(play.position.x + span * 0.56, center_y))
+	var pad_right := _center(_pad).x + PAD_RADIUS * _pad.scale.x
+	GameDisplay.touch_pad_right = ceili(GameDisplay.LOGICAL_WIDTH * 0.5
+			+ (pad_right - window.x * 0.5) * GameDisplay.LOGICAL_HEIGHT / height)
+	# A 在右上、B 在左下。中心间距大于两键的触摸半径之和，窄屏也保留相同斜度。
+	var anchor := Vector2(play.end.x, center_y)
+	_place($Confirm, anchor + Vector2(-0.34, -0.18) * span)
+	_place($Cancel, anchor + Vector2(-0.80, 0.18) * span)
 
 
 func _place(node: Control, center: Vector2) -> void:
@@ -183,7 +217,11 @@ func _clear() -> void:
 
 
 func _notification(what: int) -> void:
-	if not is_node_ready() or not visible:
+	if not is_node_ready():
+		return
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_refresh_devices()
+	if not visible:
 		return
 	match what:
 		NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
@@ -195,3 +233,4 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_clear()
+	GameDisplay.gamepad_connected = false

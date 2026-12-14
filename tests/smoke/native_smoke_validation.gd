@@ -1,6 +1,13 @@
 extends RefCounted
 class_name NativeSmokeDriver
 
+## 只在当前测试进程模拟拔出手柄，保证接着实体手柄的电脑也能测触屏。
+static func simulate_touch_only() -> void:
+	if GameDisplay.touch_enabled:
+		for device in Input.get_connected_joypads():
+			Input.joy_connection_changed.emit(device, false)
+
+
 const M_LUO_GATE := "res://game/story/game_luo_gate.gd"
 const M_MENUS := "res://game/ui/game_menus.gd"
 const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
@@ -262,14 +269,6 @@ static func validation_menu_count(app) -> int:                             # L72
 
 static func validation_menu_selection(app) -> int:                         # L722
 	return -1 if app.menu == null else app.menu.selection
-
-
-static func field_equipment_slot_count(_app, owner) -> int:
-	return owner.spare_indices().size()
-
-
-static func field_equipment_labels(app, owner) -> String:
-	return "|".join(GameMenus.field_item_labels(app, app.database, owner, owner.spare_indices()))
 
 
 static func validation_menu_labels(app) -> String:                         # L739-742
@@ -585,18 +584,18 @@ static func validation_speed_stat_rendered(app) -> bool:                    # L9
 
 
 static func validation_statistics_speed_matches_field(app) -> bool:          # L907-913
-	if app.mode != ScreenMode.STATISTICS or app.statistics_lessons:
+	if app.mode != ScreenMode.STATISTICS:
 		return false
 	var member = app.state.member(app.statistics_officer)
-	return member != null and officer_sheet_has_text(app, "速") \
+	return member != null and officer_sheet_has_text(app, "速度") \
 		and officer_sheet_has_text(app, str(BattleLoadout.from_party(
 			app.database, app.state, member).agility))
 
 
 static func validation_soldier_bar_rendered(app) -> bool:                   # L914-918
 	var member = app.state.member(app.statistics_officer)
-	return member != null and officer_sheet_has_text(app, "兵") \
-		and officer_sheet_has_text(app, str(member.maximum_soldiers))
+	return member != null and officer_sheet_has_text(app, "兵力") \
+		and officer_sheet_has_text(app, "%d/%d" % [member.soldiers, member.maximum_soldiers])
 
 
 static func officer_sheet_has_text(app, text: String) -> bool:              # L919-926

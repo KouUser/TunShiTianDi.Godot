@@ -22,6 +22,30 @@ func _alpha(place: int, x: int, y: int) -> int:
 	return atlas.get_pixelv(uv * T + Vector2i(x % T, y % T)).a8
 
 
+func _check_chests() -> void:
+	for category in [1, 2, 4]:
+		var sheet := load(Cutouts.Palette.OUTPUT + "maps_%d.png" % category) as Texture2D
+		var pixels := sheet.get_image()
+		for id in [1, 2]:
+			var tag := "chest %d/%d" % [category, id]
+			var start := HdField.overlay_coords(category, Vector2i(id, 0)) * T
+			var mask := atlas.get_region(Rect2i(start, Vector2i(T, T)))
+			var visible := 0
+			var mismatch := 0
+			for y in T:
+				for x in T:
+					var alpha := mask.get_pixel(x, y).a8
+					visible += int(alpha > 0)
+					mismatch += int(alpha != pixels.get_pixel(id * T + x, y).a8)
+			_expect(mismatch == 0, tag + " relief mask differs from overlay")
+			_expect(visible == (180 if id == 1 else 194), tag + " silhouette")
+			_expect(mask.get_pixel(8, 0).a8 == 0 and mask.get_pixel(0, 8).a8 == 0
+					and mask.get_pixel(8, 15).a8 == 0, tag + " opaque backdrop")
+			_expect(mask.get_pixel(8, 1).a8 == (0 if id == 1 else 255), tag + " lid")
+			_expect(mask.get_pixel(8, 7).a8 == 255 and mask.get_pixel(8, 10).a8 == 255,
+					tag + " missing interior or clasp")
+
+
 func _check_banks() -> void:
 	var p := preload("res://tools/fc2_map_sections.gd").new()
 	p.place = 127
@@ -47,8 +71,55 @@ func _check_banks() -> void:
 		_expect(source.has_tile(WorldVisualRules.shore_coords(rail)), "missing bridge rail")
 
 
-func _check_columns(tiles: TileSet, body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
+func _check_throne(body: Image, pattern: TileMapPattern, cell: Vector2i) -> void:
+	var start := pattern.get_cell_atlas_coords(cell) * T
+	var lower := pattern.get_cell_atlas_coords(cell + Vector2i.DOWN) * T
+	var shift := Vector2i(0, HdField.STATIC_ROW * T)
+	for y in T:
+		for x in T:
+			var outside := (y == 0 and x in [0, 1, 14, 15]) or (x in [0, 15] and y in range(10, 14))
+			var pos := start + Vector2i(x, y)
+			var foreground := atlas.get_pixelv(pos + shift)
+			_expect(foreground.a8 == (0 if outside else 255), "throne cutout " + str(pos))
+			if outside:
+				_expect((body.get_pixelv(pos).to_rgba32() >> 8) in Cutouts.Palette.HALL[0xbc1900],
+						"missing red carpet under throne " + str(pos))
+			_expect(atlas.get_pixelv(lower + Vector2i(x, y) + shift).a8 == 255, "seat or feet cut out")
+	var rail := body.get_pixelv(start + Vector2i(2, 8))
+	var cushion := body.get_pixelv(lower + Vector2i(8, 2))
+	var back := body.get_pixelv(start + Vector2i(8, 9))
+	_expect(rail.r > rail.g and rail.g > rail.b, "throne gold frame")
+	for silk: Color in [back, cushion]:
+		_expect(silk.r8 > 150 and silk.g8 < 90 and silk.b8 < 100, "red silk on back and seat")
+	_expect(body.get_pixelv(start + Vector2i(1, 11)) == Color.BLACK and
+			body.get_pixelv(lower + Vector2i(8, 15)) == Color.BLACK, "missing original chair outline")
+
+
+func _check_couch(body: Image, pattern: TileMapPattern, cell: Vector2i) -> void:
+	# 床尾、下缘和两格拼缝的影子只落在地毯上，不进床身的前景层。
+	var tail := pattern.get_cell_atlas_coords(cell + Vector2i.RIGHT) * T
+	var shift := Vector2i(0, HdField.STATIC_ROW * T)
+	_expect(atlas.get_pixelv(tail + shift + Vector2i(6, 7)).a8 == 255, "missing bed cover")
+	_expect(atlas.get_pixelv(tail + shift + Vector2i(6, 15)).a8 == 0, "bed shadow in foreground")
+	for p: Vector2i in [Vector2i(22, 15), Vector2i(15, 16), Vector2i(16, 16), Vector2i(33, 9)]:
+		var pos := pattern.get_cell_atlas_coords(cell + p / T) * T + p % T
+		_expect(body.get_pixelv(pos) == Color.BLACK, "missing bed shadow " + str(p))
+	for p: Vector2i in [Vector2i(36, 9), Vector2i(16, 20)]:
+		var pos := pattern.get_cell_atlas_coords(cell + p / T) * T + p % T
+		_expect(body.get_pixelv(pos).to_rgba32() >> 8 in Cutouts.Hall.BASE[Cutouts.Hall.RED],
+				"bed shadow outside contour " + str(p))
+
+
+func _check_halls(tiles: TileSet, body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
+	var gold := {}
+	for ramp in Cutouts.Hall.COLUMN_GOLD.values():
+		for rgb in ramp:
+			gold[rgb] = true
+	var gold_pixels := 0
 	var columns := 0
+	var thrones := 0
+	var braziers := 0
+	var couches := 0
 	var page_index := 0
 	for place in catalog:
 		var page: Dictionary = catalog[place][0]
@@ -60,23 +131,58 @@ func _check_columns(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pa
 		var start := int(page.offset)
 		var margin := TerrainPage.wall_margin(int(place), 3)
 		for i in range(width, (int(page.height) - 1) * width):
+			var foot := Vector2i(i % width, i / width + margin)
+			if blocks[start + i] == 0x13 and blocks[start + i + 1] == 0x13:
+				_check_couch(body, pattern, foot)
+				couches += 1
+			if blocks[start + i] == 0x2c:
+				_check_throne(body, pattern, foot)
+				thrones += 1
+			if blocks[start + i] == 0x25 and blocks[start + i - width] == 0x7b and blocks[start + i + width] == 0x7b:
+				var origin := (pattern.get_cell_atlas_coords(foot) + Vector2i(0, HdField.STATIC_ROW)) * T
+				_expect(atlas.get_pixelv(origin).a8 == 0 and atlas.get_pixelv(origin + Vector2i(7, 4)) == Color.BLACK,
+						"brazier must keep its dark center only " + str(place))
+				var metal := atlas.get_pixelv(origin + Vector2i(7, 10))
+				_expect(metal.g > metal.r and metal.b > metal.r, "bronze body " + str(place))
+				_expect(atlas.get_pixelv(origin + Vector2i(8, 15)).a8 == 255, "center foot of brazier")
+				var right := pattern.get_cell_atlas_coords(foot + Vector2i.RIGHT) * T
+				var shade := body.get_pixelv(right + Vector2i(1, 10))
+				var dais := body.get_pixelv(right + Vector2i(9, 10)).to_rgba32() >> 8 in Cutouts.Hall.BASE[0xffda9a]
+				_expect(shade.to_rgba32() >> 8 == (Cutouts.Hall.DAIS_SHADOW if dais else 0),
+						"baked brazier shadow " + str(foot))
+				braziers += 1
 			if blocks[start + i] != 0x24 or blocks[start + i - width] != 0x0b:
 				continue
 			columns += 1
-			var foot := Vector2i(i % width, i / width + margin)
-			# 右半格避开墙根。柱脚右下这三块地纹不应混入旧黑影。
-			for step: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.ONE]:
-				if blocks[start + i + step.y * width + step.x] != 0x7b:
-					continue
-				var pos := pattern.get_cell_atlas_coords(foot + step) * T
-				var quadrant := pos + (Vector2i.ONE - step) * 8
-				# 东南一格要与左下角对比，右侧可能已是靠墙的另一组地纹。
-				var clean := pos + (Vector2i(0, 8) if step == Vector2i.ONE else Vector2i(8, 8))
-				var floor_tile := body.get_region(Rect2i(clean, Vector2i(8, 8)))
-				var sample := body.get_region(Rect2i(quadrant, Vector2i(8, 8)))
-				_expect(sample.get_data() == floor_tile.get_data(), "old column shadow %s %s %s" % [place, foot, step])
-	_expect(columns >= 130, "missing palace columns")
-	print("Palace columns checked: ", columns)
+			var base := (pattern.get_cell_atlas_coords(foot) + Vector2i(0, HdField.STATIC_ROW)) * T
+			_expect(atlas.get_pixelv(base + Vector2i(8, 15)).a8 == 0, "column foot matte")
+			for cell in [foot + Vector2i.UP, foot]:
+				var origin := (pattern.get_cell_atlas_coords(cell) + Vector2i(0, HdField.STATIC_ROW)) * T
+				for j in T * T:
+					var pixel := atlas.get_pixelv(origin + Vector2i(j % T, j / T))
+					if pixel.a8 == 255 and gold.has(pixel.to_rgba32() >> 8):
+						gold_pixels += 1
+			# 柱影沿右下方向跨格，必须保留墙影里的地纹，不能把旧的 8×8 方块整片盖回。
+			var below := pattern.get_cell_atlas_coords(foot + Vector2i.DOWN) * T
+			var dark := 0
+			var pattern_dots := 0
+			for dy in range(4):
+				for dx in range(10, 16):
+					var c := body.get_pixelv(below + Vector2i(dx, dy))
+					if c == Color.BLACK:
+						dark += 1
+					elif c.to_rgba32() >> 8 in Cutouts.Hall.BASE[Cutouts.Hall.GROUND]:
+						pattern_dots += 1
+			_expect(dark > 0 and pattern_dots > 0, "column shadow without wall pattern " + str(foot))
+			# 靠西墙的一排柱，左下仍然是墙根本身的暗纹。
+			_expect((body.get_pixelv(below + Vector2i(1, 6)) == Color.BLACK) == (foot.x == 1),
+					"column shadow crossed west edge " + str(foot))
+			_expect(body.get_pixelv(below + Vector2i(12, 8)) != Color.BLACK, "column shadow outside contour")
+	_expect(columns == 130, "missing palace columns")
+	_expect(gold_pixels == 422 * columns, "column cap, shaft and foot must share gold tones")
+	_expect(thrones == 13 and braziers == 52, "missing throne or brazier")
+	_expect(couches == 1, "missing palace bed")
+	print("Palace columns=", columns, " thrones=", thrones, " braziers=", braziers, " beds=", couches)
 
 
 func _check_ruins(page: Dictionary, blocks: PackedByteArray) -> void:
@@ -100,6 +206,97 @@ func _check_ruins(page: Dictionary, blocks: PackedByteArray) -> void:
 	actual.convert(Image.FORMAT_RGBA8)
 	preload("res://tools/map_colors.gd").new().paint(image, 113, 6, ids)
 	_expect(image.get_data() == actual.get_data(), "Luoyang map is stale")
+
+
+func _check_blue_roofs(body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
+	var count := 0
+	for key in catalog:
+		var page: Dictionary = catalog[key][0]
+		if not str(page.image).begins_with("5_towns/"):
+			continue
+		var place := int(key)
+		var village := place == PlaceMap.LOU_SANG_PLACE
+		var width := int(page.width)
+		var pattern: TileMapPattern = patterns[place]
+		for i in range(width * int(page.height)):
+			var id := blocks[int(page.offset) + i]
+			if (id != 0x35 if village else id not in [0x26, 0xbf]):
+				continue
+			# 村屋按门定位，街屋直接取右端瓦片。检查成品图集上的瓦、侧墙和院土。
+			var cell := Vector2i(i % width, i / width)
+			cell += Vector2i(1, -1) if village else Vector2i(0, TerrainPage.wall_margin(place, 5))
+			var pos := pattern.get_cell_atlas_coords(cell) * T
+			var tag := "%s %s" % [page.image, cell]
+			_expect(body.get_pixelv(pos + Vector2i(4, 2)).to_rgba32() >> 8 in Cutouts.Palette.ROOF[Cutouts.Palette.WHITE],
+					"missing roof ridge " + tag)
+			for p in [Vector2i(10, 4), Vector2i(9, 8), Vector2i(8, 11), Vector2i(12, 15)]:
+				var rgb := body.get_pixelv(pos + p).to_rgba32() >> 8
+				_expect(rgb in Cutouts.Palette.WOOD[Cutouts.Palette.EARTH], "blue gable " + tag)
+			_expect(_alpha(place, cell.x * T + 14, cell.y * T + 12) == 0, "raised yard " + tag)
+			count += 1
+	print("Blue roofs checked: ", count)
+	_expect(count == 203, "street and village roof coverage")
+
+
+func _check_town_parts(body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
+	var red := 0
+	var homes := 0
+	var palaces := 0
+	var wells := 0
+	var shared := {}
+	for key in catalog:
+		var page: Dictionary = catalog[key][0]
+		if not str(page.image).begins_with("5_towns/") or int(key) == PlaceMap.LOU_SANG_PLACE:
+			continue
+		var place := int(key)
+		var w := int(page.width)
+		var pattern: TileMapPattern = patterns[place]
+		var ids := blocks.slice(int(page.offset), int(page.offset + page.width * page.height))
+		for i in ids.size():
+			var cell := Vector2i(i % w, i / w + TerrainPage.wall_margin(place, 5))
+			var uv := pattern.get_cell_atlas_coords(cell)
+			var at := cell * T
+			var tag := "%d %s" % [place, cell]
+			if ids[i] in WorldVisualRules.HOUSE_START:
+				homes += 1
+				var left := pattern.get_cell_atlas_coords(cell + Vector2i.DOWN)
+				_expect(_alpha(place, at.x + 1, at.y + 27) == 0, "yard below eave " + tag)
+				_expect(_alpha(place, at.x + 4, at.y + 27) == 255, "missing left pillar " + tag)
+				_expect(left == shared.get("front", left), "house left wall duplicated " + tag)
+				shared["front"] = left
+				if ids[i] == 0x4f:
+					red += 1
+					var px := body.get_pixelv(uv * T + Vector2i(9, 2))
+					_expect(px.to_rgba32() >> 8 in Cutouts.Palette.TILE[Cutouts.Palette.WHITE], "red ridge " + tag)
+					_expect(_alpha(place, at.x + 7, at.y + 2) == 0, "red spill " + tag)
+			elif ids[i] in WorldVisualRules.HOUSE_END:
+				_expect(_alpha(place, at.x + 14, at.y + 11) == 0, "ground raised at gable " + tag)
+				_expect(_alpha(place, at.x + 7, at.y + 31) == 255 and _alpha(place, at.x + 8, at.y + 31) == 0,
+						"side wall foot " + tag)
+			elif ids[i] == 0x31:
+				palaces += 1
+				var roof := pattern.get_cell_atlas_coords(cell + Vector2i(0, -3)) * T
+				var wall := pattern.get_cell_atlas_coords(cell + Vector2i(0, -2)) * T
+				var yellow := body.get_pixelv(roof + Vector2i(3, 7))
+				var red_post := body.get_pixelv(wall + Vector2i(2, 7))
+				_expect(yellow.r8 >= 245 and yellow.g8 >= 170 and yellow.b8 < 80, "yellow glaze " + tag)
+				_expect(red_post.r8 >= 195 and red_post.g8 < 90 and red_post.b8 < 65, "vermilion post " + tag)
+				var upper := at - Vector2i(32, 48)
+				_expect(_alpha(place, upper.x + 8, upper.y + 12) == 255, "upper eave " + tag)
+				_expect(_alpha(place, upper.x + 93, upper.y + 48) == 255, "east wall " + tag)
+				for dy in range(-3, 1):
+					for dx in range(-1, 4):
+						var off := Vector2i(dx, dy)
+						var source := pattern.get_cell_atlas_coords(cell + off)
+						_expect(source == shared.get(off, source), "palace core duplicated " + tag)
+						shared[off] = source
+			elif ids[i] == 0x43:
+				wells += 1
+				var y := at.y - WorldVisualRules.well_lift(ids, i, w)
+				_expect(_alpha(place, at.x + 1, y) == 255 and _alpha(place, at.x, y) == 0 and
+						_alpha(place, at.x + 6, y + 15) == 255, "well frame cut " + tag)
+	print("Town art houses=", homes, " red=", red, " wells=", wells, " palace exteriors=", palaces)
+	_expect(homes == 276 and red == 74 and wells == 25 and palaces == 13, "town parts coverage")
 
 
 func _initialize() -> void:
@@ -141,7 +338,10 @@ func _initialize() -> void:
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps/index.json"))
 	var village: Dictionary = catalog["127"][0]
 	var blocks := FileAccess.get_file_as_bytes("res://assets/maps/blocks.bytes")
-	_check_columns(tiles, body, catalog, blocks)
+	_check_chests()
+	_check_blue_roofs(body, catalog, blocks)
+	_check_town_parts(body, catalog, blocks)
+	_check_halls(tiles, body, catalog, blocks)
 	_check_ruins(catalog["113"][0], blocks)
 	# 东屋屋檐有两格沿用树的碰撞编号，按实际前景归属检查。
 	var ids := blocks.slice(int(village.offset), int(village.offset + village.width * village.height))

@@ -46,10 +46,9 @@ const YES_KONG_MING_WAIT: int = 0x110006
 const NO_KONG_MING_WAIT: int = 0x110007
 const COURT_PLACES: Array = [0x7E, 0x6F, 0x6A, 0x66, 0x64, 0x5D, 0x57, 0x51]
 
-# activeNpc 由 CM 主分派器写入，见文件头契约）。
 var db = null
-var active_npc = null  # RomNpc
-var recruit_item_to_consume = null  # CampaignAction（0x22 张飞/赵云信物招募序列消费）
+var active_npc: RomData.RomNpc
+var recruit_item_to_consume = null  # 招募成功后才从原持有人的背包中移除信函。
 var recruit_story_bit: int = -1
 var yuan_shu_questions_remaining: int = 0
 
@@ -85,7 +84,7 @@ func try_key_npc_visibility(npc, context) -> Array:
 		visible = context.flag(CampaignContracts.CampaignFlags.story_bit(7)) and not context.flag(CampaignContracts.CampaignFlags.story_bit(0x10))
 		return [true, visible]
 	if npc.place == 0x1D and npc.general_id == 0xD5:
-		visible = context.flag(CampaignContracts.CampaignFlags.story_bit(0x10)) and not context.has_character(0xD5)
+		visible = bit(context, 0x10) and not owns_officer(context, 0xD5)
 		return [true, visible]
 	if npc.place == 0x10 and npc.slot == 0:
 		visible = not context.flag(CampaignContracts.CampaignFlags.story_bit(9))
@@ -132,7 +131,7 @@ func resolve_key_event(address: int, context):
 			if not bit(context, 0x1A):
 				garrison.append(act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x185))
 				return garrison
-			if not context.has_character(0xD5):
+			if not owns_officer(context, 0xD5):
 				garrison.append(act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x2CD))
 				return garrison
 			garrison.append(act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x348, int(DialogueWaitRules.DialogueWait.HELD_AB_WITH_DELAY)))
@@ -186,10 +185,11 @@ func resolve_key_event(address: int, context):
 				if territory(context, 0x27) and context.flag(CampaignContracts.CampaignFlags.place_entered(0x31)):
 					return [act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x216), act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.story_bit(0x1A), 1)]
 				return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x215)
-			if not has_formation_quest_item(context, 0x1D):
+			var iron = take_material(context, 0x1D)
+			if iron == null:
 				return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x213)
 			return [
-				act(CampaignContracts.CampaignActionKind.TAKE_ITEM, 0x1D, 1), act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x673108, 1),
+				iron, act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x673108, 1),
 				act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.place_entered(0x31), 0),
 				act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x214, int(DialogueWaitRules.DialogueWait.HELD_AB_WITH_DELAY)), act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x215),
 			]
@@ -225,6 +225,8 @@ func resolve_key_event(address: int, context):
 			awakened.append(act(CampaignContracts.CampaignActionKind.KONG_MING_RETURN_WAIT))
 			return awakened
 		0xAD55:
+			if owns_officer(context, 0xD5):
+				return empty()
 			if not context.flag(CampaignContracts.CampaignFlags.story_bit(0x10)):
 				return missing(address, "Zhuge Liang's Jingzhou arrival requires the completed patient third visit.")
 			return one_recruit(0xD5, KONG_MING_ENLISTED, 0, context.place, -1 if active_npc == null else active_npc.slot)
@@ -258,7 +260,8 @@ func resolve_key_event(address: int, context):
 			write_original_city_byte(decline_bomb, 0x10, 0)
 			return decline_bomb
 		0xA8EE:
-			return [act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.story_bit(0x1C), 1), prompt_action(YES_RECRUIT, NO_RECRUIT)]
+			# 徐庶确认加入后才关闭洞窟招募。拒绝或招募失败都允许再次询问。
+			return prompt(YES_RECRUIT, NO_RECRUIT)
 		0xA8D7:
 			return one(CampaignContracts.CampaignActionKind.ZHOU_CANG_PASSAGE)
 		0xA463, 0xA4D8:
@@ -311,7 +314,7 @@ func resolve_key_event(address: int, context):
 				return [act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x671D08, 1), act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x2A3)]
 			if context.flag(CampaignContracts.CampaignFlags.story_bit(0x11)):
 				return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x187)
-			if not context.has_character(0xD6):
+			if not owns_officer(context, 0xD6):
 				if context.flag(0x671D08):
 					return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x187)
 				return [act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x671D08, 1), act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x186)]
@@ -383,12 +386,16 @@ func resolve_key_event(address: int, context):
 			if context.flag(CampaignContracts.CampaignFlags.story_bit(0x16)):
 				return finish_flood_plan(context)
 			var materials: Array = []
-			# $9E39 consumes each found material immediately, even when the next is absent.
-			if has_formation_quest_item(context, 0x1E):
-				materials.append(act(CampaignContracts.CampaignActionKind.TAKE_ITEM, 0x1E, 1))
-				if has_formation_quest_item(context, 0x1F):
-					materials.append(act(CampaignContracts.CampaignActionKind.TAKE_ITEM, 0x1F, 1))
-					materials.append(act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.story_bit(0x16), 1))
+			var branch = take_material(context, 0x1E)
+			var nitrate = take_material(context, 0x1F)
+			# 旧档可能已交掉唯一的老树枝。仅在原采集点已领取且所有背包均无树枝时认作已交。
+			var branch_delivered: bool = branch == null and context is GameState and context.flag(
+				ChestMapRules.hidden_flag_key(ChestMapRules.find_hidden_at(324, 451).slot))
+			if nitrate != null and (branch != null or branch_delivered):
+				if branch != null:
+					materials.append(branch)
+				materials.append(nitrate)
+				materials.append(act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.story_bit(0x16), 1))
 			materials.append(act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x236))
 			materials.append(prompt_action(ACCEPT_FLOOD_PLAN, DECLINE_FLOOD_PLAN))
 			return materials
@@ -566,7 +573,14 @@ static func gold_cache_flag() -> int:
 ## Returns null for items handled by ordinary inventory logic, and original quest commands otherwise.
 func resolve_field_item(item_id: int, state, physical_slot: int = -1, item_index: int = -1):
 	if not state.has_item(item_id):
-		return empty()
+		# 同伴离队后原背包仍在空槽。只允许现场互动指定的那一格用于剧情。
+		if not (state is GameState) or physical_slot < 0 or item_index < 0 or nearby_quest_item(state) != item_id:
+			return empty()
+		var bag = state.vacant_bag_at(physical_slot)
+		if bag == null or bag.entry_raw(item_index) != item_id:
+			return empty()
+	if (item_id == 0x22 or (state is GameState and item_id in [0x18, 0x1B, 0x23])) and nearby_quest_item(state) != item_id:
+		return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x00A)
 	match item_id:
 		0x18:
 			if state.x != 316 or state.y != 21:
@@ -581,16 +595,15 @@ func resolve_field_item(item_id: int, state, physical_slot: int = -1, item_index
 			# thirty-two palette/shake frames. The executor owns waits.
 			return [use_bag_entry(CampaignContracts.CampaignActionKind.TAKE_ITEM, item_id, physical_slot, item_index), act(CampaignContracts.CampaignActionKind.FIELD_QUAKE, 5)]
 		0x22:
-			if state.x != 135 or state.y != 521 or state.direction != 0:
-				return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x00A)
+			# 赵云在两张地图都有部署，广宗交信只对应眼前这一个。
 			for npc in db.data.npcs:
-				if npc.place == 0x28 and npc.slot == 0:
-					active_npc = npc
-					break
-			if active_npc == null or active_npc.general_id != 0xD7:
-				return missing(0x8B8F, "Zhao Yun deployment is missing from the ROM data.")
-			recruit_item_to_consume = use_bag_entry(CampaignContracts.CampaignActionKind.TAKE_ITEM, item_id, physical_slot, item_index)
-			return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x2AB)
+				if npc.place != state.place or npc.slot != 0 or npc.general_id != 0xD7:
+					continue
+				active_npc = npc
+				recruit_item_to_consume = use_bag_entry(
+					CampaignContracts.CampaignActionKind.TAKE_ITEM, item_id, physical_slot, item_index)
+				return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x2AB)
+			return missing(0x8B8F, "Zhao Yun deployment is missing from the ROM data.")
 		0x23:
 			if state.x != 76 or state.y != 418 or state.flag(gold_cache_flag()):
 				return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x00A)
@@ -664,7 +677,19 @@ static func one_gift(id: int, success: int, failure: int) -> Array:
 	return [action]
 
 
-## → 鸭子判定 has_method（GameState 已提供 HasFormationItem）。
+static func owns_officer(context, id: int) -> bool:
+	return context.owns_character(id) if context is GameState else context.has_character(id)
+
+
+## 优先按队列扣材料，剧情离队留下的空槽只作后备，保持普通背包逻辑不变。
+static func take_material(context, id: int):
+	if has_formation_quest_item(context, id):
+		return act(CampaignContracts.CampaignActionKind.TAKE_ITEM, id, 1)
+	if context is GameState and context.has_physical_item(id):
+		return act(CampaignContracts.CampaignActionKind.TAKE_ITEM, id, 2)
+	return null
+
+
 static func has_formation_quest_item(context, id: int) -> bool:
 	if context.has_method("has_formation_item"):
 		return context.has_formation_item(id)

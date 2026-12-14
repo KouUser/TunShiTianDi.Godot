@@ -79,26 +79,36 @@ static func draw_overview_party(app, target, painter: RomArt, layout: FieldMenuL
 	draw_reference_text(app, target, layout, str(app.state.sp) + "/" + str(app.state.strategy_capacity),
 		layout.centered(355.0, -271.0, 150.0, 100.0), 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_reference_text(app, target, layout, FormationRules.name(app.state.map_formation_id),
-		layout.centered(367.0, -352.0, 158.0, 100.0), 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
+		layout.centered(286.0, -352.0, 320.0, 100.0), 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 static func draw_overview_resources(app, target, layout: FieldMenuLayout) -> void:
-	var frame := layout.resources
+	draw_resource_summary(target, layout, layout.resources, layout.level_badge, app.state.level,
+			app.state.experience, app.state.gold, app.state.food)
+
+
+static func draw_resource_summary(target, layout: FieldMenuLayout, frame: Rect2i, badge: Rect2i,
+		level: int, experience: int, gold: int, food: int) -> void:
 	UiSkin.frame(target, frame)
-	var content := frame.grow(-layout.pixels(20))
-	draw_overview_value(app, target, layout, FieldMenuLayout.row(content, 0, 4), "历练", app.state.level)
-	draw_overview_value(app, target, layout, FieldMenuLayout.row(content, 1, 4), "经验", app.state.experience)
-	draw_overview_value(app, target, layout, FieldMenuLayout.row(content, 2, 4), app.ui("gold", "金"), app.state.gold)
-	draw_overview_value(app, target, layout, FieldMenuLayout.row(content, 3, 4), "兵粮", app.state.food)
+	UiSkin.frame(target, badge)
+	var pad := layout.pixels(20)
+	draw_overview_value(target, layout, badge.grow_individual(-pad, 0, -pad, 0), "历练", level)
+	var gap := layout.pixels(12)
+	var content := frame.grow_individual(-pad, frame.position.y - badge.end.y - gap, -pad, -gap)
+	draw_overview_value(target, layout, FieldMenuLayout.row(content, 0, 3), "经验", experience)
+	draw_overview_value(target, layout, FieldMenuLayout.row(content, 1, 3), "金钱", gold)
+	draw_overview_value(target, layout, FieldMenuLayout.row(content, 2, 3), "兵粮", food)
 
 
-static func draw_overview_value(app, target, layout: FieldMenuLayout,
+static func draw_overview_value(target, layout: FieldMenuLayout,
 		bounds: Rect2i, label: String, value: int) -> void:
 	var label_width: int = layout.pixels(85)
+	if GameDisplay.touch_enabled and GameplaySettings.pixel_font():
+		label_width = maxi(label_width, ceili(2 * PixelUiFont.full_width(layout.pixels(39))))
 	var name := Rect2i(bounds.position.x, bounds.position.y, label_width, bounds.size.y)
 	var number := Rect2i(name.end.x, bounds.position.y, bounds.end.x - name.end.x, bounds.size.y)
-	draw_reference_text(app, target, layout, label, name, 39, UiSkin.muted)
-	draw_reference_text(app, target, layout, str(value), number, 39, null, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_reference_text(null, target, layout, label, name, 39, UiSkin.muted)
+	draw_reference_text(null, target, layout, str(maxi(0, value)), number, 39, null, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 static func draw_reference_text(app, target, layout: FieldMenuLayout, text,
@@ -108,7 +118,10 @@ static func draw_reference_text(app, target, layout: FieldMenuLayout, text,
 	var advance: float = 0.0
 	for i in text.length():
 		advance += 0.59 if text.unicode_at(i) < 128 else 1.0
-	var size: int = mini(layout.pixels(point_size),
+	var points := layout.pixels(point_size)
+	if GameDisplay.touch_enabled and GameplaySettings.pixel_font() and point_size >= 42:
+		points = maxi(10, points)
+	var size: int = mini(points,
 		maxi(1, floori(float(bounds.size.x) / advance)))
 	UiSkin.text(target, text, bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y, size, color, alignment, VERTICAL_ALIGNMENT_CENTER)
 
@@ -292,20 +305,24 @@ static func draw_field_list(app, target, bounds: Rect2i, panel, empty = null, ro
 			draw_field_cursor(app, target, layout, bounds.position.x + padding, _rect_center_y(row))
 
 
+static func present_equipment(app, owner, indices: Array, opened_slot: int = -1) -> void:
+	app.field_overview_menu = app.menu
+	var preview := FieldEquipmentView.new(app, owner)
+	app.menu.content_draw = func(target, painter, current: MenuPanel) -> void:
+		var layout := draw_field_overview(app, target, painter, FieldCommand.EQUIPMENT, null, false)
+		var index: int = indices[current.selection] if current.selection >= 0 and current.selection < indices.size() else -1
+		preview.draw(app, target, painter, layout, owner, index, current, opened_slot)
+
+
 static func present_field_inventory(app, owner, equipment: bool, picking_officer: bool = false,
-		item_index: int = -1, frozen_items = null, worn_focus: bool = false) -> void:
+		item_index: int = -1, frozen_items = null) -> void:
 	app.field_overview_menu = app.menu
 	var panel = app.field_overview_menu
 	var command: int = FieldCommand.EQUIPMENT if equipment else FieldCommand.ITEMS
-	var indices: Array = GameMenus.field_item_indices(app, owner, equipment) if owner != null else []
-	# 备用栏按物品分页，穿戴栏按实际部位定位，跳过空部位。
-	var active: Array = owner.worn_indices() if worn_focus else indices
-	var preview: FieldEquipmentView
-	if equipment and owner != null:
-		preview = FieldEquipmentView.new(app, owner)
+	var indices: Array = owner.item_indices() if owner != null else []
 	var selected := indices.find(item_index)
 	var labels = frozen_items
-	if labels == null and owner != null and (item_index >= 0 or equipment):
+	if labels == null and owner != null and item_index >= 0:
 		labels = GameMenus.field_item_labels(app, app.database, owner, indices)
 	# 物品操作弹出后，目标编号不能随背包前移而改变。
 	var selected_id: int = owner.entry_id(item_index) if item_index >= 0 else 0
@@ -318,19 +335,15 @@ static func present_field_inventory(app, owner, equipment: bool, picking_officer
 		if owner == null:
 			return
 		var index: int = item_index
-		if index < 0 and current.selection >= 0 and current.selection < active.size():
-			index = active[current.selection]
-		if equipment:
-			preview.draw(app, target, painter, layout, owner, index, labels, current, item_index >= 0)
-			return
+		if index < 0 and current.selection >= 0 and current.selection < indices.size():
+			index = indices[current.selection]
 		draw_inventory_officer(app, target, painter, layout, owner)
 		draw_field_list(app, target, layout.inventory, current, "暂无物品", 0, labels, selected,
 				FieldInventoryRules.SLOT_COUNT)
 		var id: int = selected_id if item_index >= 0 else owner.entry_id(index)
 		var item = app.database.item(OfficerLoot.inventory_id(id)) if id != 0 else null
 		UiSkin.frame(target, layout.inventory_details)
-		var pad := layout.pixels(38)
-		var line := layout.inventory_details.grow_individual(-pad, 0, -pad, 0)
+		var line := layout.inventory_caption()
 		draw_reference_text(app, target, layout, ItemDetails.inventory_description(item), line, 39)
 		if item_index < 0:
 			return
@@ -370,8 +383,12 @@ static func draw_inventory_officer(app, target, painter: RomArt, layout: FieldMe
 	var used: int = owner.inventory.size() - owner.inventory.count(0)
 	var capacity := content.grow_individual(0, -details.size.y - pad, 0, 0)
 	target.fill(capacity.position.x, details.end.y + (pad >> 1), capacity.size.x, 1, Color8(87, 86, 89))
-	draw_reference_text(app, target, layout, "物品　%d / %d" % [used, slots], capacity, 39, UiSkin.muted)
-	var step := mini(layout.pixels(32), floori((capacity.size.x - 46) / float(slots)))
+	capacity = layout.inventory_text_area(capacity)
+	# 数字和容量格分别分配宽度，避免移开方向键后末尾的 8 与第一格重叠。
+	var reserved := maxi(46, layout.pixels(270))
+	var step := clampi(floori((capacity.size.x - reserved) / float(slots)), 2, layout.pixels(32))
+	var caption_area := capacity.grow_individual(0, 0, -slots * step - layout.pixels(12), 0)
+	draw_reference_text(app, target, layout, "物品　%d / %d" % [used, slots], caption_area, 39, UiSkin.muted)
 	var height := layout.pixels(28)
 	for i in slots:
 		target.fill(capacity.end.x - (slots - i) * step, capacity.get_center().y - (height >> 1),

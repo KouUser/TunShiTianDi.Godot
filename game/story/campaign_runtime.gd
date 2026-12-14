@@ -39,19 +39,23 @@ const INTRODUCTION_FAILED: int = 0x110037
 const SISTER_LETTER_GIVEN: int = 0x11003A
 const SILVER_KEY_FAILED: int = 0x11003B
 const JOKE_WAIT_LATE: int = 0x11003D
+const SILVER_KEY_GIVEN: int = 0x110040
+const SILVER_KEY_PRICE: int = 4000
 
 const COURT_PLACES: Array = [0x7E, 0x6F, 0x6A, 0x66, 0x64, 0x5D, 0x57, 0x51]
 const GUARD_MOVED_FLAG: int = 0xA709
 
 var song_recruit_second: int = 0
 var db = null
-var active_npc = null
-var key_events = null
+var key_events: CampaignKeyEvents
+## 交谈和使用信函都能选中招募对象。回调必须读到同一名武将及其所在的场景和位置。
+var active_npc: RomData.RomNpc:
+	get: return key_events.active_npc
+	set(value): key_events.active_npc = value
 var court_scene_owner = null  # ICampaignContext（鸭子），可为 null
 var court_scene_place: int = -1
 var court_scene_projection = null  # CourtNoticeRules.CourtSceneProjection
 var luo_gate_push_count: int = 0  # Original zero-page8C session state.
-# 字段 recruitItemToConsume / recruitStoryBit / yuanShuQuestionsRemaining 在
 
 
 func _init(db_) -> void:
@@ -100,7 +104,6 @@ func npc_visible(npc, context) -> bool:
 
 func get_npc_interaction(npc, context, cached_dialogue: int = -1) -> Array:
 	active_npc = npc
-	key_events.active_npc = npc
 	if cached_dialogue >= 0:
 		return [
 			# Ordinary Talk returns8098->D43C->D442 after cached text;
@@ -137,9 +140,9 @@ func get_npc_deployment_dialogue(npc, context) -> Array:
 		# The cached line is already the repeat line, so do not increment it again.
 		text_id = 0x08C
 		one_time_line = false
-	if npc.place == 0x08 and npc.slot == 1 and context.has_character(0x3B):
+	if npc.place == 0x08 and npc.slot == 1 and CampaignKeyEventsScript.owns_officer(context, 0x3B):
 		text_id = 0x0B4
-	if npc.place == 0x08 and npc.slot == 0 and not context.has_character(0x3B):
+	if npc.place == 0x08 and npc.slot == 0 and not CampaignKeyEventsScript.owns_officer(context, 0x3B):
 		text_id = 0x0B6
 	if not court_text:
 		text_id = adjust_key_npc_text(npc, context, adjust_scene_npc_text(npc, context, text_id))
@@ -152,7 +155,6 @@ func get_deployed_npc_interaction(npc, context, text_id: int, one_time_line: boo
 		push_error("ArgumentNullException: npc")
 		return []
 	active_npc = npc
-	key_events.active_npc = npc
 	if one_time_line and context.flag(CampaignFlags.npc_spoken(npc.place, npc.slot)):
 		text_id = (text_id & 0x300) | ((text_id + 1) & 255)
 	var result: Array = []
@@ -194,7 +196,7 @@ func resolve_callback(cpu_address: int, context) -> Array:
 	elif cpu_address == 0x9CE9:
 		if active_npc == null or active_npc.general_id >= 0xD9:
 			return missing(cpu_address, "Recruitment callback needs the interacting officer deployment.")
-		if context.has_character(active_npc.general_id):
+		if CampaignKeyEventsScript.owns_officer(context, active_npc.general_id):
 			return empty()
 		return prompt(YES_RECRUIT, NO_RECRUIT)
 	elif cpu_address == YES_SONG_BROTHERS:
@@ -233,6 +235,8 @@ func resolve_callback(cpu_address: int, context) -> Array:
 		var recruit_actions: Array = [
 			act(CampaignActionKind.SHOW_DIALOGUE, 0x08E),
 		]
+		if active_npc != null and active_npc.general_id == 0xD6:
+			recruit_actions.insert(0, act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(0x1C), 1))
 		if key_events.recruit_item_to_consume != null:  # ResolveFieldItem 0x22 赵云信物流写入
 			recruit_actions.insert(0, key_events.recruit_item_to_consume)
 		key_events.recruit_item_to_consume = null
@@ -371,7 +375,7 @@ func resolve_callback(cpu_address: int, context) -> Array:
 			act(CampaignActionKind.SET_FLAG, 0x639D98, 1),
 		]
 	elif cpu_address == 0xAEA8:
-		return empty() if context.has_character(0x9D) else one_recruit(0x9D, 0, CampaignKeyEventsScript.PANG_TONG_RECRUIT_FAILED)
+		return empty() if CampaignKeyEventsScript.owns_officer(context, 0x9D) else one_recruit(0x9D, 0, CampaignKeyEventsScript.PANG_TONG_RECRUIT_FAILED)
 	elif cpu_address == CampaignKeyEventsScript.PANG_TONG_RECRUIT_FAILED:
 		return one(CampaignActionKind.SET_FLAG, 0x639D90, 1)
 	elif cpu_address == 0xAE95:
@@ -391,14 +395,15 @@ func resolve_callback(cpu_address: int, context) -> Array:
 	elif cpu_address == 0xA7A4:
 		return prompt(YES_KEY_PURCHASE, NO_KEY_PURCHASE)
 	elif cpu_address == YES_KEY_PURCHASE:
-		if context.gold < 4000:
+		if context.gold < SILVER_KEY_PRICE:
 			return [act(CampaignActionKind.SHOW_DIALOGUE, 0x27F), act(CampaignActionKind.SET_FLAG, 0x67EA04, 0)]
-		var buy_key: Array = [
-			act(CampaignActionKind.GIVE_GOLD, 0, -4000),
+		# 背包满时可以重试，只有银钥匙成功入包才能扣钱。
+		return one_gift(0x18, SILVER_KEY_GIVEN, SILVER_KEY_FAILED)
+	elif cpu_address == SILVER_KEY_GIVEN:
+		return [
+			act(CampaignActionKind.GIVE_GOLD, 0, -SILVER_KEY_PRICE),
 			act(CampaignActionKind.SHOW_DIALOGUE, 0x2AE, DialogueWait.AUTOMATIC),
 		]
-		buy_key.append_array(one_gift(0x18, 0, SILVER_KEY_FAILED))
-		return buy_key
 	elif cpu_address == NO_KEY_PURCHASE:
 		return [act(CampaignActionKind.SHOW_DIALOGUE, 0x2AF), act(CampaignActionKind.SET_FLAG, 0x67EA04, 0)]
 	elif cpu_address == SILVER_KEY_FAILED:
@@ -819,7 +824,8 @@ func try_scene_npc_visibility(npc, context) -> Array:
 				return [true, story_phase(context) >= 4]  # A6F3
 		0x17:
 			if slot == 0:
-				return [true, not bit(context, 0x1C)]  # A8F6
+				# 旧档拒绝招募也会置 1C，只有已拥有徐庶或确实读信离队才隐藏。
+				return [true, not bit(context, 0x11) and not CampaignKeyEventsScript.owns_officer(context, 0xD6)]
 		0x2A:
 			if slot == 0:
 				return [true, context.flag(ChestMapRulesScript.flag_key(0x2A, 0))]  # A690
@@ -842,7 +848,7 @@ func try_scene_npc_visibility(npc, context) -> Array:
 			if slot == 5:
 				return [true, not bit(context, 0x0E)]
 			if slot == 7:
-				return [true, bit(context, 0x10)]
+				return [true, bit(context, 0x10) and not CampaignKeyEventsScript.owns_officer(context, 0xD5)]
 		0x20:
 			if slot == 0:
 				return [true, story_phase(context) != 1 and not context.flag(0x672004) and not context.flag(0x677804)]  # A418
@@ -942,7 +948,7 @@ func adjust_scene_npc_text(npc, context, text: int) -> int:
 	if npc.place == 0x69:
 		if npc.slot == 5 and scene_general_state(context, 0x1B, db.character(0x1B)) == 0:
 			text = (text & 0x300) | ((text + 1) & 255)
-		if npc.slot == 6 and context.has_character(0xD6):
+		if npc.slot == 6 and CampaignKeyEventsScript.owns_officer(context, 0xD6):
 			text = (text & 0x300) | ((text + 1) & 255)
 	if npc.place == 0x73 and npc.slot == 0 and bit(context, 0x0C):
 		text = (text & 0x300) | 0xEE
@@ -1004,8 +1010,6 @@ func apply_npc_scripted_changes(actors, context) -> void:
 # - TryKeyNpcVisibility / AdjustKeyNpcText / ResolveKeyEvent：两侧皆实例，转派
 #   经 keyEvents 实例（activeNpc / recruit* 状态即在该实例上，见顶部字段注释）。
 # - AnswerA6D6Yes / AnswerA6D6No / PangTongRecruitFailed：key_events 有同名同值
-# - 已知不对称（登记为风险项）：key_events.ResolveFieldItem 0x22 分支写其自身
-#   GetNpcInteraction/GetDeployedNpcInteraction 的同步赋值点覆盖后再被消费。
 
 
 ## 逐行 diff：GameState→storyPhase、否则 1，两侧语义完全一致（仅写法差）。
@@ -1039,6 +1043,6 @@ static func write_original_city_byte(actions: Array, place: int, value: int) -> 
 	CampaignKeyEventsScript.write_original_city_byte(actions, place, value)
 
 
-## 源为 CampaignRuntime 分部成员，GD 拆分在伴生实例上）。GameMenus.UseWorldItem 消费。
+## 面对目标直接使用任务物品和从背包使用共用同一入口。
 func resolve_field_item(item_id: int, state, physical_slot: int = -1, item_index: int = -1):
 	return key_events.resolve_field_item(item_id, state, physical_slot, item_index)

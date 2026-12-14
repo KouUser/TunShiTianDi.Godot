@@ -3,6 +3,7 @@ extends SceneTree
 
 var app: GameApplication
 var failures := 0
+var home_frames: Array[Rect2] = []
 
 
 func _initialize() -> void:
@@ -50,6 +51,15 @@ func _labels() -> Array:
 	return labels
 
 
+func _equipment_frames() -> Array[Rect2]:
+	var frames: Array[Rect2] = []
+	for node in app.ui_scene.get_node("Menu").get_children():
+		if node is NinePatchRect and node.is_visible_in_tree():
+			frames.append(node.get_global_rect())
+	frames.sort_custom(func(a, b): return a.size.x > b.size.x if a.size.x != b.size.x else a.size.y < b.size.y)
+	return frames
+
+
 func _check_panel(item: String, effect: String, expected: Array, blocked := false) -> void:
 	# 入场动画会改变文字的透明度，完成后再比对实际渲染颜色。
 	await create_timer(UiScene.WINDOW_ENTRANCE).timeout
@@ -58,25 +68,28 @@ func _check_panel(item: String, effect: String, expected: Array, blocked := fals
 	for label in regular + expected:
 		_check(labels.has(label), "%s 缺少 %s" % [item, label])
 	_check(labels.has("会心") == expected.has("会心"), "会心只在几率变化时出现 " + item)
-	for title in ["属性", "当前", "变化", "装备后", "卸下后"]:
+	for title in ["属性", "当前", "变化", "装备后", "卸下后", "当前装备", "装备大背包", "大背包"]:
 		_check(not labels.has(title), "不再显示纵向表头 " + title)
 	if blocked or item == "暂无装备":
 		_check(not labels.has("↗") and not labels.has("↘"), "不能试穿时不显示增减")
-	var frames := []
-	for node in app.ui_scene.get_node("Menu").get_children():
-		if node is NinePatchRect and node.is_visible_in_tree():
-			frames.append(node.get_global_rect())
-	_check(frames.size() == 6, "武将与当前装备共用一框，另有备用、属性、说明、命令和资源")
+	var frames := _equipment_frames()
+	_check(frames.size() == 6 and frames == home_frames, "选中部位后沿用装备页原有六个框，位置和尺寸不变")
 	if frames.size() != 6:
 		return
-	frames.sort_custom(func(a, b): return a.size.x > b.size.x if a.size.x != b.size.x else a.size.y < b.size.y)
 	var footer: Rect2 = frames[0]
 	var stats: Rect2 = frames[1]
 	var officer: Rect2 = frames[2]
+	var badge: Rect2 = frames[5]
+	var resources: Rect2 = frames[3] if frames[3].intersects(badge) else frames[4]
+	_check(labels.has("金钱") and labels.has("历练") and resources.intersects(badge)
+			and absf(resources.get_center().x - badge.get_center().x) <= 1.0
+			and absf(resources.position.y - badge.get_center().y) <= 3.0, "历练小框独立居中，资源行显示金钱")
 	_check(is_equal_approx(footer.size.x, stats.size.x) and stats.end.y < footer.position.y, "整行属性下方独立一行说明")
 	_check(officer.end.y < stats.position.y and is_equal_approx(officer.position.x, stats.position.x), "武将框与下方属性表左对齐")
 	for i in frames.size():
 		for j in i:
+			if frames[i] == badge and frames[j] == resources:
+				continue
 			_check(not frames[i].grow(-0.5).intersects(frames[j]), "装备页窗口互不遮挡")
 	var headings := {}
 	var stat_labels := []
@@ -87,10 +100,10 @@ func _check_panel(item: String, effect: String, expected: Array, blocked := fals
 		if not node is Label or not node.is_visible_in_tree():
 			continue
 		var pos: Vector2 = node.global_position
-		if node.text in ["当前装备", "武器", "护甲", "头盔", "盾牌", "饰品"] or node.text.ends_with("★"):
+		if node.text in ["武器", "护甲", "头盔", "盾牌", "饰品"] or node.text.ends_with("★"):
 			_check(officer.has_point(pos), "武将和当前装备在同一框内 " + node.text)
-		if node.text == "备用装备":
-			_check(pos.x > officer.end.x and pos.y < officer.end.y, "备用装备在武将框右侧")
+		if node.text in ["卸下", "暂无可用装备", "最强装备", "全部卸下"] or (item != "暂无装备" and node.text == item):
+			_check(officer.has_point(pos) and pos.x > officer.get_center().x, "换装操作和备选装备都在原装备区内 " + node.text)
 		if node.text in regular:
 			_check(stats.has_point(pos), "六项属性放在同一长框内")
 			headings[pos.y] = headings.get(pos.y, 0) + 1
@@ -134,7 +147,8 @@ func _check_item(expected: String, action := "") -> void:
 	for node in app.ui_scene.get_node("Menu").get_children():
 		if node is NinePatchRect and node.is_visible_in_tree():
 			frames.append(node.get_global_rect())
-	_check(frames.size() == (5 if action.is_empty() else 6), "物品效果使用独立框，左侧无重复说明框")
+	_check(frames.size() == (6 if action.is_empty() else 7) and labels.has("金钱") and labels.has("历练"),
+			"物品说明和历练各有独立的框，左侧无重复说明框")
 	frames.sort_custom(func(a, b): return a.size.x > b.size.x)
 	var footer := frames[0]
 	for frame in frames.slice(1):
@@ -164,7 +178,7 @@ func _finish_messages() -> void:
 			return
 		app.dialogue.complete_typing_for_validation()
 		app.dialogue.continue_page()
-	_check(app.mode != ScreenMode.DIALOGUE, "用药对白应正常结束")
+	_check(app.mode != ScreenMode.DIALOGUE, "物品和装备对白应正常结束")
 
 
 func _check_recovery(owner) -> void:
@@ -211,6 +225,7 @@ func _run() -> void:
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
+	NativeSmokeDriver.simulate_touch_only()
 	await process_frame
 	app.begin_new_game()
 	app.return_to_world()
@@ -227,58 +242,94 @@ func _run() -> void:
 	liu.equipment_bag = [OfficerLoot.MENGDE_BOOK, OfficerLoot.TAIPING_ART, OfficerLoot.FAQIU_SEAL,
 			OfficerLoot.SPEED_SHOES, OfficerLoot.XIANG_YU_GLOVES, 0x14B, 0x241]
 	var before: Dictionary = liu.to_dict()
+	var bag_before: Array = app.state.equipment_bag.duplicate()
 	await _press("fc_confirm")
+	await create_timer(UiScene.WINDOW_ENTRANCE).timeout
+	var home: Array = await _labels()
+	home_frames = _equipment_frames()
+	_check(home_frames.size() == 6, "首页不另设背包框")
+	_check(app.menu.entries.size() == 7 and home.has("武器") and home.has("虎符") and home.has("全部卸下")
+			and not home.has("当前装备") and not home.has("装备大背包") and not home.has("大背包")
+			and not home.has("孟德新书") and not home.has("卸下") and not home.has("↘"), "首页隐藏背包、表头与换装预览")
+	app.menu.selection = 4
+	await _press("fc_confirm")
+	_check(app.menu.entries.size() == 6 and app.menu.entries[0].menu_label == "卸下", "只列出卸下和可用饰品")
+	await _press("move_down")
 	await _check_panel("孟德新书", "智力+20", ["刘备★", "1200", "↘", "1000", "203", "↗", "223"])
 	await _press("move_down")
 	await _check_panel("太平要术", "计策伤害提高5%", ["1200", "↘", "1000"])
 	await _press("move_down")
 	await _check_panel("发丘印", "多枚不叠加", ["1200", "↘", "1000"])
-	await _press("fc_confirm")
-	await _check_panel("发丘印", "上阵时全队掉率", ["交给", "丢弃"])
 	await _press("fc_cancel")
-	_check(app.menu.selection == 2, "取消保留备用装备光标")
-	await _press("move_right")
-	await _check_panel("铜剑", "攻击 20", ["20", "↘", "0"])
-	await _press("move_left")
-	app.menu.selection = 6
-	await _check_panel("八宝麒麟弓", "攻击 110", ["无法装备"], true)
+	_check(app.menu.selection == 4 and not (await _labels()).has("孟德新书"), "取消收起列表并回到饰品行")
+	app.menu.selection = 0
+	await _press("fc_confirm")
+	await _check_panel("铜剑", "攻击 20", ["卸下", "20", "↘", "0"])
+	_check(not (await _labels()).has("八宝麒麟弓"), "刘备不能使用的弓不列入可换武器")
+	await _press("fc_cancel")
 	_check(liu.to_dict() == before, "试穿、预览卸下和取消不能改变兵力或装备")
 	var preview := FieldEquipmentView.new(app, liu)
 	for index in liu.gear_indices():
 		preview.preview(app, liu, index)
 		var real := GameState.PartyMember.from_dict(before)
+		real.equipment_bag = bag_before.duplicate()
 		if real.toggle_equipment(index):
 			_check(preview.projected == FieldEquipmentView.attributes(app, real), "试穿与实际装备不符 %d" % index)
 		else:
 			_check(preview.blocked and preview.projected.is_empty(), "武器不匹配时不显示虚假的加成")
-	_check(liu.to_dict() == before, "预览不写回背包")
-	GameMenus.show_member_equipment(app, false, 1)
+	_check(liu.to_dict() == before and app.state.equipment_bag == bag_before, "预览不写回背包")
 	await _press("fc_confirm")
-	await _press("move_down")
 	await _press("fc_confirm")
-	var targets: Array = await _labels()
-	_check(targets.has("关羽") and targets.has("张飞") and targets.has("兵力") and targets.has("↘")
-			and "".join(targets).contains("计策伤害提高5%"), "交给对象列表保留属性和原装备说明")
-	await _press("fc_cancel")
-	_check(liu.to_dict() == before and app.menu.selection == 1, "取消转交回到原装备")
+	_finish_messages()
+	_check(liu.weapon == 0 and app.menu.selection == 0 and app.menu.entries.size() == 7
+			and app.state.equipment_bag.has(0x109), "确认卸下后武器回到共享库存，光标留在原部位")
+	await _press("fc_confirm")
+	_check(app.menu.entries[0].menu_label != "卸下" and not (await _labels()).has("交给"), "空位可直接换装")
+	app.menu.selection = app.menu.entries.size() - 1
+	await _press("fc_confirm")
+	_finish_messages()
+	_check(liu.to_dict() == before and app.state.equipment_bag == bag_before, "直接重新装备后物品和属性守恒")
+	await _press("move_up")
+	_check(app.menu.selection == 5, "从武器上移选中最强装备")
+	var labels: Array = await _labels()
+	var positions := {}
+	for node in app.ui_scene.get_node("Menu").get_children():
+		if node is Label and node.is_visible_in_tree() and node.text in ["最强装备", "全部卸下", "武器"]:
+			positions[node.text] = node.get_global_rect().get_center()
+	_check(positions.size() == 3 and positions["最强装备"].x < positions["全部卸下"].x
+			and absf(positions["最强装备"].y - positions["全部卸下"].y) < 1.0
+			and positions["最强装备"].y < positions["武器"].y, "最强装备和全部卸下在武器上方同一行")
+	_check(labels.has("最强装备") and labels.has("全部卸下") and liu.to_dict() == before
+			and app.state.equipment_bag == bag_before, "整套预览不消耗库存")
+	var best: Array = liu.best_loadout(app.database)
+	await _press("fc_confirm")
+	_check(liu.accessory == OfficerLoot.TIGER_TALLY and liu.weapon == best[0], "最强装备应用预览结果并保留饰品")
+	await _press("move_right")
+	_check(app.menu.selection == 6, "同一行向右选择全部卸下")
+	await _press("fc_confirm")
+	_check(liu.worn_indices().is_empty() and app.state.equipment_bag.size() == bag_before.size() + 5, "一键卸下全部五件")
 	var zhang = app.state.member(0xAA)
 	app.selected_member = app.state.party.find(zhang)
 	zhang.equipment_bag = [OfficerLoot.CRITICAL_SPEAR, OfficerLoot.BENHU_TALLY]
 	app.state.strategist_id = -1
-	GameMenus.show_member_equipment(app)
+	GameMenus.show_equipment_actions(app, 0)
+	app.menu.selection = 1
 	await _check_panel("会心枪", "攻击 200", ["20", "↗", "200", "会心", "6.25%", "21.09%"])
 	zhang.weapon = OfficerLoot.CRITICAL_SPEAR
-	GameMenus.show_member_equipment(app, false, 1)
+	GameMenus.show_equipment_actions(app, 4)
 	await _check_panel("贲虎符", "80", ["会心", "21.09%", "↗", "100%"])
 	zhang.base_soldiers = 55000
 	zhang.accessory = OfficerLoot.BENHU_TALLY
 	zhang.equipment_bag = [OfficerLoot.TIGER_TALLY]
-	GameMenus.show_member_equipment(app)
+	GameMenus.show_equipment_actions(app, 4)
+	app.menu.selection = 1
 	await _check_panel("虎符", "兵力", ["55000", "↗", "65535", "会心", "100%", "↘", "21.09%"])
 	zhang.unequip_all()
 	zhang.equipment_bag.clear()
-	GameMenus.show_member_equipment(app)
-	await _check_panel("暂无装备", "", ["暂无备用装备"])
+	GameMenus.show_equipment_actions(app, 0)
+	await _check_panel("暂无装备", "", ["暂无可用装备"])
+	await _press("fc_cancel")
+	_check(app.menu.selection == 0 and app.menu.entries.size() == 7, "空列表可正常返回")
 	GameMenus.show_inventory(app)
 	liu.inventory.clear()
 	liu.item_counts.clear()
@@ -302,5 +353,24 @@ func _run() -> void:
 	liu.item_counts.clear()
 	GameMenus.show_member_inventory(app)
 	await _check_item("")
+	for command in [GameMenus.FieldCommand.ITEMS, GameMenus.FieldCommand.EQUIPMENT]:
+		GameMenus.show_field_command_menu(app, command)
+		await _labels()
+		await _press("fc_confirm")
+		await _press("move_down")
+		await _press("move_down")
+		await _press("fc_confirm")
+		await _press("fc_cancel")
+		_check(app.menu.selection == 2 and app.state.party[app.selected_member] == zhang,
+				"空列表返回后仍选中张飞 %d" % command)
+		await _press("fc_cancel")
+		_check(app.menu.selection == command, "再次返回保留主菜单指令 %d" % command)
+		await _press("fc_confirm")
+		_check(app.menu.selection == 2, "从主菜单重新进入仍选中张飞 %d" % command)
+		await _press("move_up")
+		await _press("fc_confirm")
+		await _press("fc_cancel")
+		_check(app.menu.selection == 1 and app.state.party[app.selected_member].id == 0xA9,
+				"改选关羽后返回应停在关羽 %d" % command)
 	print("Field equipment touch=", GameDisplay.touch_enabled, " failures=", failures)
 	quit(0 if failures == 0 else 1)

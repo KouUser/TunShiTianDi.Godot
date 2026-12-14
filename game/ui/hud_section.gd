@@ -119,18 +119,21 @@ func adjusted(node: Control, bounds: Rect2) -> Rect2:
 
 func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizontal: HorizontalAlignment,
 		vertical: VerticalAlignment,
-		ink: Color, order: int) -> void:
+		ink: Color, order: int, fit_digits := false) -> void:
 	var node := acquire("Label", order) as Label
 	# 开窗时只有透明度在变，沿用同一份字形、字号和像素位置。
 	if node.modulate != ink:
 		node.modulate = ink
 	bounds = adjusted(node, bounds)
 	var fs := maxi(1, roundi((points + int(_font_offsets.get(node, 0))) * _ratio * text_scale))
-	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font]
+	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font, fit_digits]
 	if node.get_meta(&"layout_key", []) == key:
 		return
 	node.set_meta(&"layout_key", key)
 	if _pixel_font:
+		if fit_digits:
+			PixelUiFont.fit_digits(node, caption, bounds, _ratio, horizontal)
+			return
 		PixelUiFont.layout(node, caption, bounds, _ratio, fs, Vector2(horizontal, vertical) * 0.5)
 		return
 	PixelUiFont.restore(node)

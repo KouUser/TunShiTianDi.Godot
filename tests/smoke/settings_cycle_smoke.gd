@@ -46,6 +46,7 @@ func _run() -> void:
 	file.close()
 	app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
+	NativeSmokeDriver.simulate_touch_only()
 	await process_frame
 	app.begin_new_game()
 	app.return_to_world()

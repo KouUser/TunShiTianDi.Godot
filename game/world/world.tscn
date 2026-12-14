@@ -24,6 +24,13 @@ snap_2d_vertices_to_pixel = true
 
 [node name="WorldRoot" type="Node2D" parent="WorldViewport"]
 
+[node name="BankWater" type="TileMapLayer" parent="WorldViewport/WorldRoot"]
+texture_filter = 1
+tile_set = ExtResource("5_water")
+collision_enabled = false
+navigation_enabled = false
+occlusion_enabled = false
+
 [node name="StitchedMap" type="Node2D" parent="WorldViewport/WorldRoot"]
 script = ExtResource("2_map")
 

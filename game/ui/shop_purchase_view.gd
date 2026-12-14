@@ -1,17 +1,21 @@
 class_name ShopPurchaseView
 extends RefCounted
-## 选商品、选收货人和确认换装共用同一份货单，右栏顺序与收货菜单相同。
+## 买卖共用商品说明、提示和确认区域，出售清单按来源分页。
 
 const GAP := 4
 const HEADER := 23
 const ROW := 17
 const PROMPT := 36
 const DETAILS := 24
+const SALE_ROWS := 7
 const LINE := Color8(87, 86, 89)
 const SELECTED := Color8(56, 59, 66)
 
 var items: Array
 var members: Array
+var sale_title := ""
+var sale_counts: Array
+var sale_row := 0
 var _item_id := -1
 var _current: Array[int] = []
 var _equipped: Array[int] = []
@@ -25,6 +29,8 @@ func _init(stock: Array, party: Array) -> void:
 func bounds(canvas_width: int) -> Rect2i:
 	var width := mini(336, GameDisplay.hud_width(canvas_width) - 12)
 	var rows := maxi(5, maxi(items.size() + 1, members.size()))
+	if sale_title != "":
+		rows = mini(rows, SALE_ROWS + 1)
 	var height := HEADER + rows * ROW + 6 + 2 * GAP + DETAILS + PROMPT
 	return Rect2i((GameDisplay.LOGICAL_WIDTH - width) >> 1, (GameDisplay.LOGICAL_HEIGHT - height) >> 1,
 			width, height)
@@ -44,12 +50,13 @@ func _compare(database, item, group: int) -> void:
 				if member.can_equip(item.id) else -1)
 
 
-func draw(app, target, panel: MenuPanel, template: int, stock_selection: int, recipient_id: int) -> void:
+func draw(app, target, panel: MenuPanel, template: int, stock_selection: int) -> void:
 	if target is UiScene:
 		target.use_section(&"Shop")
-	var choosing := template == 0x1A
+	var selling := sale_title != ""
+	var choosing := template == 0x1A or template == 0x06
 	var confirming := template == 0x02
-	var selected := panel.selection if choosing else stock_selection
+	var selected := panel.selection if choosing else sale_row if selling else stock_selection
 	if selected < 0 or selected >= items.size():
 		return
 	var item = items[selected]
@@ -61,17 +68,17 @@ func draw(app, target, panel: MenuPanel, template: int, stock_selection: int, re
 	var party := Rect2i(stock.end.x + GAP, stock.position.y, area.size.x - split - GAP, height)
 	var details := Rect2i(area.position.x, stock.end.y + GAP, area.size.x, DETAILS)
 	var prompt := Rect2i(area.position.x, details.end.y + GAP, area.size.x, PROMPT)
-	_draw_goods(target, stock, selected, app.state.gold & 0xFFFFFF, group >= 0, choosing)
-	var recipient := -1 if choosing else panel.selection
-	if confirming:
-		recipient = members.find(app.state.member(recipient_id))
-	_draw_party(app, target, party, item, group, recipient, not confirming)
+	if selling:
+		_draw_sale(app, target, Rect2i(stock.position, Vector2i(area.size.x, height)), selected, choosing)
+	else:
+		_draw_goods(target, stock, selected, app.state.gold & 0xFFFFFF, group >= 0, choosing)
+		_draw_party(app, target, party, item, group, panel.selection if template == 0x0C else -1, not confirming)
 	if app.mode != ScreenMode.MENU:
 		return
 	UiSkin.frame(target, details)
 	var description := ItemDetails.equipment_description(item) if group >= 0 else ItemDetails.inventory_description(item)
 	_text(target, description, details.grow_individual(-9, 0, -9, 0))
-	if confirming:
+	if confirming and not selling:
 		var options := Rect2i(prompt.end.x - 54, prompt.position.y, 54, prompt.size.y)
 		prompt.end.x = options.position.x - GAP
 		UiSkin.confirmation(target, options, 0.24, panel.entries[0].menu_label,
@@ -80,7 +87,53 @@ func draw(app, target, panel: MenuPanel, template: int, stock_selection: int, re
 	if panel.dialogue_backdrop != null:
 		feedback = panel.dialogue_backdrop.current.replace("\n", "")
 	UiSkin.frame(target, prompt)
+	if confirming and selling:
+		# 确认报价沿用提示框，保留上方的持有人、数量和单价。
+		var options := Rect2i(prompt.end.x - 44, prompt.position.y + 3, 40, PROMPT - 6)
+		target.fill(options.position.x, options.position.y + 1, 1, options.size.y - 2, LINE)
+		for i in 2:
+			UiSkin.choice_row(target, panel.entries[i].menu_label, FieldMenuLayout.row(options, i, 2),
+					10, panel.selection == i, true)
+		prompt.end.x = options.position.x
 	_text(target, feedback, prompt.grow_individual(-9, 0, -9, 0))
+
+
+static func sale_price(item) -> int:
+	if item.id < 0x28:
+		return 0
+	return ((item.price & 0xFFFF) * 3) >> 2
+
+
+func _draw_sale(app, target, box: Rect2i, selected: int, focused: bool) -> void:
+	var header := _header(target, box)
+	var personal := not members.is_empty()
+	var holder := header.position.x + roundi(header.size.x * 0.55)
+	var quantity := header.position.x + roundi(header.size.x * (0.77 if personal else 0.66))
+	_text(target, sale_title, header, UiSkin.muted)
+	if personal:
+		_number(target, "持有人", header, holder, UiSkin.muted)
+	_number(target, "数量", header, quantity, UiSkin.muted)
+	_number(target, "单价", header, header.end.x, UiSkin.muted)
+	var first := selected - selected % SALE_ROWS
+	for i in range(first, mini(items.size(), first + SALE_ROWS)):
+		var row := Rect2i(header.position.x, box.position.y + HEADER + ROW * (i - first), header.size.x, ROW)
+		var price := sale_price(items[i])
+		if i == selected:
+			_mark_row(target, box, row, focused)
+		var name_box := row
+		if personal:
+			name_box.size.x = roundi(row.size.x * 0.32)
+			_number(target, GameMenus.field_name(app, members[i]), row, holder)
+		_text(target, items[i].name, name_box)
+		_number(target, "×" + str(sale_counts[i]), row, quantity)
+		_number(target, str(price) if price > 0 else "不收购", row, row.end.x, null if price > 0 else UiSkin.muted)
+	var footer := Rect2i(header.position.x, box.end.y - ROW - 5, header.size.x, ROW)
+	target.fill(box.position.x + 6, footer.position.y - 1, box.size.x - 12, 1, LINE)
+	_text(target, "金 " + str(app.state.gold), footer)
+	if items.size() > SALE_ROWS:
+		var page := floori(float(selected) / SALE_ROWS) + 1
+		var total := ceili(float(items.size()) / SALE_ROWS)
+		_number(target, "%d/%d" % [page, total], footer, footer.end.x, UiSkin.muted)
 
 
 static func _text(target, caption: String, box: Rect2i, ink = null, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:

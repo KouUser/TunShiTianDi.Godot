@@ -83,11 +83,12 @@ func resize(dimensions: Vector2i) -> void:
 	check(root.size == dimensions, "client %s" % dimensions)
 	var area := GameDisplay.frame_rect(dimensions.x, dimensions.y)
 	check(area.size.x <= play.size.x + 1 and area.size.y <= play.size.y + 1, "content fits")
-	var unit := minf(play.position.x, dimensions.y * 0.43) / 400.0
+	check(play.size == dimensions and is_equal_approx(area.size.y, float(dimensions.y)),
+			"touch keys do not shrink the screen")
+	var unit := minf(dimensions.x * 0.17, dimensions.y * 0.37) / 400.0
 	for button in [pad.get_node("DirectionPad"), pad.get_node("Confirm"), pad.get_node("Cancel")]:
 		var rect: Rect2 = button.get_global_rect()
-		check(not rect.intersects(Rect2(play)) and Rect2(Vector2.ZERO, dimensions).encloses(rect),
-				str(button.name) + " outside content")
+		check(Rect2(play).encloses(rect), str(button.name) + " inside safe area")
 		check(is_equal_approx(rect.size.x, button.size.x * unit * 0.9), str(button.name) + " visual scale")
 	# 在图案之外、旧触摸范围内按下，防止缩小图案时顺带缩小热区。
 	var edge := point(pad.get_node("DirectionPad")) + Vector2.RIGHT * 195.0 * unit
@@ -95,6 +96,20 @@ func resize(dimensions: Vector2i) -> void:
 	for name in ["Confirm", "Cancel"]:
 		edge = point(pad.get_node(name)) + Vector2.DOWN * 100.0 * unit
 		check(pad._hit(edge) == (TouchControls.A if name == "Confirm" else TouchControls.B), name + " edge still active")
+	# 模拟刘海、圆角和手势区，检查图案和整块触摸区，不依赖测试机是否真的有开孔。
+	for safe in [play, Rect2i(90, 22, dimensions.x - 138, dimensions.y - 72)]:
+		pad._layout_buttons(safe, dimensions)
+		var a := point(pad.get_node("Confirm"))
+		var b := point(pad.get_node("Cancel"))
+		var d := point(pad.get_node("DirectionPad"))
+		var radius := TouchControls.KEY_RADIUS * 1.22 * pad._unit
+		var reach := TouchControls.PAD_RADIUS * 1.12 * pad._unit
+		check(d.x - reach > safe.position.x and a.x + radius < safe.end.x
+				and d.y + reach < safe.end.y and b.y + radius < safe.end.y, "extra clearance inside safe bounds")
+		check(a.x - b.x > 2 * TouchControls.KEY_RADIUS * pad._unit and b.y > a.y
+				and a.distance_to(b) > 2 * radius and pad._hit(a.lerp(b, 0.5)) == TouchControls.NONE,
+				"diagonal A and B with separate hit areas")
+	pad._layout()
 
 
 func _run() -> void:
@@ -110,6 +125,8 @@ func _run() -> void:
 	app.saves = SaveStore.new(OUTPUT.path_join("records-%d" % OS.get_process_id()))
 	pad = app.get_node("TouchControls")
 	root.mode = Window.MODE_WINDOWED
+	root.focus_entered.connect(V.simulate_touch_only)
+	V.simulate_touch_only()
 	await resize(Vector2i(1440, 648))
 	check(pad.visible and not GameDisplay.can_toggle_fullscreen(), "touch enabled")
 	check(app.get_node("TitleScene/Headings/StartPrompt").text == "按 A 开始", "A prompt")
@@ -190,7 +207,8 @@ func _run() -> void:
 	for i in 14:
 		await process_frame
 	app.return_to_world()
-	for dimensions in [Vector2i(1280, 720), Vector2i(960, 720), Vector2i(1920, 1080), Vector2i(1440, 648)]:
+	for dimensions in [Vector2i(1280, 720), Vector2i(960, 720), Vector2i(1920, 1080),
+			Vector2i(2340, 1080), Vector2i(1440, 648)]:
 		await resize(dimensions)
 		app.say("黄巾贼正攻打青州，我们兄弟三人这就赶去救援！\n二弟、三弟，先在楼桑村准备好兵粮和装备。", 166, app.return_to_world)
 		app.dialogue.complete_typing_for_validation()

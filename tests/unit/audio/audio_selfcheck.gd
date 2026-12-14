@@ -26,10 +26,14 @@ func _run() -> void:
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var audio := GameAudioScript.new()
 	get_root().add_child(audio)
-	# volume_db 属性按 float32 存储（实测与 double 直算差 ~1e-7）→ 容差 1e-5。
-	_check(introduction_count(audio) == 10 and abs(audio.introduction.volume_db - log(0.45) * 20.0) < 1e-5
-		and abs(audio.effects[0].volume_db - log(0.55) * 20.0) < 1e-5,
-		"Awake→_ready：2 音乐 + 8 音效池 = 10 个 AudioStreamPlayer；音量 0.45/0.55 线性→dB")
+	_check(introduction_count(audio) == 10 and is_equal_approx(db_to_linear(audio.introduction.volume_db), 0.72)
+		and is_equal_approx(audio.looping.volume_db, audio.introduction.volume_db)
+		and audio.effects.all(func(p): return is_equal_approx(db_to_linear(p.volume_db), 0.85)),
+		"音乐首遍和循环均为 72%，八个音效声道均为 85%")
+	var master := AudioServer.get_bus_index(&"Master")
+	_check(AudioServer.get_bus_effect_count(master) > 0 and AudioServer.is_bus_effect_enabled(master, 0)
+		and AudioServer.get_bus_effect(master, 0) is AudioEffectHardLimiter
+		and AudioServer.get_bus_effect(master, 0).ceiling_db <= -1.0, "混音峰值限制")
 
 	audio._ensure_catalog()
 	var catalog: Dictionary = audio._catalog

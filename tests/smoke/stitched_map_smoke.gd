@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_check_world_fringe(app, stitched)
 	_check_world_banks(app, stitched)
 	_check_pass_edges(app, stitched)
+	_check_town_edges(app, stitched)
 	_check_cave_event(app, stitched)
 	_check_palaces(app, stitched)
 	_check_dungeons(app, stitched)
@@ -107,7 +108,9 @@ func _check_walk(app: GameApplication, world: WorldScene) -> void:
 
 # 复用已有区域时，与同一位置新建场景的四层格子逐一对比，包含斜移、折返和水面换帧。
 func _check_scroll(app: GameApplication, world: WorldScene) -> void:
-	for start: Vector3i in [Vector3i(298, 116, 0), Vector3i(381, 361, 127), Vector3i(425, 429, 101)]:
+	for start: Vector3i in [Vector3i(298, 116, 0), Vector3i(381, 361, 127), Vector3i(425, 429, 101),
+			Vector3i(119, 366, 32), Vector3i(119, 401, 33), Vector3i(135, 487, 40),
+			Vector3i(369, 95, 103), Vector3i(397, 353, 127)]:
 		var builds := 0
 		var tick := 0
 		for offset: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(1, 1), Vector2i(-3, -2), Vector2i.ZERO]:
@@ -223,6 +226,18 @@ func _check_village_edge(app: GameApplication, world: WorldScene) -> void:
 		world.render(app.state, x * 16, 354 * 16, 0.0, 1.0, false, WIDTH, false)
 		for y in range(350, 358):
 			var edge := Vector2i(367 if x == 378 else 400, y)
+			if edge.x == 400 and y >= 352 and y <= 355:
+				if y == 352 or y == 355:
+					var ledge := Vector2i(8 if y == 352 else 4, WorldVisualRules.VILLAGE_BANK_ROW)
+					if world.map_layer.get_cell_atlas_coords(edge) != ledge:
+						_fail(Vector3i(x, 377, 127), "missing riverbank at %s" % edge)
+				else:
+					for q in 4:
+						var shade := y == 353 and q < 2
+						var expected := WorldScene.SHADOW_WATER_SOURCE if shade else WorldScene.LOUSANG_WATER_SOURCE
+						if world.water_layer.get_cell_source_id(edge * 2 + Vector2i(q & 1, q >> 1)) != expected:
+							_fail(Vector3i(x, 377, 127), "wrong river quarter at %s/%d" % [edge, q])
+				continue
 			var soil := Vector2i(2 + ((edge.x + y + 1) & 1), 8)
 			if world.map_layer.get_cell_source_id(edge) != WorldScene.LOUSANG_MAP_SOURCE \
 					or world.map_layer.get_cell_atlas_coords(edge) != soil:
@@ -327,22 +342,70 @@ func _check_world_banks(app: GameApplication, world: WorldScene) -> void:
 
 
 func _check_pass_edges(app: GameApplication, world: WorldScene) -> void:
-	for dest in [Vector3i(117, 392, 32), Vector3i(135, 521, 40)]:
+	for dest in [Vector3i(119, 389, 32), Vector3i(119, 426, 33), Vector3i(135, 520, 40)]:
 		app.state.place = dest.z
 		app.state.x = dest.x
 		app.state.y = dest.y
-		var area: Rect2i = world.backdrop.layout_for(dest.z).pages[0].bounds
+		var page: TerrainPage = world.backdrop.layout_for(dest.z).pages[0]
+		var area := page.bounds
 		var center := area.get_center() * 16
-		world.render(app.state, center.x, center.y, 0.0, 1.0, false, WIDTH, false)
-		var ground := MapSceneryRules.WORLD_GRASS if dest.z == 32 else MapSceneryRules.WORLD_SNOW
-		for x in [area.position.x - 1, area.end.x]:
+		var middle := area.position.y + (11 if dest.z == 33 else 7)
+		var atlas_row := WorldVisualRules.WOODS_ROW if dest.z == 33 else int(dest.z == 40)
+		# 先扩再缩，接缝两侧的坡面都必须与相邻格相连，远端不能用草地截断。
+		for width in [WIDTH, 854, 1536, 320]:
+			world.render(app.state, center.x, center.y, 0.0, 1.0, false, width, false)
+			for x in range(world._map_area.position.x, world._map_area.end.x):
+				if x > area.position.x and x < area.end.x - 1:
+					continue
+				var cell := Vector2i(x, middle)
+				var uv := world.map_layer.get_cell_atlas_coords(cell)
+				var side := 1 if x <= area.position.x else 2
+				if world.map_layer.get_cell_source_id(cell) != WorldScene.RIDGE_MAP_SOURCE \
+						or uv.y != atlas_row or not (uv.x & side):
+					_fail(dest, "broken flank at %s width %d" % [cell, width])
+		# 原图 16×15 内的通路、关门和城楼仍取原来的地块。
+		for x in range(area.position.x, area.end.x):
 			for y in range(area.position.y, area.end.y):
 				var cell := Vector2i(x, y)
-				if world.map_layer.get_cell_atlas_coords(cell) != Vector2i(ground & 15, ground >> 4):
-					_fail(dest, "extra pass flank %s" % cell)
+				if world._resolved[cell].x != page.block_at(cell):
+					_fail(dest, "changed pass interior at %s" % cell)
 
 
-# 青州洞口位于山脊右端。开洞与撤销时，同一视口内的两座邻峰都要立即重新收边。
+func _check_town_edges(app: GameApplication, world: WorldScene) -> void:
+	# 连到左、右边界的山脊和河流。远端至少跨过一整页，不能再露出下一张地图。
+	for route in [
+			[84, 472, -1], [88, 458, -1], [103, 107, 0],
+			[86, 410, 0], [90, 385, 0], [93, 380, 0], [101, 427, -1],
+			[105, 226, 0], [106, 326, 0], [110, 266, 0], [110, 286, -1],
+			[111, 139, 1], [127, 368, -1], [127, 353, 1]]:
+		var place: int = route[0]
+		var area: Rect2i = world.backdrop.layout_for(place).pages[0].bounds
+		var center := Vector2i(area.get_center().x, route[1])
+		app.state.place = place
+		app.state.x = center.x
+		app.state.y = ViewportRules.continuous_tile_y_to_encoded_tile_y(center.y)
+		var dest := Vector3i(center.x, app.state.y, place)
+		world.render(app.state, center.x * 16, center.y * 16, 0.0, 1.0, false, 1792, false)
+		for direction in [-1, 1]:
+			if route[2] != 0 and direction != route[2]:
+				continue
+			for distance in range(1, 21):
+				var x := area.position.x - distance if direction < 0 else area.end.x - 1 + distance
+				var cell := Vector2i(x, center.y)
+				if place in [84, 88, 103]:
+					if place == 103 and distance <= 8:
+						continue # 城墙与山脚之间留出空地。
+					var row := WorldVisualRules.CITY_SNOW_ROW if place == 103 else WorldVisualRules.CITY_RIDGE_ROW
+					if world.map_layer.get_cell_source_id(cell) != WorldScene.RIDGE_MAP_SOURCE \
+							or world.map_layer.get_cell_atlas_coords(cell).y != row:
+						_fail(dest, "missing hillside at %s" % cell)
+				else:
+					for q in 4:
+						if world.water_layer.get_cell_source_id(cell * 2 + Vector2i(q & 1, q >> 1)) < 0:
+							_fail(dest, "missing water at %s" % cell)
+
+
+# 青州韩忠洞开启时补齐北侧的山脊，洞门从东侧进入。撤销后应还原草地。
 func _check_cave_event(app: GameApplication, world: WorldScene) -> void:
 	var dest := Vector3i(301, 100, 0)
 	var cell := Vector2i(297, 92)
@@ -352,11 +415,17 @@ func _check_cave_event(app: GameApplication, world: WorldScene) -> void:
 	for active in [0, 1, 0]:
 		app.state.map_variants[0] = active
 		world.render(app.state, 301 * 16, 94 * 16, 0.0, 1.0, false, WIDTH, false)
-		for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.DOWN]:
+		for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP,
+				Vector2i(-1, -1), Vector2i(-2, -1)]:
 			var expected := WorldScene.RIDGE_MAP_SOURCE if active else -1
 			if world.map_layer.get_cell_source_id(cell + delta) != expected:
 				_fail(dest, "stale ridge %s on variant %d" % [cell + delta, active])
-		if active and world.map_layer.get_cell_atlas_coords(cell) != Vector2i(9, 2):
+		for x in range(295, 298):
+			if app.navigation.can_enter(app.state, x, 97) != (active == 0):
+				_fail(dest, "incorrect ridge collision at %d,97" % x)
+		if not app.navigation.can_enter(app.state, 298, 98) or not app.navigation.can_enter(app.state, 297, 98):
+			_fail(dest, "east approach blocked")
+		if active and world.map_layer.get_cell_atlas_coords(cell) != Vector2i(13, 2):
 			_fail(dest, "missing east-facing cave arch")
 
 

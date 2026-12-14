@@ -68,6 +68,13 @@ var smoke_from_tactic: bool = false
 var reserve = []  # Array[int]
 var issued_weapons: Array = []  # 已发放的名将武器编号，读档时保留玩家后续换装。
 var vacant_slots = []  # Array[VacantPartySlot]
+## 全队未穿戴的装备，每件保存一个完整编号，同名只在展示时合并。
+var equipment_bag: Array = []:
+	set(items):
+		# 队员持有同一个数组的引用，整包替换时也保持引用有效。
+		if not is_same(equipment_bag, items):
+			equipment_bag.assign(items)
+var _invalid_equipment_bag := false
 
 # Original inventory6100..6137 is seven eight-byte officer slots.
 # Codes10..16 search the remaining fixed byte slots6138..61FF.
@@ -101,7 +108,7 @@ func has_character(id: int) -> bool:
 
 
 func has_item(id: int) -> bool:
-	if shared_has_item(id):
+	if equipment_bag.has(id) or shared_has_item(id):
 		return true
 	for member in party:
 		if member.holds(id):
@@ -259,13 +266,10 @@ func deployment_tables():
 
 
 func remove_item(id: int) -> bool:
-	if shared_remove_item(id):
+	if take_spare(id) or shared_remove_item(id):
 		return true
 	for member in party:
 		if member.consume_item(id):
-			return true
-		if member.equipment_bag.has(id):
-			member.equipment_bag.erase(id)
 			return true
 		if member.is_equipped(id):
 			member.take_entry(OfficerInventory.WORN + FieldInventoryRules.equipment_group(id))
@@ -273,9 +277,21 @@ func remove_item(id: int) -> bool:
 	return false
 
 
+func take_spare(id: int) -> bool:
+	# 按首次出现的顺序展示同款，卖出多件时保留首件，光标不会跳到另一种装备。
+	var index := equipment_bag.rfind(id)
+	if index < 0:
+		return false
+	equipment_bag.remove_at(index)
+	return true
+
+
 func give_item(id: int) -> bool:
 	if id >= 0x10 and id < 0x17:
 		return try_give_shared_item(id)
+	if FieldInventoryRules.equipment_group(id) >= 0:
+		equipment_bag.append(id)
+		return true
 	# 优先补入已有道具堆，同类物品不会因前排有空格而散到多人身上。
 	for general_id in formation:
 		var owner = member(general_id)
@@ -328,30 +344,28 @@ static func new_game(equip_opening_weapons: bool = false) -> GameState:
 	member0.soldiers = 314
 	member0.maximum_soldiers = 314
 	member0.physical_slot = 2
-	member0.equipment_bag = [0x41, 0x40]
 	state.party.append(member0)
 	var member1 := PartyMember.new()
 	member1.id = 0xA9
 	member1.soldiers = 100
 	member1.maximum_soldiers = 100
 	member1.physical_slot = 0
-	member1.equipment_bag = [0x41, 0x59]
 	state.party.append(member1)
 	var member2 := PartyMember.new()
 	member2.id = 0xAA
 	member2.soldiers = 100
 	member2.maximum_soldiers = 100
 	member2.physical_slot = 1
-	member2.equipment_bag = [0x41, 0x59]
 	state.party.append(member2)
 	state.formation.append_array([0xA8, 0xA9, 0xAA])
 	if equip_opening_weapons:
 		for member in state.party:
-			member.equipment_bag.clear()
 			member.weapon = OfficerLoot.OPENING_WEAPONS[member.id]
 			member.armor = OfficerLoot.OPENING_ARMOR
 			member.helmet = OfficerLoot.OPENING_HELMET
 			member.shield = OfficerLoot.OPENING_SHIELD
+	else:
+		state.equipment_bag.append_array([0x41, 0x40, 0x41, 0x59, 0x41, 0x59])
 	state.flags.append_array([0x6505, 0x6528, 0x6529, 0x6543, 0x6544, 0x6545, 0x6546, 0x6547, 0x654E])
 	var return0 := WorldReturn.new()
 	return0.x = 311
@@ -398,6 +412,13 @@ func validate() -> bool:
 	if detox_steps < 0 or detox_steps > SanguowaiTacticsScript.DETOX_DURATION:
 		push_error("Save contains an invalid poison protection counter.")
 		return false
+	if _invalid_equipment_bag:
+		push_error("Invalid equipment bag data.")
+		return false
+	for item in equipment_bag:
+		if item <= 0 or OfficerLoot.inventory_id(item) != item or FieldInventoryRules.equipment_group(item) < 0:
+			push_error("Invalid item in equipment bag.")
+			return false
 	var ids := {}
 	for member in party:
 		if ids.has(member.id) or member.id < 1 or member.id > 0xEF or member.maximum_soldiers < 1 or \
@@ -474,6 +495,7 @@ func to_dict() -> Dictionary:
 		"smokeFromTactic": smoke_from_tactic,
 		"reserve": reserve.duplicate() if reserve != null else null,
 		"issuedWeapons": issued_weapons.duplicate(),
+		"equipmentBag": equipment_bag.duplicate(),
 		"vacantSlots": _vacants_to_dicts(vacant_slots),
 		"sharedItemSlots": shared_item_slots.duplicate() if shared_item_slots != null else null,
 		"legacySearchMigrated": legacy_search_migrated,
@@ -555,7 +577,27 @@ static func from_dict(d: Dictionary) -> GameState:
 	if d.get("sharedItemSlots", null) is Array:
 		v.shared_item_slots = _as_ints(d["sharedItemSlots"])
 	v.legacy_search_migrated = bool(d.get("legacySearchMigrated", false))
+	v.read_equipment_bag(d)
 	return v
+
+
+## 先由各槽抵扣旧版穿戴副本并收起不合类型的武器，再合并实物，不能按编号去重。
+func read_equipment_bag(data: Dictionary) -> void:
+	var saved = data.get("equipmentBag", [])
+	if saved is Array:
+		for value in saved:
+			if (value is int or value is float) and value == int(value):
+				equipment_bag.append(int(value))
+			else:
+				_invalid_equipment_bag = true
+	else:
+		_invalid_equipment_bag = true
+	for member in party:
+		member.join_equipment_bag(equipment_bag)
+	for storage in vacant_slots:
+		storage.join_equipment_bag(equipment_bag)
+		if not data.has("equipmentBag") and storage.valid_inventory():
+			storage.unequip_all()
 
 
 static func _as_ints(raw) -> Array:
@@ -678,6 +720,8 @@ func remove_formation_item(item: int) -> bool:
 
 
 func find_formation_item(item: int, remove: bool) -> bool:
+	if equipment_bag.has(item):
+		return not remove or take_spare(item)
 	for id in formation:
 		var owner = member(id)
 		if owner == null:
@@ -703,17 +747,19 @@ func physical_inventory(physical: int) -> OfficerInventory:
 
 func remove_physical_item_at(physical: int, index: int, expected_raw: int) -> bool:
 	var owner := physical_inventory(physical)
-	if owner == null or expected_raw == 0 or owner.entry_raw(index) != expected_raw:
+	if owner == null or index >= OfficerInventory.SPARES or expected_raw == 0 or owner.entry_raw(index) != expected_raw:
 		return false
 	return owner.take_entry(index) != 0
 
 
 func find_physical_item_reverse(item: int, remove: bool) -> bool:
+	if equipment_bag.has(item):
+		return not remove or take_spare(item)
 	for physical in range(6, -1, -1):
 		var owner := physical_inventory(physical)
 		if owner == null:
 			continue
-		var indices := owner.item_indices() + owner.gear_indices()
+		var indices := owner.item_indices() + owner.worn_indices()
 		indices.reverse()
 		for index in indices:
 			if owner.entry_raw(index) == item:
@@ -752,10 +798,13 @@ func member_at_physical_slot(slot: int):
 
 
 func initialize_vacant_slots() -> void:
+	for member in party:
+		member.join_equipment_bag(equipment_bag)
 	vacant_slots = []
 	for slot in range(7):
 		if member_at_physical_slot(slot) == null:
 			var vacant := VacantPartySlot.new()
+			vacant.join_equipment_bag(equipment_bag)
 			vacant.physical_slot = slot
 			vacant_slots.append(vacant)
 
@@ -833,16 +882,16 @@ func equip_signature_weapon(member: PartyMember, keep_equipped: bool = false) ->
 	if weapon == 0 or issued_weapons.has(weapon) or not member.can_equip(weapon):
 		return
 	issued_weapons.append(weapon)
-	if member.weapon == weapon:
+	if member.weapon == weapon or party.any(func(other): return other.is_equipped(weapon)):
 		return
 	# 旧档已穿戴的同系武器继续生效，首次补发的名器放备用栏。
 	if keep_equipped and member.weapon != 0:
-		if not member.holds(weapon):
-			member.add_item(weapon)
+		if not equipment_bag.has(weapon):
+			equipment_bag.append(weapon)
 		return
-	member.equipment_bag.erase(weapon)
+	take_spare(weapon)
 	if member.weapon != 0:
-		member.equipment_bag.append(member.weapon)
+		equipment_bag.append(member.weapon)
 	member.weapon = weapon
 
 
@@ -859,12 +908,14 @@ func occupy_slot(id: int, slot: int, maximum: int, soldiers: int) -> bool:
 	member.physical_slot = slot
 	member.maximum_soldiers = maximum
 	member.soldiers = soldiers
+	member.join_equipment_bag(equipment_bag)
 	member.copy_from(storage)
 	member.stash_incompatible_weapon()
 	# 楼桑村的宋氏兄弟入伍时各带一件基础兵器，不覆盖原队列位置留下的装备。
 	if id in [0x0A, 0x0B] and member.weapon == 0 and not flag(0x630000 + (id << 8) + 0xC0):
 		member.weapon = 0x11C if id == 0x0A else 0x112
 	equip_signature_weapon(member)
+	storage.leave_equipment_bag()
 	vacant_slots.erase(storage)
 	party.append(member)
 	formation.append(id)
@@ -879,8 +930,9 @@ func detach_physical_slot(slot: int, unequip: bool) -> bool:
 		return false
 	var storage := VacantPartySlot.new()
 	storage.physical_slot = slot
+	storage.join_equipment_bag(equipment_bag)
 	storage.copy_from(member)
-	# 剧情离队和编成所都只记武将编号。本人正用的名将武器归队时装回，不传给原位置的新人。
+	# 剧情离队时收起随身名器，归队装回。编成所已提前卸下全套，保留在共享背包。
 	if storage.weapon != 0 and storage.weapon == OfficerLoot.signature_weapon(member.id):
 		issued_weapons.erase(storage.weapon)
 		storage.weapon = 0
@@ -889,7 +941,7 @@ func detach_physical_slot(slot: int, unequip: bool) -> bool:
 		storage.unequip_all()
 	member.inventory.clear()
 	member.item_counts.clear()
-	member.equipment_bag.clear()
+	member.leave_equipment_bag()
 	vacant_slots.append(storage)
 	party.erase(member)
 	formation.erase(member.id)
@@ -902,6 +954,9 @@ func detach_physical_slot(slot: int, unequip: bool) -> bool:
 
 
 func detach_story_member(id: int, inventory: int = 0) -> bool:
+	if is_in_reserve(id):
+		reserve.erase(id)
+		return true
 	var member = self.member(id)
 	return member != null and detach_physical_slot(member.physical_slot, inventory != CampaignContractsScript.CampaignDepartureInventory.PRESERVE)
 
@@ -916,12 +971,14 @@ func store_member(id: int) -> Array:
 	if member == null or refusal_dialogue >= 0:
 		return [false, refusal_dialogue]
 	var status: int = RosterRulesScript.stored_general_state(0x80 if is_alive(member) else 0)
+	# 编成所只接收武将，连本人名器也入大背包，保留已发放记录防止重新生成。
+	member.unequip_all()
 	reserve.append(id)
 	set_flag(0x630000 + (id << 8) + status, true)
 	return [detach_physical_slot(member.physical_slot, false), refusal_dialogue]
 
 
-func withdraw_member(reserve_index: int, maximum_soldiers: int) -> bool:
+func withdraw_member(reserve_index: int, maximum_soldiers: int, database: RomDatabase) -> bool:
 	if reserve_index < 0 or reserve_index >= reserve.size() or party.size() >= 7:
 		return false
 	var id: int = reserve[reserve_index]
@@ -934,6 +991,7 @@ func withdraw_member(reserve_index: int, maximum_soldiers: int) -> bool:
 	if slot < 0 or not occupy_slot(id, slot, maximum_soldiers, RosterRulesScript.withdrawn_soldiers(state, maximum_soldiers)):
 		return false
 	reserve.remove_at(reserve_index)
+	member(id).equip_best(database)
 	return true
 
 

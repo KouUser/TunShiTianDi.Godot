@@ -38,6 +38,8 @@ var viewport: SubViewport = null
 var world_root: Node2D = null
 var map_layer: TileMapLayer = null
 var water_layer: TileMapLayer = null
+var _bank_water: TileMapLayer
+var _bank_quarters := {}
 var shore_layer: TileMapLayer = null
 var soil_layer: TileMapLayer = null
 var actors_root: Node2D = null
@@ -55,7 +57,8 @@ var _map_key: Array = []
 var _map_area := Rect2i()
 var _water_phase := -1
 var _water_material: ShaderMaterial
-var _water_cells: Dictionary[Vector2i, Vector3i] = {}  # 水格 → (图源、图集行、原版岸影)
+const UNDER_BANK := -1
+var _water_cells: Dictionary[Vector2i, Vector3i] = {}  # 水格 → (图源、图集行、-1 岸下 / 0 明水 / 1 岸影)
 var _canvas_width: int = GameDisplay.LOGICAL_WIDTH
 var _brightness: float = 1.0
 var _native_active: bool = false
@@ -82,6 +85,7 @@ func setup(world_view_: WorldView, source: StitchedMap = null) -> void:
 	world_root = $WorldViewport/WorldRoot
 	map_layer = $WorldViewport/WorldRoot/MapLayer
 	water_layer = $WorldViewport/WorldRoot/WaterLayer
+	_bank_water = $WorldViewport/WorldRoot/BankWater
 	shore_layer = $WorldViewport/WorldRoot/ShoreLayer
 	soil_layer = $WorldViewport/WorldRoot/SoilLayer
 	actors_root = $WorldViewport/WorldRoot/Actors
@@ -89,6 +93,7 @@ func setup(world_view_: WorldView, source: StitchedMap = null) -> void:
 	var stitched: StitchedMap = $WorldViewport/WorldRoot/StitchedMap
 	if use_stitched_maps and stitched.setup(source):
 		backdrop = stitched
+		_bank_quarters = stitched.get_node("PlaceGround").tile_set.get_meta(&"bank_quarters", {})
 		if source == null:
 			database.terrain = stitched
 		_detail = StitchedMap.DETAIL
@@ -112,6 +117,7 @@ func setup(world_view_: WorldView, source: StitchedMap = null) -> void:
 			_water_material = ShaderMaterial.new()
 			_water_material.shader = WATER_FRAMES
 			water_layer.material = _water_material
+			_bank_water.material = _water_material
 	if camera.is_inside_tree():
 		camera.make_current()
 	visible = false
@@ -233,6 +239,7 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 		map_rebuilds += 1
 		map_layer.clear()
 		water_layer.clear()
+		_bank_water.clear()
 		shore_layer.clear()
 		soil_layer.clear()
 		_water_cells.clear()
@@ -252,12 +259,14 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 		else:
 			for cell: Vector2i in _water_cells:
 				var entry := _water_cells[cell]
-				water_layer.set_cell(cell, entry.x, Vector2i(phase, entry.y))
+				var layer := _bank_water if entry.z == UNDER_BANK else water_layer
+				layer.set_cell(cell, entry.x, Vector2i(phase, entry.y))
 	if not rebuild and area == _map_area:
 		return
 	_map_key = key
 	_map_area = area
-	var ridges: bool = state.place == 0 and backdrop != null and map_tileset.has_source(RIDGE_MAP_SOURCE)
+	var ridges: bool = map_tileset.has_source(RIDGE_MAP_SOURCE) and (
+			(state.place == 0 and backdrop != null) or state.place in [32, 33, 40, 84, 88, 103])
 	if backdrop != null:
 		backdrop.show_area(state.place, area.grow(int(ridges)))
 	for strip in _outside_strips(area, shared):
@@ -293,11 +302,13 @@ func _erase_strip(area: Rect2i) -> void:
 				var cell := tile * 2 + Vector2i(q & 1, q >> 1)
 				if _water_cells.erase(cell):
 					water_layer.erase_cell(cell)
+					_bank_water.erase_cell(cell)
 
 
-func _set_water(cell: Vector2i, source: int, row: int) -> void:
-	_water_cells[cell] = Vector3i(source, row, 0)
-	water_layer.set_cell(cell, source, Vector2i(0 if _water_material != null else _water_phase, row))
+func _set_water(cell: Vector2i, source: int, row: int, under_bank := false) -> void:
+	_water_cells[cell] = Vector3i(source, row, UNDER_BANK if under_bank else 0)
+	var layer := _bank_water if under_bank else water_layer
+	layer.set_cell(cell, source, Vector2i(0 if _water_material != null else _water_phase, row))
 
 
 func _resolve_tile(state, x: int, y: int, category: int, scenery: PlaceMap, opened: int,
@@ -323,10 +334,23 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 	var water_borders: bool = category in [2, 5, 6] or state.place == 17
 	var banks := water_borders and not art.prefer_true_color and shore_tileset.has_source(1)
 	var world_edges := category == 0 and art.banks != null and shore_tileset.has_source(1)
-	var changed_peaks := {}
+	var reconnect := {}
+	var terrain := WorldVisualRules.WORLD_PEAKS if category == 0 else MapSceneryRules.TOWN_PEAKS
+	if state.place == 33:
+		terrain = [MapSceneryRules.WORLD_FOREST]
 	var world_covers := {}
 	var pad := int(banks or ridges or world_edges)
 	var stride := columns + 2
+	var town_banks := banks and category == 5 and not lousang
+	var island := Rect2i()
+	# 独立视图和主视图从同一份地形判断宫苑占地。
+	if town_banks and is_instance_valid(database.terrain):
+		var layout := database.terrain.layout_for(state.place)
+		if layout != null and not layout.pages.is_empty():
+			var page: TerrainPage = layout.pages[0]
+			island = WorldVisualRules.palace_island(page.baked, page.bounds.size.x)
+			island.position += page.bounds.position
+	var land_banks: bool = backdrop != null and (lousang or island.has_area() or state.place == 96)
 	var ids := PackedByteArray()
 	if pad > 0:
 		ids.resize(stride * (rows + 2))
@@ -340,19 +364,29 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 				_resolved[tile] = _resolve_tile(state, x, encoded_y, category, scenery_map, opened, fill_uncovered)
 			var resolved := _resolved[tile]
 			var block := resolved.x
+			# 城外墙脚的雪地属于原始地图，补山只改变绘制，不写回烘焙地块。
+			if state.place == 103 and block == MapSceneryRules.TOWN_SNOW and scenery_map != null \
+					and world_view._scenery_rules.guangzong_hills(tile):
+				block = MapSceneryRules.TOWN_MOUNTAIN
 			var soil_offset := resolved.y
 			var base := backdrop.block_at(tile) if backdrop != null else -1
 			if pad > 0:
-				ids[(row + 1) * stride + column + 1] = block
-				if ridges and base != block and (base in WorldVisualRules.WORLD_PEAKS or block in WorldVisualRules.WORLD_PEAKS):
+				var neighbor := block
+				if town_banks and block == 0x2f:
+					neighbor = WorldVisualRules.shore_neighbor(block, tile, island, state.place)
+				ids[(row + 1) * stride + column + 1] = neighbor
+				# 小场景按最终轮廓接合山脊和林带，大地图只重画剧情变化附近的山坡。
+				if ridges and state.place != 0 and block in terrain:
+					reconnect[tile] = true
+				elif ridges and base != block and (base in terrain or block in terrain):
 					for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-						changed_peaks[tile + delta] = true
+						reconnect[tile + delta] = true
 				if row < 0 or column < 0 or row >= rows or column >= columns:
 					continue
-			# 常规地形已经铺在底层。开箱、剧情、室内遮挡和图外补景才覆盖对应格。
+			# 箱底只铺当地地面。合盖和开盖都走前景，镂空处不会透出上一个状态。
 			if hd_field != null:
 				_blocks[tile] = block
-			if base != block:
+			if base != block or WorldVisualRules.is_chest(category, block):
 				var map_source := LOUSANG_MAP_SOURCE if lousang else category
 				if map_tileset.get_source_count() > map_source:
 					map_layer.set_cell(tile, map_source, Vector2i(block & 15, block >> 4))
@@ -361,6 +395,9 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 			if world_edges and (bank or (base != block and block in WorldVisualRules.WORLD_SNOW_TILES)):
 				world_covers[(row + 1) * stride + column + 1] = bank
 			var mask := 15 if bank else WorldVisualRules.water_mask(category, block)
+			var under_bank := land_banks and mask == 0 and base == block
+			if under_bank:
+				mask = _bank_quarters.get(backdrop.atlas_coords(tile), 0)
 			if mask != 0:
 				var water_source := LOUSANG_WATER_SOURCE if lousang else 0
 				if water_tileset.get_source_count() > water_source:
@@ -368,7 +405,8 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 						if (mask & (1 << quadrant)) == 0:
 							continue
 						var cell := Vector2i(x * 2 + (quadrant & 1), continuous_y * 2 + (quadrant >> 1))
-						_set_water(cell, water_source, art.water_row(category, block, quadrant, lousang))
+						var water_id := 0x40 if under_bank else block
+						_set_water(cell, water_source, art.water_row(category, water_id, quadrant, lousang), under_bank)
 			if not banks and lousang and mask == 15 and art.lousang_shore != null:
 				# 楼桑 8px 动画岸线（仅全水格，在水面上逐边叠放）。
 				var edges: int = world_view.shore_edges(state, x, continuous_y, category, opened)
@@ -391,24 +429,32 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 			shore_layer.set_cell(cell, 1, WorldVisualRules.shore_coords(code))
 
 	# 剧情变化也会改变相邻格的山坡走向。使用最终地块（含屏外一圈）重接洞口和山脊。
-	for tile: Vector2i in changed_peaks:
+	for tile: Vector2i in reconnect:
 		var pos := tile - Vector2i(first_x, first_y)
 		if pos.x < 0 or pos.y < 0 or pos.x >= columns or pos.y >= rows:
 			continue
 		var i := (pos.y + 1) * stride + pos.x + 1
-		if ids[i] not in WorldVisualRules.WORLD_PEAKS:
+		if ids[i] not in terrain:
 			continue
-		var links := int(ids[i - 1] in WorldVisualRules.WORLD_PEAKS) \
-				| (int(ids[i + 1] in WorldVisualRules.WORLD_PEAKS) << 1) \
-				| (int(ids[i - stride] in WorldVisualRules.WORLD_PEAKS) << 2) \
-				| (int(ids[i + stride] in WorldVisualRules.WORLD_PEAKS) << 3)
-		map_layer.set_cell(tile, RIDGE_MAP_SOURCE, WorldVisualRules.ridge_coords(ids[i], links))
+		var links := int(ids[i - 1] in terrain) | (int(ids[i + 1] in terrain) << 1) \
+				| (int(ids[i - stride] in terrain) << 2) | (int(ids[i + stride] in terrain) << 3)
+		map_layer.set_cell(tile, RIDGE_MAP_SOURCE, WorldVisualRules.landscape_coords(state.place, ids[i], links))
 
 	if banks:
 		var banks_atlas := shore_tileset.get_source(1) as TileSetAtlasSource
 		for row in rows:
 			for column in columns:
 				var i := (row + 1) * stride + column + 1
+				if lousang and ids[i] in [MapSceneryRules.VILLAGE_EARTH, MapSceneryRules.VILLAGE_EARTH + 1]:
+					# 楼桑村河岸在陆地格里。向外接河时让坡脚下方也能看到流动的水。
+					var bank := WorldVisualRules.land_bank_at(state.place, ids, i, stride)
+					if bank in [4, 8]:
+						var bank_tile := Vector2i(first_x + column, first_y + row)
+						map_layer.set_cell(bank_tile, RIDGE_MAP_SOURCE, Vector2i(bank, WorldVisualRules.VILLAGE_BANK_ROW))
+						var row_offset := 0 if bank == 4 else 2
+						for q in range(row_offset, row_offset + 2):
+							var cell := bank_tile * 2 + Vector2i(q & 1, q >> 1)
+							_set_water(cell, LOUSANG_WATER_SOURCE, art.water_row(category, 0x40, q, true), true)
 				if WorldVisualRules.water_mask(category, ids[i]) != 15:
 					continue
 				var edges := WorldVisualRules.shore_mask(ids, i, stride, state.place if category in [5, 6] else -1)
@@ -418,10 +464,13 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 				var coords := WorldVisualRules.shore_coords(edges)
 				if banks_atlas.has_tile(coords):
 					shore_layer.set_cell(tile, 1, coords)
-				# 楼桑村保留二代转角的明暗分区。HD 层只接收投影位置，水纹仍连续流动。
-				if hd_field != null and state.place != PlaceMap.LOU_SANG_PLACE:
-					continue
 				var shade := WorldVisualRules.water_shadow_mask(edges)
+				if hd_field != null and state.place != PlaceMap.LOU_SANG_PLACE:
+					if ids[i] != WorldVisualRules.CAVE_WATER:
+						continue
+					# 只把岩壁投影延入水中。普通岸线由着色器按轮廓计算，保持水纹相位。
+					shade = (3 if ids[i - stride] in WorldVisualRules.CAVE_STONE else 0) \
+							| (5 if ids[i - 1] in WorldVisualRules.CAVE_STONE else 0)
 				for q in 4:
 					if shade & (1 << q):
 						var cell := tile * 2 + Vector2i(q & 1, q >> 1)
@@ -467,7 +516,7 @@ func visible_actor_count() -> int:
 
 func terrain_cell_count() -> int:
 	var count := 0
-	for layer in [map_layer, water_layer, shore_layer, soil_layer]:
+	for layer in [map_layer, water_layer, _bank_water, shore_layer, soil_layer]:
 		count += layer.get_used_cells().size()
 	return count
 
@@ -495,6 +544,7 @@ func _build_tilesets() -> void:
 		_apply_true_color_textures()
 	map_layer.tile_set = map_tileset
 	water_layer.tile_set = water_tileset
+	_bank_water.tile_set = water_tileset
 	soil_layer.tile_set = soil_tileset
 	shore_layer.tile_set = shore_tileset
 

@@ -218,7 +218,7 @@ func _initialize() -> void:
 	var a9 = state.member(0xA9)
 	a9.inventory = [0x01]
 	a9.add_item(0x01)
-	# 模拟关羽已取得掉落的青龙偃月刀，随身携带但未穿戴。
+	# 全队取得过青龙偃月刀，关羽未穿戴。
 	a9.add_item(0x2A9)
 	a9.weapon = 0x40
 	# AA（slot1）先人工离队 → 篡改空槽 → Apply 内命中 legacy 手动归一分支。
@@ -226,7 +226,8 @@ func _initialize() -> void:
 	var storage1 = _vacant(state, 1)
 	_ok(storage1 != null, "slot1 空槽在场")
 	storage1.inventory = []
-	storage1.equipment_bag = [0x41]
+	var count_before: int = state.equipment_bag.count(0x41)
+	state.give_item(0x41)
 	storage1.weapon = 0x42
 	# 预置将被清除/翻转的旗标。
 	state.set_flag(((0x6700 + 0x65) << 8) | 0x80, true)
@@ -263,10 +264,10 @@ func _initialize() -> void:
 		"离队后 party={A8,D5}（A9/AA 走 DetachPhysicalSlot）")
 	_ok(not state.formation.has(0xA9) and not state.formation.has(0xAA), "formation 移除 A9/AA")
 	var storage0 = _vacant(state, 0)
-	_ok(storage0 != null and storage0.inventory == [1] and storage0.quantity(1) == 2 and storage0.equipment_bag.has(0x40) \
+	_ok(storage0 != null and storage0.inventory == [1] and storage0.quantity(1) == 2 and state.equipment_bag.has(0x40) \
 		and storage0.weapon == 0, "A9 离队保留道具数量和卸下的装备")
 	_ok(a9.inventory == [] and a9.weapon == 0x40, "A9 背包所有权移交（member 清空、本体装备保留）")
-	_ok(storage1.inventory.is_empty() and storage1.equipment_bag == [0x41, 0x42] \
+	_ok(storage1.inventory.is_empty() and state.equipment_bag.count(0x41) == count_before + 1 and state.equipment_bag.count(0x42) == 1 \
 		and storage1.weapon == 0, "空槽装备回到装备袋")
 	_ok(kong_ming.soldiers == kong_ming.maximum_soldiers and not kong_ming.zero_soldier_alive,
 		"孔明智未死者复生 soldiers=maximum")

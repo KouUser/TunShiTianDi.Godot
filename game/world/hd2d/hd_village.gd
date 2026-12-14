@@ -21,10 +21,15 @@ func _build_page(layout: PlaceTerrain, page: TerrainPage) -> void:
 			id = page.baked[i]
 		var tile := shift + local
 		cells[tile] = id
+		if lousang and WorldVisualRules.land_bank_at(layout.place_id, page.baked, i, page.bounds.size.x):
+			reserved[tile] = true
 		if id == 0x31:
 			# 殿前台阶、灯座和墙角沿用树的碰撞编号，不给这些格子画树影。
-			_reserve(reserved, Rect2i(tile - Vector2i(3, 3), Vector2i(8, 5)))
+			_reserve(reserved, Rect2i(tile + WorldVisualRules.PALACE_YARD.position, WorldVisualRules.PALACE_YARD.size))
 			_palace(Vector2(tile))
+		elif not lousang and id == 0x43:
+			var lift := WorldVisualRules.well_lift(page.baked, i, page.bounds.size.x)
+			strip(Surface.FURNITURE, Rect2(Vector2(tile) - Vector2(0, lift / 16.0), Vector2.ONE), 0.54, 0.06)
 		elif lousang and id in [0x35, 0x36]:
 			# 楼桑的美术两间都是四格宽，通行数据分别为五格和三格。
 			var start := tile - Vector2i(2, 1)
@@ -32,30 +37,45 @@ func _build_page(layout: PlaceTerrain, page: TerrainPage) -> void:
 			_house(Vector2(start), 4)
 			if id == 0x35:
 				_tree(Vector2(start) + Vector2(4, 0))
+	var middles := {}
+	for i in WorldVisualRules.grove_origins(page.baked, page.bounds.size.x):
+		var start := shift + Vector2i(i % page.bounds.size.x, i / page.bounds.size.x)
+		var id: int = cells[start]
+		if id in [0x2f, 0x37] and cells[start + Vector2i.RIGHT] == id \
+				and cells[start + Vector2i.DOWN] == id and cells[start + Vector2i.ONE] == id:
+			middles[start + Vector2i.RIGHT] = true
 	for tile: Vector2i in cells:
 		if reserved.has(tile):
 			continue
 		var p := Vector2(tile)
+		if not lousang and cells[tile] in WorldVisualRules.TOWN_WALLS:
+			var outside := TerrainPage.margin_block(layout.place_id, 5)
+			var extra := WorldVisualRules.rampart_extension(cells[tile], cells.get(tile + Vector2i.UP, outside),
+					cells.get(tile + Vector2i.DOWN, outside))
+			var start := p + Vector2(0, mini(0, extra))
+			strip(Surface.RAMPART, Rect2(start, Vector2(1, 1 + absi(extra))), 1.0, 0.44)
+			continue
+		if not lousang and cells[tile] in WorldVisualRules.HOUSE_START:
+			var width := 1
+			while cells.get(tile + Vector2i(width, 0), -1) in WorldVisualRules.HOUSE_SPAN:
+				width += 1
+			if cells.get(tile + Vector2i(width, 0), -1) in WorldVisualRules.HOUSE_END:
+				_house(p, width + 1)
+			continue
 		match cells[tile]:
 			0x2f, 0x37:
 				_tree(p)
-			0x24, 0x4f:
-				var width := 1
-				while cells.get(tile + Vector2i(width, 0), -1) in [0x25, 0x21]:
-					width += 1
-				if cells.get(tile + Vector2i(width, 0), -1) in [0x26, 0x22]:
-					_house(p, width + 1)
+				# 先画后排，再画交错的中间一株，最前排仍能正常遮住树干。
+				if middles.has(tile):
+					_tree(p + Vector2(-0.5, 0.5))
 			0x7d:
 				if lousang:
 					strip(Surface.BRIDGE, Rect2(p - Vector2(0, 0.5), Vector2(1, 2)), 0.13, 0.13)
 			0x9d, 0xb0, 0xb1, 0xb2:
 				strip(Surface.BRIDGE, Rect2(p, Vector2.ONE), 0.12, 0.12)
-			0x38, 0x39, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x42, 0x4d, 0x50, 0x55, 0x5e, 0x5f:
-				if not lousang:
-					strip(Surface.RAMPART, Rect2(p, Vector2.ONE), 1.0, 0.44)
 			0xb5:
 				strip(Surface.RIDGE, Rect2(p, Vector2.ONE), 1.4, 0.12)
-			0x43, 0xa4:
+			0xa4:
 				if not lousang:
 					strip(Surface.FURNITURE, Rect2(p, Vector2.ONE), 0.54, 0.06)
 
@@ -79,7 +99,12 @@ func _house(p: Vector2, width: int) -> void:
 
 
 func _palace(door: Vector2) -> void:
-	strip(Surface.ROOF, Rect2(door - Vector2(1.5, 3), Vector2(4.5, 1)), 3.30, 2.75)
-	strip(Surface.WALL, Rect2(door - Vector2(1, 2), Vector2(3.75, 1)), 2.75, 1.94)
-	strip(Surface.ROOF, Rect2(door - Vector2(2.5, 1), Vector2(6.25, 1)), 1.94, 1.38)
-	strip(Surface.WALL, Rect2(door - Vector2(2, 0), Vector2(5.35, 1)), 1.38, 0.04)
+	# 按整座楼取前景。斜檐、山墙和柱脚的实际边界已烘入同一张透明图。
+	var origin := door + Vector2(WorldVisualRules.PALACE_BODY.position)
+	var span := Vector2(WorldVisualRules.PALACE_BODY.size.x, 1)
+	strip(Surface.ROOF, Rect2(origin, span), 3.30, 2.75)
+	strip(Surface.WALL, Rect2(origin + Vector2(0, 1), span), 2.75, 1.94)
+	strip(Surface.ROOF, Rect2(origin + Vector2(0, 2), span), 1.94, 1.38)
+	strip(Surface.WALL, Rect2(origin + Vector2(0, 3), span), 1.38, 0.04)
+	# 二层墙左侧的空格只在部分庭院有树，其他庭院的抠图在此处全透明。
+	_tree(origin + Vector2(0, 1))

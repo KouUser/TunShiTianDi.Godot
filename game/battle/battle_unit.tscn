@@ -47,6 +47,6 @@ offset_left = 98.0
 offset_top = 19.0
 offset_right = 255.0
 offset_bottom = 40.0
-scale = Vector2(-0.318471, 0.238095)
+scale = Vector2(-0.318471, 0.33333334)
 value = 75.0
 texture_progress = SubResource("Atlas_hp")

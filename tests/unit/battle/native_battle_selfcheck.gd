@@ -38,6 +38,9 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 		allies.append(BattleLoadout.from_character(app.database, id, 40))
 	for id in [0x70, 0x71, 0x78, 0x83, 0x88]:
 		enemies.append(BattleLoadout.from_character(app.database, id, 40, true))
+	for army in [allies, enemies]:
+		army[4].max_soldiers = 65535
+		army[4].soldiers = 65535
 	var battle := BattleEngine.new(allies, enemies)
 	battle.database = app.database
 	var ui := app.ui_scene
@@ -58,8 +61,8 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 			ui.finish()
 			var tag := "%s %d x%s %s " % [BattleBackdrop.TERRAIN_NAMES[terrain], width, ratio, "pixel" if pixel else "serif"]
 			var dot := GameDisplay.art_scale(ratio) if pixel else 1.0
-			var points := roundi((9 if hd else 8) * ratio)
-			var count_size := PixelUiFont.grid_size(points / dot) if pixel else points
+			var points := roundi((10 if hd else 9) * ratio)
+			var count_size := (12 if hd else 10) if pixel else points
 			# 字形中心最多偏移半个像素格，普通字体按屏幕像素对齐。
 			var tolerance := dot * 0.5
 			if hd:
@@ -86,24 +89,31 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 					var bar_top := roundi(unit.bar.position.y)
 					var height := roundi(unit.bar.size.y * unit.bar.scale.y)
 					clear = clear and unit.body.visible and unit.bar.visible \
-							and top == 39 + index * 26 and top >= last_end + 4 \
-							and bar_top + height == top + 22 and height == (6 if hd else 5) \
+							and top == 39 + index * 28 and top >= last_end + 4 \
+							and bar_top + height == top + 24 and height == (8 if hd else 7) \
 							and is_equal_approx(unit.body.global_scale.x, 4.0 if hd else ratio) \
 							and roundi(absf(unit.bar.size.x * unit.bar.scale.x)) == (52 if hd else 50)
 					var officer: Label = unit.readout.get_node("OfficerName")
 					var count: Label = unit.readout.get_node("TroopCount")
 					var bar_center := bar_top + height * 0.5
 					aligned = aligned and count.get_theme_font_size("font_size") == count_size \
-							and is_equal_approx(count.scale.y, dot) and is_equal_approx(officer.scale.y, dot) \
-							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= tolerance \
-							and absf(_label_center_y(count) - bar_center * ui.ratio) <= tolerance
+							and is_equal_approx(officer.scale.y, dot) \
+							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= tolerance
 					if pixel:
-						aligned = aligned and count.get_theme_font("font") == PixelUiFont.font_for(count_size)
+						# 点阵数字的可见笔画从第 2 格开始，上下边应与兵力条完全一致。
+						var ink_top := count.position.y + 2.0 * count.scale.y
+						var ink_height := (8.0 if hd else 7.0) * count.scale.y
+						aligned = aligned and count.get_theme_font("font") == PixelUiFont.font_for(count_size) \
+								and is_equal_approx(ink_top, bar_top * ratio) \
+								and is_equal_approx(ink_height, height * ratio)
+					else:
+						aligned = aligned and absf(_label_center_y(count) - bar_center * ui.ratio) <= tolerance \
+								and absf(count_size * 0.77 - height * ratio) <= 2.0
 					last_end = bar_top + height
 				_ok(aligned, tag + "name on actor and count on gauge, side %d" % side)
 				var portrait := BattleView.battle_portrait_bounds(ui, side)
 				var lower_gap := mini(dock.position.y, portrait.position.y) - last_end
-				_ok(clear and upper_gap >= 5.0 and lower_gap == 16,
+				_ok(clear and upper_gap >= 5.0 and lower_gap == 6,
 						tag + "fixed rows clear terrain and controls, side %d" % side)
 			_ok(dock.end.y <= GameDisplay.LOGICAL_HEIGHT and
 					BattleView.battle_message_bounds(ui, false).size.y == dock.size.y and
@@ -132,7 +142,7 @@ func _check_target_hand(app: GameApplication, view: BattleView) -> void:
 		ui.finish()
 		var leader := scene.unit(0, 0).body
 		_ok(leader.position.y == 47 and leader.position.y == scene.unit(1, 0).body.position.y
-				and scene.unit(0, 2).body.position.y == 99,
+				and scene.unit(0, 2).body.position.y == 103,
 				"three vs one keeps the same slots as five vs five")
 		var center := scene.unit(side, state.selected_target).body.position * ui.ratio
 		var found := false

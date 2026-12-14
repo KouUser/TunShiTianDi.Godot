@@ -21,8 +21,8 @@ var foreground_draw: Callable = Callable()
 ## 绘制时传入当前菜单，回调无需捕获菜单本身，避免引用循环。
 var content_draw: Callable = Callable()
 var selection_changed: Callable = Callable()
-## 两个独立列表可在首尾相接。负数选上一栏末项，非负数选另一栏首项。
-var switch_section: Callable = Callable()
+## 行内选项与纵向列表混排时，由页面决定每次移动的目标。
+var move_target: Callable = Callable()
 var wrap_selection: bool = true
 var columns: int = 1
 var text_left: int = 15
@@ -61,15 +61,11 @@ func tick_source_cursor(delta_time: float) -> void:
 func retain_source_cursor() -> void:
 	source_cursor_retained = true
 
-func move(delta: int) -> void:
+func move(delta: int, horizontal := false) -> void:
 	if entries.size() != 0:
-		var next := selection + delta
-		if next < 0 or next >= entries.size():
-			if switch_section.is_valid():
-				switch_section.call(delta)
-				return
-			if not wrap_selection:
-				return
+		var next: int = move_target.call(selection, delta, horizontal) if move_target.is_valid() else selection + delta
+		if not wrap_selection and (next < 0 or next >= entries.size()):
+			return
 		selection = (next + entries.size()) % entries.size()
 		if selection_changed.is_valid():
 			selection_changed.call(selection)

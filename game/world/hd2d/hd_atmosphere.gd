@@ -2,10 +2,10 @@ class_name HdAtmosphere
 extends Node2D
 ## 镜头前的环境层。粒子在一批四边形上运动，光束和粒子都先于人物绘制。
 
-enum Kind { CLEAR, SNOW, PETALS, DUST, CITY, COAST, BREEZE }
+enum Kind { CLEAR, SNOW, PETALS, DUST, CITY, COAST, BREEZE, EMBERS, CAVERN }
 
 ## 每 400 × 240 个原图像素的粒子数，顺序与 Kind 一致。
-const COUNTS := [0, 52, 12, 24, 16, 14, 9]
+const COUNTS := [0, 52, 12, 24, 16, 14, 9, 72, 52]
 const TERRAIN := BattleBackdrop.BackdropTerrain
 
 @onready var drift: MultiMeshInstance2D = $Drift
@@ -21,9 +21,15 @@ func clear() -> void:
 
 
 ## 雪线按队伍附近实际铺出的地块判定，城门、桥梁、河岸处保留周边的雪。
-func field(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], cell: Vector2i) -> void:
+func field(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], cell: Vector2i,
+		mood: HdLighting.Mood) -> void:
 	var place := layout.place_id
-	if place in MapSceneryRules.SNOW_TOWNS or place in [40, 104]:
+	# 复用光照分区，包含室内图集里的地下密道，重建后的洛阳仍按普通城镇处理。
+	if mood == HdLighting.Mood.RUIN:
+		_select(Kind.EMBERS)
+	elif mood == HdLighting.Mood.CAVERN:
+		_select(Kind.CAVERN)
+	elif place in MapSceneryRules.SNOW_TOWNS or place in [40, 104]:
 		# 广宗山道和常山关分别使用大地图、营寨图集。
 		_select(Kind.SNOW)
 	elif layout.category == 0:
@@ -46,7 +52,7 @@ func field(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], cell: Vector
 ## 雪原遇敌沿用开战处的降雪，不改变用于判定计策的战场地形。
 func battle(terrain: int, snowfall: float) -> void:
 	if terrain == TERRAIN.CAVE:
-		_select(Kind.CLEAR)
+		_select(Kind.CAVERN, 0.78)
 	elif snowfall > 0.0:
 		_select(Kind.SNOW, snowfall * 0.72)
 	else:

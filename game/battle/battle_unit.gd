@@ -41,7 +41,7 @@ func show_strength(officer: String, troops: int, total: int, enemy: bool,
 	readout.begin(ratio)
 	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if enemy else HORIZONTAL_ALIGNMENT_RIGHT
 	readout.bind_label(officer, UiSkin.FONT, points, name_box, align, VERTICAL_ALIGNMENT_CENTER, name_color, order)
-	readout.bind_label(str(maxi(troops, 0)), UiSkin.FONT, count_points, count_box, align, VERTICAL_ALIGNMENT_CENTER, number_color, order)
+	readout.bind_label(str(maxi(troops, 0)), UiSkin.FONT, count_points, count_box, align, VERTICAL_ALIGNMENT_CENTER, number_color, order, true)
 	readout.finish()
 	var filled := UiSkin.soldier_bar_fill(troops, total, UiSkin.BATTLE_HP_WIDTH)
 	if filled == 0 or gauge.size.x <= 0:

@@ -54,7 +54,7 @@ func _particle_motion() -> void:
 		air.clear()
 		await _settle(2)
 		var empty := field.get_texture().get_image().get_data()
-		for effect in [AIR.SNOW, AIR.PETALS, AIR.DUST, AIR.CITY, AIR.COAST, AIR.BREEZE]:
+		for effect in [AIR.SNOW, AIR.PETALS, AIR.DUST, AIR.CITY, AIR.COAST, AIR.BREEZE, AIR.EMBERS, AIR.CAVERN]:
 			air._select(effect)
 			air.scroll(Vector2.ZERO, 1.0)
 			await _settle(2)
@@ -128,10 +128,44 @@ func _visit(x: int, y: int, place: int, tag: String, mood: int, direction := 2) 
 			== stage.canvas._height_map, tag + " missing relief")
 	_expect((stage.canvas.petals.multimesh != null) == (place == 127), tag + " petals")
 	var effects := {"blossom": AIR.PETALS, "city": AIR.CITY, "camp": AIR.DUST,
-		"snow": AIR.SNOW, "jizhou": AIR.SNOW, "changshan": AIR.SNOW}
+		"snow": AIR.SNOW, "jizhou": AIR.SNOW, "changshan": AIR.SNOW,
+		"cave": AIR.CAVERN, "ruins": AIR.EMBERS, "rebuilt": AIR.CITY}
 	_check_air(stage, effects.get(tag, AIR.CLEAR), tag)
 	if tag in ["blossom", "city", "coast", "overworld", "cave"]:
 		await _field_motion(stage, tag, tag in ["blossom", "city", "coast"])
+
+
+## 洞窟火把旁的箱子。只移除箱体高度，对比同一块地面，避免把黑描边或岩壁的影子当成投影。
+func _check_chest_shadow() -> void:
+	var field := app.world_scene.hd_field
+	var tile := Vector2i(66, 48)
+	var key := ChestMapRules.flag_key(4, 0)
+	var saved := app.state.flag(key)
+	for opened in [false, true]:
+		app.state.set_flag(key, opened)
+		await _settle(3)
+		var tag := "open chest" if opened else "closed chest"
+		_expect(app.world_scene.map_layer.get_cell_atlas_coords(tile) == Vector2i(2 if opened else 1, 0),
+				tag + " overlay")
+		var start := (tile - field.canvas._area.position) * 16
+		var flat := field.canvas._relief.duplicate() as Image
+		var origin: Vector2 = field.landscape.get_shader_parameter("origin")
+		var pos := Vector2i(((Vector2(tile) - field._base - origin) * 16).ceil())
+		var lit := field.canvas.light_map.get_texture()
+		var shaded := lit.get_image()
+		flat.fill_rect(Rect2i(start, Vector2i(16, 16)), Color.TRANSPARENT)
+		field.landscape.set_shader_parameter("relief", ImageTexture.create_from_image(flat))
+		await _settle(3)
+		var clear := lit.get_image()
+		field.landscape.set_shader_parameter("relief", field.canvas._height_map)
+		for side in [Rect2i(16, 7, 3, 8), Rect2i(7, 16, 8, 3)]:
+			var dark := 0
+			for y in range(side.position.y, side.end.y):
+				for x in range(side.position.x, side.end.x):
+					var p := pos + Vector2i(x, y)
+					dark += int(clear.get_pixelv(p).v - shaded.get_pixelv(p).v > 0.10)
+			_expect(dark >= 12, tag + " faint ground shadow " + str(side))
+	app.state.set_flag(key, saved)
 
 
 func _all_maps() -> void:
@@ -172,6 +206,12 @@ func _all_maps() -> void:
 			var field := world.hd_field
 			_expect(field._place == place and field.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
 				page.image_path + " stale stage")
+			if layout.category == 2 or place == 17:
+				_check_air(field, AIR.CAVERN, page.image_path)
+			elif place == 113:
+				_check_air(field, AIR.EMBERS, page.image_path)
+			else:
+				_expect(field.atmosphere.kind != AIR.EMBERS, page.image_path + " stale ember")
 			var strength: float = field.landscape.get_shader_parameter("cloud_strength")
 			_expect((strength > 0.0) == (layout.category in [0, 5]), page.image_path + " sunlight")
 			var display := world.get_node("Display").texture as ViewportTexture
@@ -193,30 +233,73 @@ func _all_maps() -> void:
 	print("HD maps=", locations, " pages=", pages)
 
 
+func _scenery_motion(stage: HdBattlefield) -> void:
+	# 分别取草梢、云层、树冠、浪花、三种旗面和岩壁。关闭光束，避免其掩盖静止的远景。
+	var kind := stage.terrain
+	var name := BattleBackdrop.TERRAIN_NAMES[kind]
+	var top: int = [19, 3, 1, 18, 15, 12, 13, 4][kind]
+	var strip := Rect2i(0, top * StitchedMap.DETAIL, stage.size.x, 7 * StitchedMap.DETAIL)
+	var material := stage.landscape
+	var beams: float = material.get_shader_parameter("beam_strength")
+	material.set_shader_parameter("beam_strength", 0.0)
+	stage.atmosphere.particles.set_shader_parameter("seconds", 1.0)
+	material.set_shader_parameter("scenery_seconds", 0.0)
+	await _settle(3)
+	var before := stage.get_texture().get_image().get_region(strip)
+	material.set_shader_parameter("scenery_seconds", 2.0)
+	await _settle(3)
+	var after := stage.get_texture().get_image().get_region(strip)
+	_expect(before.get_data() != after.get_data(), name + " static scenery")
+	material.set_shader_parameter("scenery_seconds", -1.0)
+	material.set_shader_parameter("beam_strength", beams)
+	stage.atmosphere.particles.set_shader_parameter("seconds", -1.0)
+
+	# 8×8 内两个点交错四像素，超高窗口可无缝续接。
+	var floor_image := BattleBackdrop.panorama(kind).source_texture.get_image()
+	var y: int = HdBattlefield.HORIZONS[kind] + 64
+	var flat := floor_image.get_pixel(0, y)
+	var dots: Array[Vector2i] = []
+	for dy in 8:
+		for x in 8:
+			if floor_image.get_pixel(x, y + dy) != flat:
+				dots.append(Vector2i(x, dy))
+	_expect(dots == [Vector2i(1, 1), Vector2i(5, 5)], name + " sparse staggered dots")
+
+
 func _cloud_motion(stage: HdBattlefield) -> void:
-	# 平原和洞窟没有风吹树影、粒子或水纹，帧差只来自地面云影。
+	# 固定浮尘和远景的时钟，只比较地面的云影变化。
+	stage.atmosphere.particles.set_shader_parameter("seconds", 1.0)
 	var outside := stage.terrain == BattleBackdrop.BackdropTerrain.PLAINS
 	var material := stage.landscape
+	material.set_shader_parameter("scenery_seconds", 0.0)
 	material.set_shader_parameter("cloud_seconds", 0.0)
 	await _settle(3)
 	var before := stage.get_texture().get_image()
 	material.set_shader_parameter("cloud_seconds", 8.0)
 	await _settle(3)
 	var after := stage.get_texture().get_image()
+	material.set_shader_parameter("scenery_seconds", -1.0)
 	material.set_shader_parameter("cloud_seconds", -1.0)
 	var changed := 0
 	var samples := 0
+	var warm := 0
 	for y in range(stage.size.y / 4, stage.size.y * 3 / 4, 16):
 		for x in range(0, stage.size.x, 16):
 			samples += 1
-			if absf(before.get_pixel(x, y).v - after.get_pixel(x, y).v) > 0.02:
+			var pixel := before.get_pixel(x, y)
+			if absf(pixel.v - after.get_pixel(x, y).v) > 0.02:
 				changed += 1
+			if pixel.r > pixel.b + 0.04:
+				warm += 1
 	var sky := Rect2i(0, 0, stage.size.x, stage.size.y / 16)
 	_expect(before.get_region(sky).get_data() == after.get_region(sky).get_data(), "cloud above horizon")
 	if outside:
 		_expect(changed > samples / 10 and changed < samples * 0.95, "clouds must move locally")
 	else:
 		_expect(changed == 0, "clouds inside cave")
+		# 允许零星浮尘，墙脚暖光不能在洞窟中段形成大面积橙色光柱。
+		_expect(warm < samples / 100, "orange light shafts across cave floor")
+	stage.atmosphere.particles.set_shader_parameter("seconds", -1.0)
 	print("Cloud samples ", BattleBackdrop.TERRAIN_NAMES[stage.terrain], " ", changed, "/", samples)
 
 
@@ -236,7 +319,7 @@ func _battlefields() -> void:
 	state.phase = BattlePhase.FIRST_COMMAND
 	var view := BattleView.new(app.database, app.art)
 	var scene := app.battle_scene
-	var effects := [AIR.CLEAR, AIR.DUST, AIR.BREEZE, AIR.COAST, AIR.DUST, AIR.CITY, AIR.DUST, AIR.CLEAR]
+	var effects := [AIR.CLEAR, AIR.DUST, AIR.BREEZE, AIR.COAST, AIR.DUST, AIR.CITY, AIR.DUST, AIR.CAVERN]
 	for terrain in BattleBackdrop.TERRAIN_COUNT:
 		state.backdrop = terrain
 		app.ui_scene.begin(app.wide_canvas_width(), &"BattleHud", scene)
@@ -250,10 +333,11 @@ func _battlefields() -> void:
 		_expect((strength > 0.0) == (terrain != BattleBackdrop.BackdropTerrain.CAVE), "outdoor clouds")
 		if terrain == BattleBackdrop.BackdropTerrain.FOREST:
 			_expect(strength < 1.0, "canopy softens clouds")
+		await _scenery_motion(scene.battlefield)
 		if terrain in [BattleBackdrop.BackdropTerrain.PLAINS, BattleBackdrop.BackdropTerrain.CAVE]:
 			await _cloud_motion(scene.battlefield)
 		for side in 2:
-			_expect(scene.unit(side, 0).body.position.y == 47 and scene.unit(side, 4).body.position.y == 151,
+			_expect(scene.unit(side, 0).body.position.y == 47 and scene.unit(side, 4).body.position.y == 159,
 				"formation moved with terrain")
 		await _shot("battle_" + BattleBackdrop.TERRAIN_NAMES[terrain])
 	scene.set_native_active(false)
@@ -364,9 +448,24 @@ func _run() -> void:
 	await _visit(24, 60, 3, "court", HdLighting.Mood.COURT)
 	await _visit(68, 391, 9, "cell", HdLighting.Mood.CELL)
 	await _visit(66, 54, 4, "cave", HdLighting.Mood.CAVERN)
+	await _check_chest_shadow()
+	# 东西尽头各一格过渡，西墙投影压住半格水面。所有象限共享水纹动画。
+	for y in [53, 54]:
+		for x in range(70, 78):
+			var tile := Vector2i(x, y)
+			var side := 8 if x == 70 else (2 if x == 77 else 0)
+			var rim := WorldVisualRules.CAVE_WALL_RIM if side else WorldVisualRules.CAVE_RIM
+			rim += side + (1 if y == 53 else 4)
+			_expect(app.world_scene.shore_layer.get_cell_atlas_coords(tile) == WorldVisualRules.shore_coords(rim),
+					"cave river rim " + str(tile))
+			for q in 4:
+				var cell := tile * 2 + Vector2i(q & 1, q >> 1)
+				var water := app.world_scene._water_cells.get(cell, Vector3i(-1, -1, -1)) as Vector3i
+				_expect(water.z == int(x == 70 and (q & 1) == 0), "cave wall shadow " + str(cell))
 	await _visit(26, 233, 124, "camp", HdLighting.Mood.DAY)
 	await _visit(104, 470, 76, "tent", HdLighting.Mood.TENT)
 	await _visit(480, 238, 113, "ruins", HdLighting.Mood.RUIN)
+	await _visit(175, 430, 81, "rebuilt", HdLighting.Mood.DAY)
 	app.set_process(false)
 	await _all_maps()
 	await _battlefields()

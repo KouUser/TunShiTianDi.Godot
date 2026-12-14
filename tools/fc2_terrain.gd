@@ -106,6 +106,15 @@ static func grove(p, group: Array, source: Image, ground: int, landscaped: Dicti
 			p.owned[i] = 1
 
 
+## 五株原件与四株单树的差异恰好在中央四个 8×8 象限。外缘继续沿用抠好底的单株。
+static func grouped_trees(p) -> void:
+	for i in WorldVisualRules.grove_origins(p.ids, p.size.x):
+		var bank := 0x28 if p.ids[i] == 0x37 else (0x0f if p.place == PlaceMap.LOU_SANG_PLACE else 2)
+		var cluster: Image = p.motif(bank, "4445/474b" if bank == 2 else "3c3d/4042")
+		var pos := Vector2i(i % p.size.x, i / p.size.x) * 16 + Vector2i(8, 8)
+		p.canvas.blit_rect(cluster, Rect2i(8, 8, 16, 16), pos)
+
+
 # 灰山先按山脊轮廓独立收坡。褐色丘陵是可行走的草地，不能延续灰山的岩壁。
 static func mountains(p, group: Array = PEAKS) -> void:
 	var atlas := ridge_atlas(p)
@@ -127,12 +136,13 @@ static func ridge_atlas(p) -> Image:
 			11: "05", 13: "09", 14: "07", 15: "03"}
 	var snow: Image = p.fallback.get_region(Rect2i(64, 80, 16, 16))
 	var atlas := Image.create_empty(256, 64, false, Image.FORMAT_RGBA8)
-	# 原版组合 0703/1b03 和 0309/031d 中，侧洞与邻坡共用整格山纹。
-	# 岩缝的黑色也是洞口的一部分，原样保留。16 为山脚的正面洞口。
-	var arches := [p.motif(0, "16"), p.motif(0, "1d").duplicate(), p.motif(0, "1b").duplicate()]
-	# 侧门原图外沿有草底。接到上下连续的山脊时，空角露出同向坡面，保留拱顶和门槛。
+	# 原图的草底露出同向坡面。先复制再处理，避免改动城内密道复用的原图。
+	var arches := [p.motif(0, "16").duplicate(), p.motif(0, "1d").duplicate(), p.motif(0, "1b").duplicate()]
 	for side in [1, 2]:
 		clear_ground(arches[side], 0x29)
+	if p.category == 0:
+		for arch in arches:
+			clear_arch_shadow(arch)
 	for m in 16:
 		var ridge: Image = p.motif(0, SLOPES[m]).duplicate() if SLOPES.has(m) else narrow_ridge(p, m)
 		var sides := m & 3
@@ -146,6 +156,19 @@ static func ridge_atlas(p) -> Image:
 			atlas.blit_rect(ridge, CELL, dest)
 			atlas.blend_rect(arch, CELL, dest)
 	return atlas
+
+
+# 只抠掉拱顶外侧和门槛下的黑色底影。内壁也用黑色，不能整格按颜色抠图。
+static func clear_arch_shadow(arch: Image) -> void:
+	for y in 6:
+		for edge in [0, 15]:
+			var x: int = edge
+			while x >= 0 and x < 16 and arch.get_pixel(x, y) == Color.BLACK:
+				arch.set_pixel(x, y, Color.TRANSPARENT)
+				x += 1 if edge == 0 else -1
+	for x in 16:
+		if arch.get_pixel(x, 15) == Color.BLACK:
+			arch.set_pixel(x, 15, Color.TRANSPARENT)
 
 
 static func narrow_ridge(p, links: int) -> Image:

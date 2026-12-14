@@ -145,12 +145,12 @@ func _initialize() -> void:
 			and first.color.a8 == 102,
 		"首命令=全屏黑幕 Fill(0,0,0,102)（got a=%d %d×%d）" % [first.color.a8, first.width, first.height])
 	var t1: Array = _texts(s1)
-	var want: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "设置", "大将", "军师", "谋", "历练", "经验", "金", "兵粮"]
+	var want: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "设置", "大将", "军师", "谋", "历练", "经验", "金钱", "兵粮"]
 	var missing: Array = []
 	for w in want:
 		if not t1.has(w):
 			missing.append(w)
-	_ok(missing.size() == 0, "七命令标签+大将/军师/谋/历练/经验/金/兵粮 齐全（missing=%s）" % str(missing))
+	_ok(missing.size() == 0 and not t1.has("金"), "菜单与历练/经验/金钱/兵粮标签齐全（missing=%s）" % str(missing))
 	for width in [256, 396, 428, 572]:
 		var canvas := PixelScreen.new(width, true)
 		canvas.rasterize = false
@@ -158,6 +158,7 @@ func _initialize() -> void:
 		var field := FieldMenuLayout.new(canvas)
 		var menu := field.commands
 		var resources := field.resources
+		var badge := field.level_badge
 		_ok(menu.position.y == field.overview.position.y and resources.end.y == field.overview.end.y
 				and menu.position.x == resources.position.x and menu.size.x == resources.size.x
 				and menu.end.y < resources.position.y and resources.position.x > field.overview.end.x,
@@ -168,13 +169,18 @@ func _initialize() -> void:
 				rows[cmd.text] = Rect2i(cmd.x - canvas.center_offset_x, cmd.y, cmd.width, cmd.height)
 		_ok(rows["部将"].position.y - menu.position.y == menu.end.y - rows["设置"].end.y,
 				"指令列首尾留白相等 %d" % width)
-		_ok(rows["历练"].position.y - resources.position.y == resources.end.y - rows["兵粮"].end.y
+		_ok(menu.end.y < badge.position.y and badge.get_center().x == resources.get_center().x
+				and badge.get_center().y == resources.position.y and badge.size.x < resources.size.x
+				and badge.encloses(rows["历练"]) and badge.end.y < rows["经验"].position.y,
+				"独立历练框居中嵌在资源框上沿，未挤占经验行 %d" % width)
+		_ok(rows["经验"].position.y - badge.end.y == resources.end.y - rows["兵粮"].end.y
+				and rows["经验"].end.y <= rows["金钱"].position.y and rows["金钱"].end.y <= rows["兵粮"].position.y
 				and resources.encloses(rows["12345678"]) and rows["兵粮"].end.x <= rows["12345678"].position.x
 				and rows["兵粮"].position.y == rows["12345678"].position.y,
 				"资源首尾留白相等，八位兵粮与标签并排 %d" % width)
 	var cur1: Array = _cursors(s1)
 	_ok(cur1.size() == 1, "光标图元恰 1（got=%d）" % cur1.size())
-	_ok(s1.windows.size() >= 4, "Frame 窗口 ≥4（Overview/Roster/Commands/Resources，got=%d）" % s1.windows.size())
+	_ok(s1.windows.size() >= 5, "概览、队伍、指令、历练和资源分别有框（got=%d）" % s1.windows.size())
 	_ok(t1.has(str(app.state.sp) + "/" + str(app.state.strategy_capacity)),
 		"谋值文本 %s/%s" % [str(app.state.sp), str(app.state.strategy_capacity)])
 	_ok(t1.has(FormationRules.name(app.state.map_formation_id)),
@@ -403,34 +409,31 @@ func _initialize() -> void:
 	_ok(t_c.has("详情"), "Inventory 自适应弹层显示第四个操作")
 	_ok(t_c.count(effect) == 1, "进入物品操作后仍显示原物品效果")
 	_assert_in_bounds(s_c, "Inventory 弹层帧")
-	owner.equipment_bag.clear()
 	owner.armor = 0x59
-	app.menu = _menu(_entries(["武器", "护甲"]))
-	OverviewMod.present_field_inventory(app, owner, true, false, -1, null, true)
-	_ok(_texts(_present_frame(app)).has("暂无备用装备"), "无备用品时，穿戴清单仍可选择")
-	app.menu = _menu(_entries(["卸下"]))
-	OverviewMod.present_field_inventory(app, owner, true, false, OfficerInventory.WORN)
+	owner.equipment_bag = [0x59, 0x59]
+	app.menu = _menu(_entries(["武器", "护甲", "头盔", "盾牌", "饰品", "最强装备", "全部卸下"]))
+	OverviewMod.present_equipment(app, owner, [8, 9, 10, 11, 12, -2, -3])
 	var s_d := _present_frame(app)
 	var t_d: Array = _texts(s_d)
-	_ok(not t_d.has("暂无备用装备") and t_d.has("当前装备") and t_d.has("卸下") and t_d.has("↘")
-			and t_d.count(db.item(owner.weapon).name) == 1 and t_d.count(db.item(owner.armor).name) == 1
-			and t_d.has("盾牌") and t_d.has("饰品"), "已穿戴的武器和防具只在当前装备出现，卸下仍能预览")
-	_assert_in_bounds(s_d, "Inventory 装备冻结帧")
-	owner.equipment_bag = [0x59, 0x59]
-	app.menu = _menu(_entries([db.item(0x59).name + "×2"]))
-	OverviewMod.present_field_inventory(app, owner, true)
+	_ok(not t_d.has("当前装备") and t_d.has("武器") and t_d.has("最强装备") and t_d.has("全部卸下")
+			and not t_d.has("大背包") and not t_d.has("装备大背包") and not t_d.has("卸下")
+			and not t_d.has("↘") and not t_d.has("↗") and not t_d.has(db.item(0x59).name + "×2")
+			and _cursors(s_d).size() == 2, "首页只显示当前装备、属性和整套操作")
+	_assert_in_bounds(s_d, "当前装备首页")
+	app.menu = _menu(_entries(["卸下", db.item(0x59).name + "×2"]))
+	app.menu.selection = 1
+	OverviewMod.present_equipment(app, owner, [OfficerInventory.WORN + 1, OfficerInventory.SPARES], 1)
 	var s_e := _present_frame(app)
 	var t_e: Array = _texts(s_e)
-	_ok(t_e.has("备用装备") and t_e.has(db.item(0x59).name + "×2") and not t_e.has("会心")
-			and not t_e.has("↗") and not t_e.has("↘") and _cursors(s_e).size() == 2,
-			"备用同款显示数量，属性不变时不标升降箭头")
-	app.menu = _menu(_entries(["武器", "护甲"]))
-	app.menu.selection = 1
-	OverviewMod.present_field_inventory(app, owner, true, false, -1, null, true)
+	_ok(t_e.has("护甲") and not t_e.has("武器") and not t_e.has("盾牌")
+			and t_e.has("最强装备") and t_e.has("全部卸下") and not t_e.has("装备大背包") and not t_e.has("当前装备") and t_e.has("卸下") and t_e.has(db.item(0x59).name + "×2")
+			and not t_e.has("会心") and not t_e.has("↗") and not t_e.has("↘") and _cursors(s_e).size() == 2,
+			"在原部位列表中显示卸下与同款数量，属性不变时不标升降箭头")
+	app.menu.selection = 0
 	var s_f := _present_frame(app)
 	_ok(_texts(s_f).has("↘") and _texts(s_f).has(db.item(0x59).name + "×2")
-			and _cursors(s_f).size() == 2, "穿戴区预览卸下时备用列表保持独立")
-	_assert_in_bounds(s_f, "当前装备选择帧")
+			and _cursors(s_f).size() == 2, "选择卸下时才预览属性降低")
+	_assert_in_bounds(s_f, "大背包装备选择帧")
 
 	var layout := FieldMenuLayout.new(s1)
 	var n0: int = s1.commands.size()
@@ -442,17 +445,23 @@ func _initialize() -> void:
 	var ov: Rect2i = layout.overview
 	for w in [256, 320, 348, 384, 428]:
 		var fitted := FieldMenuLayout.new({"canvas_width": w})
+		var sidebar := [fitted.commands, fitted.level_badge, fitted.resources]
 		fitted.fit_inventory()
 		var face := fitted.gear_face
 		var frame := fitted.gear_officer
 		var gap := face.position.x - frame.position.x
 		_ok(face.size.x == face.size.y and face.size.x <= fitted.pixels(254)
 				and face.position.y - frame.position.y == gap
-				and (face.size.x < 38 or absi(frame.end.y - face.end.y - gap) <= 1),
-				"装备头像保持原尺寸上限及对称边距 %d" % w)
-		_ok(fitted.commands.position.y == frame.position.y
-				and fitted.resources.end.y == fitted.inventory_details.end.y,
-				"装备和物品页与右栏对齐 %d" % w)
+				and frame.end.y - face.end.y > gap + fitted.pixels(80),
+				"装备头像保持原尺寸上限及左上边距，下方留给兵力 %d" % w)
+		_ok(sidebar == [fitted.commands, fitted.level_badge, fitted.resources],
+				"装备和物品页的右侧三框与主菜单同高同位置 %d" % w)
+		_ok(frame.position.y == fitted.commands.position.y and frame.end.y == fitted.commands.end.y
+				and frame.size.x == fitted.overview.size.x and fitted.gear_list.end == frame.end
+				and fitted.gear_list.position.x > face.end.x and fitted.gear_stats.size.y > 0
+				and fitted.inventory_body.position.y == frame.position.y
+				and fitted.inventory_details.end.y == fitted.resources.end.y,
+				"装备列表和指令等高，物品装备页的上下边界都与默认右栏对齐 %d" % w)
 	for count in [1, 2, 3, 7, 10]:
 		var head := FieldMenuLayout.row(ov, 0, count, 16)
 		var tail := FieldMenuLayout.row(ov, count - 1, count, 16)

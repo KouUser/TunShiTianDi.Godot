@@ -51,7 +51,7 @@ static func compose(p) -> void:
 				# 下沿始终用立面，不能拿竖直侧壁截断横向的岩脚。
 				form = 9 if p.at(x - 1, y + 1) in p.CAVE_STONE else 8
 			tile = faces[form] + ((x + y) & 1)
-		elif id in p.CAVE_FLOOR or id in MARSH:
+		elif id in p.CAVE_FLOOR or id in MARSH or WorldVisualRules.is_chest(p.category, id):
 			var north: bool = p.at(x, y - 1) in p.CAVE_STONE
 			var west: bool = p.at(x - 1, y) in p.CAVE_STONE
 			var corner: bool = p.at(x - 1, y - 1) in p.CAVE_STONE
@@ -66,7 +66,7 @@ static func compose(p) -> void:
 		elif id in STAIRS:
 			tile = stair_tile(p, x, y, earth)
 		else:
-			# 机关、已开宝箱等动态格保留原有状态切换。
+			# 机关等特殊格保留原有状态切换。
 			continue
 		p.stamp(x, y, bank, "%02x" % tile)
 	accents(p, bank, earth, moss)

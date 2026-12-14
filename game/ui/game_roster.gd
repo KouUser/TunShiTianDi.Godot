@@ -159,7 +159,7 @@ static func select_roster_reserve(app, reserve_index: int) -> void:
 	if app.roster_operation == RosterOperation.JOIN:
 		var join := func() -> void:
 			var maximum: int = maxi(1, NostalgicOfficer.army_cap(app.database.character(id), app.state.level))
-			if not app.state.withdraw_member(reserve_index, maximum):
+			if not app.state.withdraw_member(reserve_index, maximum, app.database):
 				say_roster(app, 0x05A, id, app.complete_roster_officer)
 				return
 			app.recalculate_strategy_capacity()

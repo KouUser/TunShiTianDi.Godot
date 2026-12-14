@@ -2,9 +2,7 @@ class_name HdTerrain
 extends HdScenery
 ## 使用遮挡、剧情和开箱状态结算后的地块。大地图和多层洞窟只画镜头范围内的起伏。
 
-const CAVE_STONE := [0x04, 0xb8, 0xdb, 0x2c, 0x32, 0x33, 0x4a, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5,
-	0xb6, 0xb9, 0xba, 0xbb, 0xc0, 0xc7, 0xc8, 0xca, 0xcb, 0xd2, 0xd3, 0xdd, 0xde,
-	0xe3, 0xed, 0xee, 0xef, 0xf0, 0xf1, 0xf2]
+const CAVE_STONE := WorldVisualRules.CAVE_STONE
 const CAVE_FLOOR := [0xb7, 0xbc, 0xbd, 0xbe, 0xc4, 0xc5, 0xc6, 0xc9, 0xcc, 0xcd, 0xcf, 0xd1, 0xd6,
 	0xd7, 0xd8, 0xe4, 0xe5, 0xe6]
 
@@ -18,6 +16,10 @@ static func build(category: int, blocks: Dictionary[Vector2i, int],
 		if id == 0:
 			continue
 		var p := Vector2(tile) - base
+		if WorldVisualRules.is_chest(category, id):
+			# 按当前帧的透明轮廓写高度。开盖时仅抬高后沿，前方箱身仍然贴地。
+			relief.strip(Surface.CHEST, Rect2(p, Vector2.ONE), 0.56 if id == 2 else 0.47, 0.32)
+			continue
 		match category:
 			0:
 				relief._land(p, id)
@@ -27,11 +29,9 @@ static func build(category: int, blocks: Dictionary[Vector2i, int],
 				if id in CAVE_STONE:
 					var lip: bool = blocks.get(tile + Vector2i.DOWN, 0) not in CAVE_STONE
 					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.83, 0.11 if lip else 0.83)
-				elif id == 1:
-					relief._prop(p)
 			3:
-				if is_brazier(tile, blocks):
-					relief._prop(p)
+				if id == 0x13 or is_brazier(tile, blocks):
+					relief.strip(Surface.HALL_PROP, Rect2(p, Vector2.ONE), 0.5, 0.07)
 				else:
 					relief._hall(p, id)
 			4:
@@ -74,7 +74,7 @@ func _room(p: Vector2, id: int) -> void:
 		strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.86, 0.45)
 	elif id in [0x04, 0x05, 0x06, 0x07, 0x08, 0x22, 0x23]:
 		strip(Surface.FURNITURE, Rect2(p, Vector2.ONE), 0.55, 0.12)
-	elif id in [0x01, 0x0a, 0x0b, 0x14, 0x15, 0x6c, 0x6d, 0x9e]:
+	elif id in [0x0a, 0x0b, 0x14, 0x15, 0x6c, 0x6d, 0x9e]:
 		_prop(p)
 
 
@@ -92,7 +92,7 @@ func _hall(p: Vector2, id: int) -> void:
 			strip(Surface.PILLAR, Rect2(p, Vector2.ONE), 1.86, 0.98)
 		0x24:
 			strip(Surface.PILLAR, Rect2(p, Vector2.ONE), 0.98, 0.04)
-		0x2c, 0x38, 0x39, 0x3a, 0x13:
+		0x2c, 0x38, 0x39, 0x3a:
 			_prop(p)
 
 
@@ -121,7 +121,7 @@ func _camp(p: Vector2, id: int) -> void:
 			strip(Surface.RAMPART, r, 0.64, 0.06)
 		0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d:
 			strip(Surface.CANVAS, r, 1.0, 0.38)
-		0x01, 0x84, 0x64, 0x61, 0x88, 0x1e:
+		0x84, 0x64, 0x61, 0x88, 0x1e:
 			_prop(p)
 
 

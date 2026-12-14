@@ -2,7 +2,9 @@
 
 横屏左侧用方向盘走路、转向和选择菜单项。手指按住后可以直接滑向另一个方向，移到圆心或抬手即停止。右上 A 键用于开始、确认、对话和调查，右下 B 键用于打开野外菜单和返回。系统返回键也映射为 B。
 
-`game/ui/touch_controls.tscn` 独立于地图、对话、战斗和转场。按键图案在 `assets/ui/touch/`，使用半透明墨色底和细金边，按下时亮起。图案缩至原来的 90%，触摸范围不变。地图和战场延伸到屏幕边缘，菜单和对白留在双手之间。桌面默认隐藏触控层。
+`game/ui/touch_controls.tscn` 独立于地图、对话、战斗和转场。按键图案在 `assets/ui/touch/`，使用半透明墨色底和细金边，按下时亮起。方向键和 A、B 键从系统安全区向内留出手指边距，A 在右上，B 在左下。行军菜单中 B 键淡化，便于阅读资源数值。菜单和对白只避让系统安全区。桌面默认隐藏触控层。
+
+安卓和 Windows 共用项目的手柄输入映射。十字键或左摇杆移动，A 确认，B 打开菜单或返回。连接手柄时自动释放正在按住的触屏按键并隐藏触控层，断开最后一只手柄时恢复。触控预览也会检测电脑上的手柄。
 
 ## 纯 2D 渲染
 
@@ -34,6 +36,8 @@ Windows 和 Android 都使用 `canvas_field.tscn` 和 `canvas_battlefield.tscn`�
 ```powershell
 godot --path . --windowed --resolution 1440x648 --rendering-method gl_compatibility -- --touch-controls --hd2d-tour
 godot --path . --windowed --resolution 1440x648 --rendering-method gl_compatibility -s res://tests/smoke/android_touch_smoke.gd -- --touch-controls
+godot --path . --windowed -s res://tests/smoke/gamepad_smoke.gd
+godot --path . --windowed -s res://tests/smoke/gamepad_smoke.gd -- --touch-controls
 godot --path . --windowed --resolution 1440x648 --rendering-method gl_compatibility -s res://tests/smoke/hd2d_smoke.gd -- --touch-controls
 godot --path . --windowed --resolution 2340x1080 --rendering-method gl_compatibility -s res://tests/smoke/hd2d_scroll_smoke.gd -- --touch-controls
 ```
