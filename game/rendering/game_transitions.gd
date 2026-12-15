@@ -27,7 +27,7 @@ class VisualStage extends RefCounted:
 
 static func transition_snapshot(app, stage) -> VisualSnapshot:
 	return app.visual_after if stage.after else (
-		app.visual_background if stage.encounter_frame >= 30 else app.visual_before)
+		app.visual_background if stage.encounter_frame >= TransitionRules.ENCOUNTER_WIPE_START_FRAME else app.visual_before)
 
 
 static func frozen_field_visible(app) -> bool:
@@ -138,7 +138,8 @@ static func capture_field_actors_with_third(app, window, additional_window, thir
 	return result
 
 
-static func begin_visual_transition(app, stages: Array, completed: Callable, background_snapshot: bool = false) -> void:
+static func begin_visual_transition(app, stages: Array, completed: Callable,
+		background_snapshot := false, initial: VisualSnapshot = null) -> void:
 	if app.mode == ScreenMode.TRANSITION:
 		push_error("A native visual transition is already running.")
 		return
@@ -151,7 +152,7 @@ static func begin_visual_transition(app, stages: Array, completed: Callable, bac
 	app.redraw_after_background = null
 	app.redraw_before_actors = null
 	app.redraw_after_actors = null
-	app.visual_before = capture_visual(app, app.mode, true, _has_sima_white(stages))
+	app.visual_before = initial if initial != null else capture_visual(app, app.mode, true, _has_sima_white(stages))
 	app.visual_after = app.visual_before
 	if redraw:
 		var window = app.dialogue.actor_window_bounds if (app.mode == ScreenMode.DIALOGUE and app.dialogue != null) else null
@@ -340,22 +341,56 @@ static func start_rest_transition(app, recover: Callable, completed: Callable) -
 	begin_visual_transition(app, stages, completed)
 
 
+## 剧情有叠加窗口，或独立地图尚未就绪时，仍需完整的场景快照。
+static func _freeze_field(app: GameApplication) -> VisualSnapshot:
+	if app.mode != ScreenMode.WORLD or not app.uses_extended_world() \
+			or app.world_scene.hd_field == null or app.world_scene.backdrop == null:
+		return null
+	if app.is_bohai_bridge_ui_visible() or app.is_guan_zhang_ui_visible() \
+			or app.is_zhou_cang_ui_visible() or app.is_kong_ming_ui_visible() \
+			or app.is_field_quake_ui_visible() or app.is_flood_ui_visible() \
+			or app.source_npc_motion_keeps_windows or app.is_field_talk_ui_visible():
+		return null
+	var source := VisualSnapshot.new()
+	source.width = wide_canvas_width(app)
+	source.world_art = true
+	source.frame = SceneCapture.new(app, source.width)
+	source.frame.freeze_world(app)
+	return source
+
+
 static func start_encounter_transition(app, initialize_battle: Callable, opening: Callable, skip_effect: bool, fixed_battle: bool) -> void:
 	app.transition_music_held = true
 	app.transition_music = app.audio_player.current_music
 	var stages: Array = []
+	var field := _freeze_field(app) if not skip_effect else null
 	if not skip_effect:
 		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.ENCOUNTER_TRANSITION))
 		for frame in TransitionRules.ENCOUNTER_FRAMES:
 			var encounter_stage := VisualStage.new()
 			encounter_stage.encounter_frame = frame
+			if field != null and frame == TransitionRules.ENCOUNTER_WIPE_START_FRAME:
+				encounter_stage.enter = func() -> void:
+					app.visual_background.frame.hide_party(app.world_scene)
 			stages.append(encounter_stage)
+		if not fixed_battle and field != null:
+			# 利用首次闪黑装配节点。战斗数据、乱数和音乐仍到擦除结束才切换。
+			stages[2].enter = func() -> void:
+				var destination := VisualSnapshot.new()
+				destination.width = app.visual_before.width
+				destination.frame = SceneCapture.new(app, destination.width)
+				destination.frame.prepare_encounter()
+				app.visual_after = destination
 	var black_stage := VisualStage.new()
 	black_stage.frames = 18 if fixed_battle else 39
 	black_stage.black = true
 	black_stage.enter = func() -> void:
 		initialize_battle.call()
-		capture_transition_destination(app, ScreenMode.BATTLE)
+		if not fixed_battle:
+			if field == null:
+				capture_transition_destination(app, ScreenMode.BATTLE)
+			else:
+				app.visual_after.frame.render_game(app, false)
 		app.transition_music = app.battle_music_for_presentation()
 	stages.append(black_stage)
 	if not fixed_battle:
@@ -363,7 +398,7 @@ static func start_encounter_transition(app, initialize_battle: Callable, opening
 	var finish_battle := func() -> void:
 		app.mode = ScreenMode.BATTLE
 		opening.call()
-	begin_visual_transition(app, stages, finish_battle, not skip_effect)
+	begin_visual_transition(app, stages, finish_battle, not skip_effect and field == null, field)
 
 
 static func start_battle_army_reveal(app, completed: Callable) -> void:
@@ -388,8 +423,7 @@ static func start_battle_return_transition(app, completed: Callable) -> void:
 	var black_stage := VisualStage.new()
 	black_stage.frames = TransitionRules.BATTLE_RETURN_BLACK_FRAMES
 	black_stage.black = true
-	black_stage.enter = func() -> void:
-		capture_transition_destination(app, ScreenMode.WORLD)
 	stages.append(black_stage)
 	add_screen_fade(app, stages, false, true, 3)
-	begin_visual_transition(app, stages, completed)
+	# 黑场期间地图没有变化，淡入直接显示同一份画面。
+	begin_visual_transition(app, stages, completed, false, _freeze_field(app))

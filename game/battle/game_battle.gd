@@ -1,15 +1,6 @@
 extends RefCounted
 class_name GameBattle
-
-const M_DIALOGUE := "res://game/ui/game_dialogue.gd"
-const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
-const M_FIELD_TALK := "res://game/ui/game_field_talk.gd"
-const M_FIELD_MARCH := "res://game/world/game_field_march.gd"
-const M_LU_BU := "res://game/story/game_lu_bu_departure.gd"
-const M_YUAN_SHANG := "res://game/story/game_yuan_shang17.gd"
-const M_BATTLE_SURRENDER := "res://game/battle/game_battle_surrender.gd"
-const M_SPECIAL_BATTLES := "res://game/battle/game_special_battles.gd"
-const M_CONTROLLER := "res://game/battle/battle_controller.gd"
+## 衔接野外遇敌、剧情战斗和结算。随机抽选的状态在未开战时也要写回。
 
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
@@ -29,7 +20,6 @@ static func build_allies(app) -> Array:
 	return allies
 
 
-## ≤4 走 CreateTroop（ref 种子），>4 走 FromCharacter(enemy=true)。
 ## 每行八场，按战斗编号而非玩家历练确定守军等级。最后一行为剧情战。
 const GARRISON_LEVELS := [
 	 3,  5,  7, 10,  3, 10, 11, 12,  # 00 黄巾、华雄
@@ -53,13 +43,13 @@ static func start_fixed_battle(app, id: int) -> void:
 			break
 	if record == null:
 		push_warning("Missing battle " + str(id))
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 		return
 	resolve_chapter(app)
 	var enemies := build_garrison(app, record)
 	if enemies.is_empty():
 		push_warning("Empty scripted battle " + str(id))
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 		return
 	begin_battle(app, enemies, id)
 
@@ -153,16 +143,14 @@ static func try_random_encounter(app, behavior: int) -> void:
 
 
 static func begin_battle(app, enemies: Array, id: int) -> void:
-	load(M_FIELD_TALK).cancel_special_battle_for_story_battle(app)
+	GameFieldTalk.cancel_special_battle_for_story_battle(app)
 	var skip: bool = TransitionRules.skip_encounter_for_continuation(app.chained_battle_source, id)
 	app.chained_battle_source = -1
 	var initialize_battle := func() -> void: GameBattle.initialize_battle(app, enemies, id)
 	var opening := func() -> void: show_battle_opening(app)
-	load(M_TRANSITIONS).start_encounter_transition(app, initialize_battle, opening, skip, id >= 0)
+	GameTransitions.start_encounter_transition(app, initialize_battle, opening, skip, id >= 0)
 
 
-## 读 FixedBattleId 的先后无关（GDScript 逐字段赋值同序），Terrain/FormationLevel
-## 全部按源值。
 static func initialize_battle(app, enemies: Array, id: int) -> void:
 	# 9D3C/B851 command entry refreshes usable TP after B582, which
 	# deliberately leaves the old current/spent counters untouched.
@@ -214,11 +202,7 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 	app.menu = null
 	app.dialogue = null
 	app.mode = ScreenMode.BATTLE
-	var controller_script = load(M_CONTROLLER)
-	if controller_script == null:
-		push_error("RT 跨批目标未落地: battle/original_battle_controller.gd（BT3B）。")
-		return
-	app.battle_controller = controller_script.new(app.database, app.art, battle,
+	app.battle_controller = BattleController.new(app.database, app.art, battle,
 			func(result) -> void: commit_battle_state(app, result),
 			func(outcome) -> void: complete_battle(app, outcome),
 			func() -> bool:
@@ -243,7 +227,7 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 	controller.presentation.hide_army = id >= 0
 	# 0x3D 司马懿兵变 / 0x4E 反计：开场音乐由特殊仗分部持留。
 	if id == 0x3D or id == 0x4E:
-		load(M_SPECIAL_BATTLES).hold_sima_opening_music(app)
+		GameSpecialBattles.hold_sima_opening_music(app)
 
 
 static func configure_enemy_battle(app, fixed_id: int, enemies: Array) -> void:
@@ -308,10 +292,10 @@ static func show_battle_opening(app) -> void:
 				app.sima_script_active = true
 				var sima_finished := func() -> void:
 					if app.battle_id == 0x4E:
-						load(M_SPECIAL_BATTLES).start_sima_retry_input(app, next_appearance)
+						GameSpecialBattles.start_sima_retry_input(app, next_appearance)
 					else:
-						load(M_SPECIAL_BATTLES).reveal_sima_battle_army(app, next_appearance)
-				load(M_SPECIAL_BATTLES).show_sima_text(app, taunt, app.battle.enemies[0].id, 1,
+						GameSpecialBattles.reveal_sima_battle_army(app, next_appearance)
+				GameSpecialBattles.show_sima_text(app, taunt, app.battle.enemies[0].id, 1,
 						1 if app.battle_id == 0x4E else 3, sima_finished)
 				return
 			var context := RomTextContext.new()
@@ -321,14 +305,14 @@ static func show_battle_opening(app) -> void:
 			context.secondary_id = app.state.formation[0]
 			var reveal := func() -> void:
 				var reveal_army := func() -> void:
-					load(M_TRANSITIONS).start_battle_army_reveal(app, next_appearance)
-				if not load(M_LU_BU).try_start_original_lu_bu_departure(app, reveal_army):
+					GameTransitions.start_battle_army_reveal(app, next_appearance)
+				if not GameLuBuDeparture.try_start_original_lu_bu_departure(app, reveal_army):
 					reveal_army.call()
 			show_reference_battle_text(app, taunt, context,
 					BattleOpeningRules.taunt_speaker(app.battle_id, app.battle.enemies[0].id),
 					1, DialogueWait.FRESH_FIELD_BUTTON, reveal)
 		else:
-			load(M_TRANSITIONS).start_battle_army_reveal(app, next_appearance)
+			GameTransitions.start_battle_army_reveal(app, next_appearance)
 	else:
 		next_appearance.call()
 
@@ -412,7 +396,7 @@ static func complete_battle(app, outcome: int) -> void:
 		# A1CD branches before A34F/B026 and generic rewards. This is
 		# Cao Pi's first army; Sima Yi's coup is a separate scripted loss.
 		if app.battle_id == 0x3D:
-			load(M_SPECIAL_BATTLES).start_sima_betrayal(app)
+			GameSpecialBattles.start_sima_betrayal(app)
 			return
 		if app.battle_id >= 0 and not app.state.defeated_battles.has(app.battle_id):
 			app.state.defeated_battles.append(app.battle_id)
@@ -443,16 +427,16 @@ static func complete_battle(app, outcome: int) -> void:
 				# Keep this army visible until its story returns and
 				# the existing StartBattle action initializes the next.
 				app.chained_battle_source = completed_id
-				load(M_DIALOGUE).prepend_actions(app, fixed_story)
+				GameDialogue.prepend_actions(app, fixed_story)
 				app.pump_actions()
 				return
 			if completed_id == 0x48:
 				# A386 branches to A548 battle cleanup after Yuan Shao lets us pass.
 				# Its presentation remains separate from generic loot.
-				load(M_DIALOGUE).run_story_actions_then(app, fixed_story,
+				GameDialogue.run_story_actions_then(app, fixed_story,
 						func() -> void: finish_battle_presentation(app))
 				return
-			load(M_DIALOGUE).run_story_actions_then(app, fixed_story,
+			GameDialogue.run_story_actions_then(app, fixed_story,
 					func() -> void: show_ordinary_battle_victory(app))
 			return
 		show_ordinary_battle_victory(app)
@@ -466,13 +450,13 @@ static func complete_battle(app, outcome: int) -> void:
 		app.battle = null
 		app.battle_controller = null
 		app.battle_menu_active = false
-		load(M_SPECIAL_BATTLES).cancel_special_battle(app)
+		GameSpecialBattles.cancel_special_battle(app)
 		app.speaker_id = -1
 		app.talking_npc_local_x = null
 		app.world_actors.enter_scene(app.state, app.campaign)  # A548/F8DC, without E495.
-		load(M_TRANSITIONS).start_battle_return_transition(app, app.return_to_world)
+		GameTransitions.start_battle_return_transition(app, app.return_to_world)
 		return
-	load(M_YUAN_SHANG).cancel_yuan_shang_scene(app)
+	GameYuanShang17.cancel_yuan_shang_scene(app)
 	app.audio_player.jingle(SoundRules.DEFEAT_MUSIC)
 	var defeat_context := RomTextContext.new()
 	defeat_context.target_id = app.battle.enemies[0].id
@@ -489,7 +473,7 @@ static func show_ordinary_battle_victory(app) -> void:
 	var victory: String = app.format_rom_text(app.database.dialogue(0x3B), victory_context)
 	var celebrate := func() -> void:
 		app.battle_controller.play_victory_celebration(func() -> void: show_battle_rewards(app))
-	load(M_BATTLE_SURRENDER).show_source_aftermath_message(app, victory, celebrate, false, 0x3B)
+	GameBattleSurrender.show_source_aftermath_message(app, victory, celebrate, false, 0x3B)
 
 
 ## 每战只结算一次，显示资源和装备后再进入升级、受降。
@@ -529,10 +513,10 @@ static func show_battle_rewards(app) -> void:
 		messages.append(loot_message)
 	var finish_rewards := func() -> void:
 		app.run_level_ups(func() -> void:
-			load(M_BATTLE_SURRENDER).begin_battle_surrender(app))
+			GameBattleSurrender.begin_battle_surrender(app))
 	var after_reward := func() -> void:
 		show_loot_messages(app, messages, finish_rewards)
-	load(M_BATTLE_SURRENDER).show_source_aftermath_message(app, reward, after_reward, false,
+	GameBattleSurrender.show_source_aftermath_message(app, reward, after_reward, false,
 			0x3D if app.battle_id >= 0 else 0x3E)
 
 
@@ -541,7 +525,7 @@ static func show_loot_messages(app, messages: Array[String], completed: Callable
 		completed.call()
 		return
 	var text: String = messages.pop_front()
-	load(M_BATTLE_SURRENDER).show_source_aftermath_message(app, text, func():
+	GameBattleSurrender.show_source_aftermath_message(app, text, func():
 		show_loot_messages(app, messages, completed))
 
 
@@ -568,22 +552,22 @@ static func finish_battle_presentation(app) -> void:
 	app.battle_menu_active = false
 	app.world_actors.enter_scene(app.state, app.campaign)  # A548 leaves the three party positions intact.
 	if app.yuan_shang_return_requested:
-		load(M_YUAN_SHANG).start_yuan_shang_battle_return(app)
+		GameYuanShang17.start_yuan_shang_battle_return(app)
 		return
 	# A scripted caller owns its own positioning/return (e.g. E8D9).
 	# Ordinary 9B72/CF19 returns through CF1F exactly once.
 	if app.story_queue.size() == 0 and not app.story_actions_completed.is_valid() and not app.ending_active:
-		load(M_TRANSITIONS).start_battle_return_transition(app, app.pump_actions)
+		GameTransitions.start_battle_return_transition(app, app.pump_actions)
 	else:
 		app.pump_actions()
 
 
 static func update_battle(app, confirm: bool, cancel: bool) -> void:
-	if load(M_LU_BU).update_original_lu_bu_departure(app):
+	if GameLuBuDeparture.update_original_lu_bu_departure(app):
 		return
 	if app.battle_defeat_key_wait:
 		if (app.fresh_dialogue_buttons & DialogueWaitRulesScript.FIELD_MASK) != 0:
-			load(M_FIELD_MARCH).start_field_defeat_recovery(app)
+			GameFieldMarch.start_field_defeat_recovery(app)
 		return
 	if app.battle_controller != null:
 		app.battle_controller.tick_with_source_buttons(app.frame_elapsed, app.read_direction(true),

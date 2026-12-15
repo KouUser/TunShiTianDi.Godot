@@ -23,6 +23,7 @@ const TERRAIN_NAMES: Array[String] = [
 	"Plains", "Hills", "Forest", "Water", "MountainPass", "City", "FortifiedCamp", "Cave"]
 
 static var panoramas = []
+static var _textures: Dictionary[int, Texture2D] = {}
 
 static func select(database: RomDatabase, state, battle_id: int, category: int, terrain: int) -> int:
 	# This battle is explicitly the pirate encounter, even when
@@ -114,13 +115,16 @@ static func _brightness(terrain: int) -> float:
 static func draw(screen, terrain: int) -> void:
 	if terrain == BackdropTerrain.NONE:
 		return
-	var panorama: PixelImage = BattleBackdrop.panorama(terrain)
-	if panorama == null:
-		return
 	if screen is UiScene and screen.battle_scene != null and screen.battle_scene.is_inside_tree() \
 			and DisplayServer.get_name() != "headless":
-		var padding := GameDisplay.art_padding(screen.canvas_width, screen.ratio)
-		screen.battle_scene.show_panorama(terrain, panorama.source_texture, screen.canvas_width, padding, screen.next_order())
+		# 原生战场只采样导入的纹理，避免首次遇敌时同步回读并拆解整张图的像素。
+		var texture := _panorama_texture(terrain)
+		if texture != null:
+			var padding := GameDisplay.art_padding(screen.canvas_width, screen.ratio)
+			screen.battle_scene.show_panorama(terrain, texture, screen.canvas_width, padding, screen.next_order())
+		return
+	var panorama := BattleBackdrop.panorama(terrain)
+	if panorama == null:
 		return
 	var previous_layer: String = screen.draw_layer
 	screen.draw_layer = DRAW_LAYER
@@ -148,6 +152,19 @@ static func draw(screen, terrain: int) -> void:
 				dst_x, y, mirror, tint)
 		x += width
 	screen.draw_layer = previous_layer
+
+static func _panorama_texture(terrain: int) -> Texture2D:
+	if not _textures.has(terrain):
+		var path := PANORAMA_FOLDER + TERRAIN_NAMES[terrain] + ".png"
+		var texture := ResourceLoader.load(path) as Texture2D if ResourceLoader.exists(path) else null
+		if texture == null or texture.get_size() != Vector2(PANORAMA_WIDTH, PANORAMA_HEIGHT):
+			var decoded := panorama(terrain)
+			if decoded == null:
+				return null
+			texture = decoded.source_texture
+		_textures[terrain] = texture
+	return _textures[terrain]
+
 
 static func panorama(terrain: int) -> PixelImage:
 	var index: int = terrain
