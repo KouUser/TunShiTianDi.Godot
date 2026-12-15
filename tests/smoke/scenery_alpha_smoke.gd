@@ -59,8 +59,14 @@ func _check_torches(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pa
 				continue
 			var size := Vector2i(int(page.width), int(page.height))
 			var ids := blocks.slice(int(page.offset), int(page.offset) + size.x * size.y)
-			for cell in HdLighting.torch_positions(ids, size):
-				totals[int(ids.has(0xd6))] += 1
+			var positions := HdLighting.torch_positions(ids, size)
+			if int(place) == 74:
+				# 扩展洞窟单独校验，原有洞窟少一处也必须报错。
+				_expect(positions == [Vector2i(23, 17), Vector2i(26, 38), Vector2i(18, 42),
+						Vector2i(10, 43), Vector2i(18, 69)], "torch positions " + page.image)
+			else:
+				totals[int(ids.has(0xd6))] += positions.size()
+			for cell in positions:
 				var flame := pattern.get_cell_atlas_coords(cell) * T
 				var stand := pattern.get_cell_atlas_coords(cell + Vector2i.DOWN) * T
 				var floor_pos := pattern.get_cell_atlas_coords(cell + Vector2i.LEFT) * T
@@ -74,7 +80,7 @@ func _check_torches(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pa
 						stand + Vector2i(2, 7), stand + Vector2i(13, 7)]:
 					_expect(atlas.get_pixelv(p + shift).a8 == 255 and body.get_pixelv(p) != Color.BLACK,
 							"torch spark, rim or stand missing " + tag)
-	print("Cave torches: ", totals.x, " rock, ", totals.y, " earth")
+	print("Base cave torches: ", totals.x, " rock, ", totals.y, " earth")
 	_expect(totals == Vector2i(85, 20), "missing cave torches")
 
 

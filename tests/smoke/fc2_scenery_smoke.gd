@@ -62,7 +62,7 @@ func _initialize() -> void:
 	for key in catalog:
 		var pages: Array = catalog[key]
 		var category := int(pages[0].image[0])
-		if key == "0":
+		if key == "0" or (category == 0 and pages.size() > 1):
 			# 从图页各自的坐标重组世界。以整幅连续绘制的山脊、河岸为基准，逐像素检查所有切页。
 			var area := bounds(pages[0])
 			for page in pages:
@@ -74,19 +74,20 @@ func _initialize() -> void:
 				for i in box.get_area():
 					var p := box.position - area.position + Vector2i(i % box.size.x, i / box.size.x)
 					ids[p.y * area.size.x + p.x] = blocks[int(page.offset) + i]
-			var world := painter.compose(0, category, area.size, ids, atlases[category])
+			var world := painter.compose(int(key), category, area.size, ids, atlases[category])
 			check_connections(world, ids, area.size.x, category)
-			# 雪地林腹应当保留双株图案，不能再叠加单株树冠。
-			var pine := painter.motif(0, "0e").duplicate() as Image
-			Painter.Terrain.replace_grass(pine, atlases[0].get_region(Rect2i(64, 80, 16, 16)))
-			var forest := Rect2i((Vector2i(257, 111) - area.position) * 16, Vector2i(16, 16))
-			if world.get_region(forest).get_data() != pine.get_data():
-				printerr("Snow pine interior overwritten")
-				errors += 1
+			if key == "0":
+				# 雪地林腹应当保留双株图案，不能再叠加单株树冠。
+				var pine := painter.motif(0, "0e").duplicate() as Image
+				Painter.Terrain.replace_grass(pine, atlases[0].get_region(Rect2i(64, 80, 16, 16)))
+				var forest := Rect2i((Vector2i(257, 111) - area.position) * 16, Vector2i(16, 16))
+				if world.get_region(forest).get_data() != pine.get_data():
+					printerr("Snow pine interior overwritten")
+					errors += 1
 			check_hills(world, ids, area.size.x)
 			# 大地图跨页取邻色，必须整幅上色后再按页切开比较。
 			var painted := world.duplicate() as Image
-			colors.paint(painted, 0, category, ids)
+			colors.paint(painted, int(key), category, ids)
 			for page in pages:
 				var box := bounds(page)
 				var cut := Rect2i((box.position - area.position) * 16, box.size * 16)
@@ -116,7 +117,11 @@ func _initialize() -> void:
 	if camp_trees == 0:
 		errors += 1
 	print("Outposts: ", main_tents, " open, ", small_tents, " closed, ", watchtowers, " towers. Cave pages: ", cave_pages, ", cliff edges: ", rock_feet, ", reserved town edges: ", reserved_cells)
-	if main_tents != 32 or small_tents != 79 or watchtowers != 17 or cave_pages != 45 or rock_feet == 0:
+	if catalog.has("74") != catalog.has("75"):
+		printerr("The additional cave and world map must be present together")
+		errors += 1
+	var expected_caves := 46 if catalog.has("74") else 45
+	if main_tents != 32 or small_tents != 79 or watchtowers != 17 or cave_pages != expected_caves or rock_feet == 0:
 		errors += 1
 	print("Cave stairs: ", wall_stairs, " against rock, ", open_shafts, " in open passages")
 	if wall_stairs != 114 or open_shafts != 6:
