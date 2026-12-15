@@ -14,6 +14,7 @@ static var _masks: Dictionary[Vector2i, Image] = {}
 @onready var lit_surface: Sprite2D = $LitSurface
 @onready var petals: MultiMeshInstance2D = $Petals
 @onready var contact_template: ColorRect = $Foot
+@onready var contact_material: ShaderMaterial = contact_template.material
 var _shadows: Array[ColorRect] = []
 var _tiles: Dictionary[Vector2i, Vector2i] = {}
 var _town: Dictionary[Vector2i, Image] = {}
@@ -82,10 +83,23 @@ func build_relief(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], base:
 				_relief.blit_rect_mask(_town[cell], _mask(_tiles[cell]), Rect2i(0, 0, TILE, TILE), dest)
 	else:
 		HdTerrain.build(2 if layout.place_id == 17 else layout.category, blocks, _tiles, base, _paint_strip)
+		if layout.category == 2 or layout.place_id == 17:
+			# 与火光共用缓存坐标。只让盆沿和铁架投影，火星和两脚之间仍透光。
+			for page in layout.pages:
+				if not page.bounds.intersects(_area):
+					continue
+				for tile in HdLighting.torch_cells(page):
+					if not _tiles.has(tile) and not _tiles.has(tile + Vector2i.DOWN):
+						continue
+					var start := Vector2(tile) - base + Vector2(0, 0.5)
+					_paint_strip(HdScenery.Surface.FURNITURE, Rect2(start, Vector2(1, 1.0625)), 0.67, 0.04)
 	if _height_map == null or _height_map.get_size() != Vector2(_area.size * TILE):
 		_height_map = ImageTexture.create_from_image(_relief)
 		material.set_shader_parameter("relief", _height_map)
 		focus.set_shader_parameter("relief", _height_map)
+		contact_material.set_shader_parameter("relief", _height_map)
+		contact_material.set_shader_parameter("detail", float(DETAIL))
+		contact_material.set_shader_parameter("clip_to_ground", true)
 	else:
 		_height_map.update(_relief)
 
@@ -139,6 +153,7 @@ func scatter(points: PackedVector2Array) -> void:
 
 func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: float) -> void:
 	lit_surface.position = (origin.floor() - origin) * DETAIL
+	contact_material.set_shader_parameter("ground_origin", origin - Vector2(_area.position * TILE))
 	var root: Node2D = $Actors
 	root.scale = Vector2.ONE * DETAIL
 	root.position = -origin * DETAIL
@@ -148,7 +163,7 @@ func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: f
 		petals.material.set_shader_parameter("seconds", clock)
 	var count := 0
 	for actor in actors:
-		if actor.visible:
+		if actor.visible and actor.casts_ground_shadow:
 			contact(count, actor.position - origin + Vector2(0, 7.5), false)
 			count += 1
 	hide_unused(count)
@@ -157,6 +172,7 @@ func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: f
 func contact(index: int, point: Vector2, fallen: bool) -> void:
 	if index == _shadows.size():
 		var shadow := contact_template.duplicate() as ColorRect
+		shadow.material = contact_material
 		add_child(shadow)
 		_shadows.append(shadow)
 	var node := _shadows[index]

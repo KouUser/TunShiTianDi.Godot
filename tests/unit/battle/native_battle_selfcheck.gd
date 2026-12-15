@@ -154,6 +154,39 @@ func _check_target_hand(app: GameApplication, view: BattleView) -> void:
 		_ok(found, "target hand follows actor scale and faces side %d" % side)
 
 
+func _check_hit_numbers(app: GameApplication, view: BattleView, engine: BattleEngine) -> void:
+	var state := BattleViewState.new()
+	state.backdrop = BattleBackdrop.BackdropTerrain.PLAINS
+	state.phase = BattlePhase.FIELD
+	var ui := app.ui_scene
+	var scene := app.battle_scene
+	var left := scene.unit(0, 0).hit_number
+	var right := scene.unit(1, 0).hit_number
+	view.show_hit_number(state, 0, 0, -125)
+	view.show_hit_number(state, 1, 0, 320)
+	var y := 0.0
+	for frame in [0, 8, 16, 40]:
+		for hit in state.hit_numbers:
+			hit.age = float(frame)
+		state.advance_hit_numbers(0)
+		ui.begin(428, &"BattleHud", scene)
+		view.draw(ui, engine, state)
+		ui.finish()
+		if frame == 0:
+			y = left.position.y
+			_ok(left.visible and left.text == "+125" and left.modulate.g > left.modulate.r, "兵力恢复为绿色正数")
+			_ok(right.visible and right.text == "320" and right.modulate.r > right.modulate.g, "损兵为红色")
+			_ok(left.position.x > scene.unit(0, 0).body.position.x and
+				right.position.x + right.size.x * right.scale.x < scene.unit(1, 0).body.position.x,
+				"两军飘字分别位于面朝方向")
+		elif frame == 8:
+			_ok(left.position.y < y and right.position.y == left.position.y, "同时起跳")
+		elif frame == 16:
+			_ok(left.position.y == y, "回落")
+		else:
+			_ok(not left.visible and not right.visible and state.hit_numbers.is_empty(), "数字消失")
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -247,6 +280,7 @@ func _run() -> void:
 	for pixel in [false, true]:
 		GameplaySettings.settings.pixel_font = pixel
 		_check_full_ranks(app, view)
+		_check_hit_numbers(app, view, engine)
 	_check_target_hand(app, view)
 	# 两侧兵力条只绘制原分格，不在填充区域外围铺黑底。
 	for side in 2:

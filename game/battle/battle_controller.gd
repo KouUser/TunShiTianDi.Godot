@@ -48,7 +48,6 @@ var yes_no_last_cursor: int = 0
 var retained_yes_no_cursor: int = 0
 var yes_no_accumulator: float = 0.0
 var impact_applied: bool = false
-var continued_tactic: bool = false
 var automatic_message: bool = false
 var scripted_message: bool = false
 var script_wait_for_confirmation: bool = false
@@ -74,6 +73,7 @@ var total_attack_return_frames: int = 0
 var formation_move_time: float = 0.0
 var gate_handoff_time: float = 0.0
 var _text_speed_raw: int = TextSpeedRules.DEFAULT_RAW
+var instant_text := false
 
 
 var text_speed_raw: int:
@@ -196,6 +196,8 @@ func tick(delta_time: float, direction: int, confirm: bool, cancel: bool, confir
 
 func tick_with_source_buttons(delta_time: float, direction: int, confirm: bool, cancel: bool,
 		confirm_held: bool, fresh_buttons: int, held_source_buttons: int = -1) -> void:
+	# 总攻会推进多个动作帧，飘字仍按实际显示时间跳动。
+	state.advance_hit_numbers(delta_time)
 	# Existing callers cannot distinguish a held hardwareSTART from
 	# their confirm alias. The runtime uses the explicit raw overload.
 	if held_source_buttons < 0:
@@ -213,6 +215,7 @@ func tick_with_source_buttons(delta_time: float, direction: int, confirm: bool, 
 
 func _total_attack_in_motion() -> bool:
 	return auto_attack and not yes_no and not source_message_wait and source_notice_hold_frames == 0 \
+		and state.group_cast == null \
 		and (state.phase == BattlePhase.ACTION or state.phase == BattlePhase.FIELD)
 
 
@@ -228,6 +231,9 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 	if auto_attack:
 		total_attack_walk_time = fmod(total_attack_walk_time + maxf(0.0, delta_time) * 60.0, 16.0)
 		state.animation_frame = int(total_attack_walk_time)
+	if instant_text and state.phase == BattlePhase.MESSAGE:
+		held_source_buttons &= fresh_buttons
+		confirm_held = confirm
 	if tick_source_message_wait(delta_time, held_source_buttons):
 		return
 	if source_notice_hold_frames > 0:
@@ -299,6 +305,7 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 			continue_message()
 		elif scripted_message and message_pages.size() == 0 \
 				and state.revealed_characters >= state.message.length() \
+				and (not instant_text or script_wait_for_confirmation or text_time >= automatic_message_duration) \
 				and (not script_wait_for_confirmation or script_accept_held_confirmation and confirm_held):
 			continue_message()
 		elif automatic_message and state.revealed_characters >= state.message.length() \
@@ -307,23 +314,8 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 		return
 	if state.phase == BattlePhase.FORMATION_GATE:
 		text_time += maxf(0.0, delta_time)
-		var gate_frame: int = int(text_time * 60.0 + 0.001)
-		var tiles: int = state.message.length() * 2
-		var tile_frames: int = _text_speed_raw + 1
-		state.gate_prompt_frame = gate_frame
-		var gate_tiles: int = 0
-		if gate_frame >= 8:
-			@warning_ignore("integer_division")
-			gate_tiles = mini(tiles, 1 + (gate_frame - 8) / tile_frames)
-		state.gate_prompt_tiles = gate_tiles
-		var gate_revealed: int
-		@warning_ignore("integer_division")
-		gate_revealed = (state.gate_prompt_tiles + 1) / 2
-		if gate_revealed > state.revealed_characters:
-			if text_glyph_revealed != null:
-				text_glyph_revealed.call()
-		state.revealed_characters = gate_revealed
-		state.gate_cursor_ready = gate_frame >= 7 + tiles * tile_frames
+		if not state.gate_cursor_ready:
+			_update_gate_prompt(int(text_time * 60.0 + 0.001))
 		if not state.gate_cursor_ready:
 			return
 		if direction == 0 or direction == 2:
@@ -372,6 +364,11 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 			return
 		var weapon_frames: int = state.attack_weapon_frames
 		var previous_action_time: float = action_time
+		if state.group_cast != null:
+			# 长按确认也保持群体施计的间距，音效与画面共用同一时钟。
+			action_time += delta_time
+			_tick_group_cast(state.group_cast)
+			return
 		action_time += delta_time * (2.0 if (confirm_held and not auto_attack and weapon_frames == 0) else 1.0)
 		var physical_attack: bool = state.action != null and state.action.kind == BattleTypes.BattleActionKind.ATTACK
 		var tactic = null
@@ -822,10 +819,23 @@ func confirm_battle_formation(id: int) -> void:
 	state.speaker_id = engine.allies[actor].id
 	state.message_side = 0
 	state.revealed_characters = 0
-	state.gate_prompt_frame = 0
-	state.gate_prompt_tiles = 0
-	state.gate_cursor_ready = false
+	_update_gate_prompt(0)
 	text_time = 0.0
+
+
+func _update_gate_prompt(frame: int) -> void:
+	var tiles: int = state.message.length() * 2
+	var tile_frames := _text_speed_raw + 1
+	var ready_at := 7 + tiles * tile_frames
+	state.gate_prompt_frame = ready_at if instant_text else frame
+	state.gate_cursor_ready = state.gate_prompt_frame >= ready_at
+	@warning_ignore("integer_division")
+	state.gate_prompt_tiles = 0 if state.gate_prompt_frame < 8 else mini(tiles,
+			1 + (state.gate_prompt_frame - 8) / tile_frames)
+	var revealed: int = (state.gate_prompt_tiles + 1) >> 1
+	if not instant_text and revealed > state.revealed_characters and text_glyph_revealed != null:
+		text_glyph_revealed.call()
+	state.revealed_characters = revealed
 
 
 func queue_battle_formation(id: int, gate: int) -> void:
@@ -948,6 +958,7 @@ func begin_result(result) -> void:
 
 
 func next_event() -> void:
+	state.group_cast = null
 	state.hold_attack_position = false
 	state.attack_return_frame = -1
 	state.formation_lead_frame = -1
@@ -970,11 +981,13 @@ func next_event() -> void:
 		else:
 			begin_commands()
 		return
-	var previous = state.action
-	state.action = events.pop_front()
+	if events[0].group_event_count > 0:
+		state.group_cast = BattleTacticEffects.GroupCast.new(events, database)
+		state.action = state.group_cast.targets[0]
+	else:
+		state.action = events.pop_front()
 	state.retain_command_menu = false
-	continued_tactic = same_tactic_cast(previous, state.action)
-	state.hold_attack_position = (continued_tactic or state.action.continues_strike) and not auto_attack
+	state.hold_attack_position = state.action.continues_strike and not auto_attack
 	show_formation_event(state.action)
 	if state.action.kind == BattleTypes.BattleActionKind.NOTICE:
 		if state.action.has_target_life:
@@ -996,7 +1009,7 @@ func next_event() -> void:
 		state.message = ""
 		return
 	if not auto_attack:
-		if state.action.continues_strike or (continued_tactic and action_tactic_with_visual() != null):
+		if state.action.continues_strike:
 			state.message = ""
 			begin_action()
 			return
@@ -1009,6 +1022,9 @@ func next_event() -> void:
 			var dialogue = database.dialogue(declaration_id)
 			var declaration = dialogue.text if dialogue != null else "<F5>的攻击"
 			show_automatic_message(strip(declaration.replace("<F5>", speaker.name if speaker != null else "")),
+				speaker.id if speaker != null else -1, state.action.side, begin_action)
+		elif state.group_cast != null:
+			show_automatic_message("使用了" + database.tactic(state.action.data_id).name,
 				speaker.id if speaker != null else -1, state.action.side, begin_action)
 		elif action_tactic_with_visual() != null:
 			var tactic = action_tactic_with_visual()
@@ -1056,24 +1072,38 @@ func begin_action() -> void:
 	var first_frame := 0
 	state.action_progress = 0.0
 	if start_in_front:
-		# 续段从前进结束帧开始。交接帧也要用浮点进度，避免人物闪回阵位一帧。
-		var frames: int
-		if state.action.continues_strike:
-			first_frame = BattleAttackAnimation.STEP_FRAMES
-			frames = BattleAttackAnimation.duration(false, state.attack_weapon_frames)
-		else:
-			first_frame = BattleTacticEffects.APPROACH_TICKS
-			frames = BattleTacticEffects.duration(database.tactic(state.action.data_id), state.action.failed)
-		state.action_progress = float(first_frame) / frames
+		# 连击从前进结束帧开始，避免闪回阵位。
+		first_frame = BattleAttackAnimation.STEP_FRAMES
+		state.action_progress = float(first_frame) / BattleAttackAnimation.duration(false, state.attack_weapon_frames)
 	action_time = first_frame / 60.0
 	impact_applied = false
 	if action_started != null:
 		action_started.call(state.action)
-	if state.action.kind == BattleTypes.BattleActionKind.TACTIC and not continued_tactic:
+	if state.action.kind == BattleTypes.BattleActionKind.TACTIC:
 		emit_tactic_sound(SequelTacticAudio.cast(state.action.data_id))
-	if start_in_front and continued_tactic and not state.action.failed and state.action.target_index >= 0 \
-			and SequelTacticAudio.target_frame(state.action.data_id) == first_frame:
-		emit_tactic_sound(SequelTacticAudio.target(state.action.data_id))
+
+
+func _tick_group_cast(cast: BattleTacticEffects.GroupCast) -> void:
+	var previous := cast.frame
+	cast.frame = floori(action_time * 60.0 + 0.001)
+	var tactic = database.tactic(state.action.data_id)
+	state.action_progress = minf(1.0, float(cast.frame) / BattleTacticEffects.duration(tactic, state.action.failed))
+	for i in cast.targets.size():
+		var event := cast.targets[i]
+		var delay := cast.offsets[i]
+		var start := BattleTacticEffects.APPROACH_TICKS + delay
+		if i > 0 and previous < start and cast.frame >= start and action_started != null:
+			action_started.call(event)
+		var cue := SequelTacticAudio.target_frame(event.data_id) + delay
+		if not event.failed and previous < cue and cast.frame >= cue:
+			emit_tactic_sound(SequelTacticAudio.target(event.data_id))
+	if previous < cast.impact_frame and cast.frame >= cast.impact_frame:
+		apply_impact()
+	if cast.frame >= cast.end_frame:
+		if auto_attack:
+			next_event()
+		else:
+			begin_attack_return()
 
 
 func emit_tactic_sound(cue: int) -> void:
@@ -1111,20 +1141,9 @@ func finish_action() -> void:
 		next_event()
 
 
-static func same_tactic_cast(previous, next) -> bool:
-	return previous != null and previous.kind == BattleTypes.BattleActionKind.TACTIC \
-		and next.kind == BattleTypes.BattleActionKind.TACTIC \
-		and previous.side == next.side and previous.actor_index == next.actor_index \
-		and previous.data_id == next.data_id
-
-
 func finish_target() -> void:
-	if not events.is_empty() and (events[0].continues_strike or same_tactic_cast(state.action, events[0])):
+	if not events.is_empty() and events[0].continues_strike:
 		next_event()
-	elif events.size() > 1 and events[0].kind == BattleTypes.BattleActionKind.NOTICE \
-			and not events[0].has_formation_change and same_tactic_cast(state.action, events[1]):
-		# 反弹提示插在群体计策的两个目标之间，保留当前施计者和他的位置。
-		show_notice(events.pop_front())
 	else:
 		begin_attack_return()
 
@@ -1154,6 +1173,7 @@ func action_tactic_with_visual():
 
 
 func begin_attack_return() -> void:
+	state.group_cast = null
 	state.hold_attack_position = false
 	state.attack_return_frame = 0
 	attack_return_time = 0.0
@@ -1165,10 +1185,23 @@ func apply_impact() -> void:
 	if impact_applied or state.action == null:
 		return
 	impact_applied = true
-	var action = state.action
+	if state.group_cast == null:
+		_apply_target_impact(state.action)
+		return
+	for notice in state.group_cast.reflections:
+		view.show_hit_number(state, notice.side, notice.target_index, 0, "反弹", Color("ffdb73"))
+	for action in state.group_cast.targets:
+		_apply_target_impact(action)
+
+
+func _apply_target_impact(action: BattleTypes.BattleEvent) -> void:
 	var counts = state.allied_soldiers if action.target_side == 0 else state.enemy_soldiers
 	if action.amount != 0 and action.target_index >= 0 and action.target_index < counts.size():
 		counts[action.target_index] = maxi(0, counts[action.target_index] - action.amount)
+		if not action.failed and not action.target_left_battle:
+			view.show_hit_number(state, action.target_side, action.target_index, action.amount)
+	elif action.failed and state.group_cast != null:
+		view.show_hit_number(state, action.target_side, action.target_index, 0, "无效", Color("f1eee5"))
 	if action.target_left_battle and action.target_index >= 0 and action.target_index < counts.size():
 		counts[action.target_index] = 0
 	var alive = state.allied_alive if action.target_side == 0 else state.enemy_alive
@@ -1333,11 +1366,9 @@ func next_reference_message_page() -> void:
 		retained += "\n"
 	state.phase = BattlePhase.MESSAGE
 	state.message = retained + page.text
-	state.revealed_characters = retained.length()
+	_start_message_text(retained)
 	state.source_held_confirmation = false
 	state.source_confirmation_ticks = 0
-	text_time = (message_frames(retained) + 0.001) / 60.0
-	automatic_message_duration = message_frames(state.message) / 60.0
 
 
 func visible_source_suffix() -> String:
@@ -1365,7 +1396,9 @@ func tick_reference_message(delta_time: float, confirm: bool, cancel: bool,
 		wait_source_message(complete_reference_message)
 		tick_source_message_wait(0.0, held_source_buttons)
 		return true
-	var accepted: bool = reference_final_wait == DialogueWaitRules.DialogueWait.AUTOMATIC \
+	# 自动战报仍留出阅读时间，手动确认的页不受出字时间限制。
+	var accepted: bool = (reference_final_wait == DialogueWaitRules.DialogueWait.AUTOMATIC \
+			and (not instant_text or text_time >= automatic_message_duration or confirm or cancel)) \
 		or (reference_final_wait == DialogueWaitRules.DialogueWait.FRESH_AB and (fresh_buttons & DialogueWaitRules.AB_MASK) != 0) \
 		or (reference_final_wait == DialogueWaitRules.DialogueWait.FRESH_FIELD_BUTTON and (fresh_buttons & DialogueWaitRules.FIELD_MASK) != 0) \
 		or (reference_final_wait == DialogueWaitRules.DialogueWait.LEGACY and (confirm or cancel))
@@ -1431,11 +1464,7 @@ func tick_source_message_wait(delta_time: float, held_source_buttons: int) -> bo
 		source_message_wait_accumulator -= wait_ticks
 		source_message_wait_frames -= wait_ticks
 		if source_message_wait_frames <= 0:
-			var done = source_message_wait_completed
-			cancel_source_message_wait()
-			message_complete = null
-			if done != null:
-				done.call()
+			_finish_source_message_wait()
 		return true
 	if state.message != "" and state.revealed_characters < state.message.length():
 		text_time += maxf(0.0, delta_time)
@@ -1449,13 +1478,23 @@ func tick_source_message_wait(delta_time: float, held_source_buttons: int) -> bo
 	state.source_confirmation_ticks += prompt_ticks
 	if (held_source_buttons & DialogueWaitRules.AB_MASK) != 0:
 		source_message_wait_accepted = true
-		source_message_wait_frames = DialogueWaitRules.CONFIRMATION_FRAMES
+		source_message_wait_frames = 0 if instant_text else DialogueWaitRules.CONFIRMATION_FRAMES
 		source_message_wait_accumulator = 0.0
 		state.source_held_confirmation = false
 		state.source_confirmation_ticks = 0
 		if source_wait_accepted != null:
 			source_wait_accepted.call()
+		if instant_text:
+			_finish_source_message_wait()
 	return true
+
+
+func _finish_source_message_wait() -> void:
+	var done = source_message_wait_completed
+	cancel_source_message_wait()
+	message_complete = null
+	if done != null:
+		done.call()
 
 
 func cancel_source_message_wait() -> void:
@@ -1515,8 +1554,7 @@ func append_scripted_message(text: String, speaker_id: int, side: int, finished:
 	var prefix: String = state.message
 	var retained: String = "" if prefix.length() == 0 else prefix + "\n"
 	show_scripted_message(retained + text, speaker_id, side, false, false, finished)
-	state.revealed_characters = mini(retained.length(), state.message.length())
-	text_time = (message_frames(retained) + 0.001) / 60.0
+	_start_message_text(retained)
 
 
 # B582's five messages have no FD. Keep the already visible suffix
@@ -1548,9 +1586,7 @@ func append_source_level_up_message(text: String, speaker_id: int, side: int, fi
 	state.speaker_id = speaker_id
 	state.message_side = side
 	state.source_aftermath_window = true
-	state.revealed_characters = retained.length()
-	text_time = (message_frames(retained) + 0.001) / 60.0
-	automatic_message_duration = message_frames(state.message) / 60.0
+	_start_message_text(retained)
 
 
 func prepare_message(text: String, speaker_id: int, finished: Callable) -> void:
@@ -1576,8 +1612,13 @@ func prepare_message(text: String, speaker_id: int, finished: Callable) -> void:
 func next_message_page() -> void:
 	state.phase = BattlePhase.MESSAGE
 	state.message = message_pages.pop_front()
-	state.revealed_characters = 0
-	text_time = 0.0
+	_start_message_text()
+
+
+func _start_message_text(retained: String = "") -> void:
+	var length: int = state.message.length()
+	state.revealed_characters = length if instant_text else mini(retained.length(), length)
+	text_time = 0.0 if retained.is_empty() else (message_frames(retained) + 0.001) / 60.0
 	automatic_message_duration = message_frames(state.message) / 60.0
 
 
@@ -1591,6 +1632,8 @@ func message_frames(text: String) -> int:
 
 
 func reveal_glyphs() -> void:
+	if instant_text:
+		return
 	var budget: float = text_time * 60.0 + 0.0001
 	var frames: int = 0
 	var index: int = 0

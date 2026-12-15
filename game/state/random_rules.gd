@@ -10,6 +10,15 @@
 class_name RandomRules
 extends RefCounted
 
+
+## 读档从新的 32 位随机序列开始。排除零值、存档种子和读档前正在使用的种子。
+static func seed_after_load(saved: int, current: int) -> int:
+	var fresh := randi()
+	while fresh == 0 or fresh == (saved & 0xFFFFFFFF) or fresh == (current & 0xFFFFFFFF):
+		fresh = randi()
+	return fresh - 0x100000000 if fresh >= 0x80000000 else fresh
+
+
 ## Fixed FA9D-FAD4, with AC/AD/AE/AF packed low-to-high.
 ## The caller owns when the original routine is invoked.
 static func advance(packed_state: int) -> Array:

@@ -132,14 +132,26 @@ static func record_storage_error(app, error, back: Callable) -> void:
 
 
 static func show_load(app, preferred: int = 0) -> void:
+	var from_title: bool = app.records_active
+	var back := func(): show_original_records_main(app, 1)
+	if not from_title:
+		back = func(): app.show_field_command_menu(GameMenus.FieldCommand.LOAD)
+		if not _recover(app, back):
+			return
 	var choose := func(slot: int, kind: int) -> void:
-		if kind == Kind.STARTED:
+		if not from_title:
+			# 行军中只允许恢复已有进度，旧版空白记录不能触发新游戏。
+			if kind != Kind.STARTED:
+				return
+			_dialog(app, "读取存档 %d？\n未保存的进度将丢失。" % slot,
+					func(): show_load(app, slot), "读取", func(): app.load_record(slot))
+		elif kind == Kind.STARTED:
 			app.load_record(slot)
 		elif kind == Kind.ESTABLISHED_UNSTARTED:
 			# 旧版可以先建空白记录，继续此类存档仍然进入开场。
 			app.active_slot = slot
 			start_original_record_new_game(app)
-	_slots(app, "读取存档", preferred, choose, func(): show_original_records_main(app, 1))
+	_slots(app, "读取存档", preferred, choose, back)
 
 
 static func open_save(app, back: Callable, completed: Callable) -> void:

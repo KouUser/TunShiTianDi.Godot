@@ -7,6 +7,15 @@ static func _transitions():
 	return load(TRANSITIONS_PATH)
 
 
+## 仅用于对话结束。地图仍在窗口下方，直接收起窗口即可，保留剧情的收尾回调。
+static func close_instant_dialogue(app, completed: Callable) -> bool:
+	if not GameplaySettings.instant_dialogue():
+		return false
+	app.return_to_world()
+	completed.call()
+	return true
+
+
 static func redraw_source_field(app, completed: Callable) -> void:
 	redraw_source_field_prepared(app, completed, Callable())
 

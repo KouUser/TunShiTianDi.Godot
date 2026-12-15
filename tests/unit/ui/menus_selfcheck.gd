@@ -87,16 +87,16 @@ func _initialize() -> void:
 	var app := _make_app()
 	GameMenusScript.show_commands(app)
 	_ok(app.mode == 2, "ShowCommands 后 mode==Menu(2)")
-	_ok(app.menu != null and app.menu.entries.size() == 7, "队令菜单 7 条目")
+	_ok(app.menu != null and app.menu.entries.size() == 8, "行军菜单 8 项")
 	var labels: Array = []
 	for e in app.menu.entries:
 		labels.append(e.menu_label)
-	_ok(labels == ["部将", "队列", "装备", "物品", "谋略", "保存", "设置"],
+	_ok(labels == ["部将", "队列", "装备", "物品", "谋略", "保存", "读取", "设置"],
 		"标签逐字节 == FieldCommandLabels（json 无关，源码表）: " + str(labels))
 	_ok(app.menu.source_menu and app.menu.fc_layout, "SourceMenu+OriginalLayout")
 	_ok(app.menu.x == 177 and app.menu.y == 17 and app.menu.width == 62, "原版布局 177/17/62")
-	_ok(app.menu.height == 7 * 16 + 14 and app.menu.row_height == 16 and app.menu.visible_rows == 7 \
-		and app.menu.column_width == 48, "高=7*16+14=126/行16/可见7/列宽48")
+	_ok(app.menu.height == 8 * 16 + 14 and app.menu.row_height == 16 and app.menu.visible_rows == 8 \
+		and app.menu.column_width == 48, "单列显示全部八项")
 	_ok(app.menu.selection == 0 and app.menu.selection_changed.is_valid() == false, "Selection=0 且未挂 SelectionChanged")
 	_ok(app.field_overview_menu == app.menu, "fieldOverviewMenu==menu")
 	_ok(GameMenusScript.shows_field_overview(app), "ShowsFieldOverview==true")
@@ -120,13 +120,13 @@ func _initialize() -> void:
 	_ok(app.menu.selection == 1, "第 16 poll rb 回绕 0 → 光标 +1（0→1）")
 	_ok(app.menu_accumulator == 0.0, "节拍累计器 30 poll 精确归零")
 
-	# ---- 2c) 光标回绕（左=bit3 → -Columns：0→-1 绕到 6）----
+	# ---- 2c) 首行按上回绕到末尾的设置 ----
 	GameMenusScript.show_commands(app)
 	app.menu.selection = 0
 	app.held_dialogue_buttons = 8
 	GameMenusScript.update_original_menu_input(app, 0.25)
 	GameMenusScript.update_original_menu_input(app, 0.25)
-	_ok(app.menu.selection == 6, "WrapSelection 回绕：0 +(-1)→ 6（7 条目）")
+	_ok(app.menu.selection == GameMenusScript.FieldCommand.SETTINGS, "部将向上回绕到设置")
 
 	# ---- 2d) 1 列纵向不可用（held&3 仅多列生效）→ rb 恒 0xF0 不动 ----
 	var counters := [0, 0]  # [确认计数, 返回计数]

@@ -444,10 +444,16 @@ func _run_in_tree() -> void:
 	_ok(check2[0] == expected2, "0x40 校验 →「%s」（lv%d learned=%s）"
 			% [expected2, app5.state.level, str(learned.has(0x40))])
 	var strat = app5.database.character(strategist_id)
-	_ok(GameFieldTactics.field_tactic_points(app5, strat) == \
-			BattleLoadout.strategy_points_after_appointment(
-					strat.intelligence, app5.state.maximum_sp, app5.state.spent_sp),
-			"FieldTacticPoints ≡ StrategyPointsAfterAppointment")
+	var other_points := 0
+	for officer in app5.state.party:
+		if officer.id == strategist_id:
+			continue
+		var unit = BattleLoadout.from_party(db, app5.state, officer)
+		other_points += BattleLoadout.restored_strategy_points(unit.intelligence, app5.state.maximum_sp)
+	var expected_sp := BattleLoadout.restored_strategy_points(strat.intelligence, app5.state.maximum_sp) \
+			+ floori(other_points / 3.0)
+	_ok(GameFieldTactics.field_tactic_points(app5, strat) == expected_sp,
+			"行军计策使用军师全部谋略和其他智将合计的三分之一")
 	var heal_id := -1
 	for id in learned:
 		if id >= 0x0B and id <= 0x0F:

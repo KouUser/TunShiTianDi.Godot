@@ -63,6 +63,7 @@ func cast(b, side: int, id: int, index: int, caster := 0):
 
 func _initialize():
 	db = RomDatabase.load_data()
+	check_party_strategy()
 	check_field_revival()
 	check_costs_and_power()
 	check_bind_protection()
@@ -71,6 +72,45 @@ func _initialize():
 	check_enemy_endurance()
 	print("SMOKE tactic balance checks=", checks, " FAILS=", failures)
 	quit(1 if failures else 0)
+
+
+func check_party_strategy() -> void:
+	var state := GameState.new_game(true)
+	state.level = 50
+	state.maximum_sp = 255
+	for id in [213, 214, 212, 154]:
+		state.recruit(id, db)
+	state.strategist_id = 213
+	state.spent_sp = 144
+	var app := {"database": db, "state": state}
+	GameProgression.recalculate_strategy_capacity(app)
+	check(state.strategy_capacity == 623 and state.sp == 479, "诸葛亮贡献 255，其他智将合计 1105 贡献 368")
+	var b := fight(GameBattle.build_allies(app), [guard(0x88)])
+	app.battle = b
+	b.allied_strategy_capacity = state.strategy_capacity
+	b.allied_sp = state.sp
+	b.allied_starting_sp_spent = state.spent_sp
+	b.queue_command(0, C.tactic(5, 0))
+	check(b.command_strategy_points == 471 and b.allied_sp == 479, "火神计先预留八点")
+	b.clear_queued_command(0)
+	var result = cast(b, 0, 5, 0)
+	GameBattle.commit_battle_state(app, result)
+	check(state.sp == 471 and state.spent_sp == 152, "火神计执行后仅扣一次")
+	var guan = b.allies.filter(func(u): return u.id == 169).front()
+	guan.soldiers = 0
+	GameBattle.commit_battle_state(app, result)
+	check(b.allied_strategy_capacity == 561 and b.allied_sp == 409, "关羽败退后下一轮扣除其贡献 62 点")
+	guan.soldiers = 1
+	GameBattle.commit_battle_state(app, result)
+	check(b.allied_sp == 471 and state.sp == 471, "复活后恢复队伍点数上限")
+	var turn := BattleEngine.Turn.new()
+	turn.side = 0
+	turn.index = 0
+	turn.command = C.item(SupplementalItems.TACTICS_PILL, 0)
+	b.allies[0].add_item(SupplementalItems.TACTICS_PILL)
+	b.use_item(result, turn)
+	GameBattle.commit_battle_state(app, result)
+	check(state.sp == 501 and b.allied_sp == 501 and state.spent_sp == 122, "智复丹对全队仅补三十点")
 
 
 func check_field_revival():
@@ -90,6 +130,9 @@ func check_field_revival():
 	var result := GameFieldTactics.check_field_tactic(app, T.REVIVAL, 169)
 	check(result[0] == null and result[1] == T.revival_soldiers(general.maximum_soldiers), "野外招魂按虎符兵力计算")
 	state.spent_sp = 208
+	check(GameFieldTactics.check_field_tactic(app, T.REVIVAL, 169)[0] == null, "军师个人点数耗尽后可用刘备贡献施计")
+	GameProgression.recalculate_strategy_capacity(app)
+	state.spent_sp = state.strategy_capacity
 	check(GameFieldTactics.check_field_tactic(app, T.REVIVAL, 169)[0] != null, "野外策略点不足时拦截招魂")
 
 

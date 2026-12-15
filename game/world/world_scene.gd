@@ -16,7 +16,6 @@ const WATER_FRAMES := preload("res://game/world/hd2d/water_frames.gdshader")
 const LOUSANG_MAP_SOURCE: int = 7
 const RIDGE_MAP_SOURCE := 8
 const LOUSANG_WATER_SOURCE: int = 1
-const SHADOW_WATER_SOURCE := 2
 
 # 仅供离线图块比对测试使用。游戏始终用拼接地图。
 var use_stitched_maps := true
@@ -465,7 +464,7 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 				if banks_atlas.has_tile(coords):
 					shore_layer.set_cell(tile, 1, coords)
 				var shade := WorldVisualRules.water_shadow_mask(edges)
-				if hd_field != null and state.place != PlaceMap.LOU_SANG_PLACE:
+				if state.place != PlaceMap.LOU_SANG_PLACE:
 					if ids[i] != WorldVisualRules.CAVE_WATER:
 						continue
 					# 只把岩壁投影延入水中。普通岸线由着色器按轮廓计算，保持水纹相位。
@@ -474,10 +473,7 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 				for q in 4:
 					if shade & (1 << q):
 						var cell := tile * 2 + Vector2i(q & 1, q >> 1)
-						if hd_field != null:
-							_water_cells[cell].z = 1
-						else:
-							_set_water(cell, SHADOW_WATER_SOURCE, WorldVisualRules.shadow_row(category, q, lousang))
+						_water_cells[cell].z = 1
 
 
 func _render_actors(state, visual_x: float, visual_y: float, step_progress: float,

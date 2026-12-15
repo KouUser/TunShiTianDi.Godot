@@ -23,7 +23,7 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 	var page := _current_page(layout, area)
 	if layout.place_id == 17 or layout.category == 2:
 		mood = Mood.CAVERN
-		for tile in _torch_cells(page):
+		for tile in torch_cells(page):
 			if blocks.get(tile, 0) in HdTerrain.CAVE_FLOOR:
 				_lamp(tile, FIRE, 3.9, 4.6)
 	elif layout.category == 1:
@@ -84,7 +84,7 @@ func _lamp(tile: Vector2i, tint: Color, energy: float, radius: float) -> void:
 
 
 ## 和地图烘焙共用同一套火把定位规则，避开窄道、箱子和梯口。
-static func _torch_cells(page: TerrainPage) -> Array[Vector2i]:
+static func torch_cells(page: TerrainPage) -> Array[Vector2i]:
 	if page.has_meta(&"torch_cells"):
 		return page.get_meta(&"torch_cells")
 	var cells := torch_positions(page.baked, page.bounds.size)

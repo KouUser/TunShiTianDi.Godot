@@ -3,12 +3,15 @@ class_name FieldActor
 extends Sprite2D
 ## 游戏状态给出朝向和步态，动画帧、镜像和卧床姿势由角色节点负责。
 
+const ACTOR_INK := preload("res://game/rendering/actor_outline.tres")
+
 @export var sprite_frames: SpriteFrames
 @export var animation: StringName = &"down"
 static var _sheets: Dictionary[String, SpriteFrames] = {}
 var _key := ""
 var _actor_id := -1
 var _pose: AtlasTexture
+var casts_ground_shadow := true
 
 
 func _ready() -> void:
@@ -41,6 +44,8 @@ func set_actor(entry, direction: int, gait: int, mirror: Variant, bed := false,
 	# 顺时针转九十度并上下翻转，保持原来的对角线转置姿势。
 	rotation = PI * 0.5 if bed else 0.0
 	flip_v = bed
+	# 卧床人物不在床前的地面上画站立脚影。
+	casts_ground_shadow = not bed
 
 
 # 二代床铺的被面从第 8 像素开始。转置前只露出头部，留白保持 16×16 的旋转中心。
@@ -66,10 +71,17 @@ func set_pose(direction: int, gait: int, mirror: Variant, mirror_repeated := tru
 	flip_h = flip
 
 
+static func outline_material() -> ShaderMaterial:
+	return ACTOR_INK if Engine.is_editor_hint() or GameplaySettings.actor_outline() else null
+
+
 # 行走帧直接选图集区域。卧床帧需保留被面处的透明留白和旋转中心。
 func _show_frame(pose: AtlasTexture) -> void:
-	if _pose == pose:
+	# 停在原地切换描边时，图集帧不会改变。
+	var ink := outline_material()
+	if _pose == pose and material == ink:
 		return
+	material = ink
 	_pose = pose
 	region_enabled = pose.margin == Rect2()
 	if region_enabled:
@@ -77,7 +89,8 @@ func _show_frame(pose: AtlasTexture) -> void:
 		region_rect = pose.region
 	else:
 		texture = pose
-	set_instance_shader_parameter(&"quad_center", offset + pose.region.size * 0.5)
+	if ink != null:
+		set_instance_shader_parameter(&"quad_center", offset + pose.region.size * 0.5)
 
 
 func current_texture() -> Texture2D:

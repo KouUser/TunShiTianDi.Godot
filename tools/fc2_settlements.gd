@@ -16,14 +16,13 @@ var yards := {}
 var roads := {}
 var solid := {}
 var foundations := {}
-var casts := {}
-var shadows := {}
+var reserved_edges := {}
 
 
 func compose(p) -> void:
 	landscaped.clear()
 	houses.clear()
-	casts.clear()
+	reserved_edges.clear()
 	plots.clear()
 	yards.clear()
 	roads.clear()
@@ -131,7 +130,7 @@ func compose(p) -> void:
 		# 内环转角收窄后，补齐两条横街间的一块路面。
 		pave_landing(p, Rect2i(21, 9, 1, 1))
 	if p.place == 125:
-		# 青州城墙转角下方的两块可走草地接通东西街，屋脚和路影随路缘收口。
+		# 青州城墙转角下方的两块可走草地接通东西街，屋脚随路缘收口。
 		for x in [13, 14]:
 			if p.at(x, 18) == 0x69:
 				roads[Vector2i(x, 18)] = true
@@ -194,14 +193,14 @@ func compose(p) -> void:
 			for dx in 4:
 				solid[start + Vector2i(dx, dy)] = true
 	courtyards(p, grass + [0xba, 0x43])
-	ground_shadows(p, grass + [0xb9, 0xba, 0x43])
+	place_ground_details(p, grass + [0xb9, 0xba, 0x43])
 	draw_wells(p)
 	p.Terrain.grove(p, [0x2f], p.motif(2, "43"), 0x27, landscaped)
 	p.Terrain.grove(p, [0x37], p.motif(0x28, "07"), 0x17)
 
 
-# 陈家村、荆州村庄里的井为 2D。按原图从井架到落影的左右边界去掉村土，
-# 井底下保留本地院落的土坡、草纹或檐影。井和路灯不共用图案。
+# 陈家村、荆州村庄里的井为 2D。按原图从井架到井沿的左右边界去掉村土，
+# 井底下保留本地院落的土坡或草纹。井和路灯不共用图案。
 func draw_wells(p) -> void:
 	if not p.ids.has(0x43):
 		return
@@ -217,48 +216,20 @@ func draw_wells(p) -> void:
 			p.canvas.blit_rect(well, src, dest + src.position)
 
 
-# 先根据实际墙脚和路面确定投影范围。树下留出整条阴影，树冠最后遮挡，
-# 路灯和花草只放在没有投影的空地。以连续段两端选择二代的收边图案。
-func ground_shadows(p, ground: Array) -> void:
+# 墙脚、路边和檐下留空，避免路灯和花草挡住门口。
+func place_ground_details(p, ground: Array) -> void:
 	var details: Array[Vector2i] = []
 	for i in p.ids.size():
 		var pos := Vector2i(i % p.size.x, i / p.size.x)
 		if p.ids[i] not in ground or roads.has(pos) or solid.has(pos):
 			continue
 		var above := pos + Vector2i.UP
-		if foundations.has(above):
-			casts[pos] = "wall"
-		elif roads.has(above):
-			casts[pos] = "road"
-		elif p.at(pos.x, pos.y - 1) in [0x27, 0x2c, 0x2d, 0x2e, 0x48, 0x49, 0x4a]:
-			casts[pos] = "eave"
+		if foundations.has(above) or roads.has(above) \
+				or p.at(pos.x, pos.y - 1) in [0x27, 0x2c, 0x2d, 0x2e, 0x48, 0x49, 0x4a]:
+			reserved_edges[pos] = true
 		if not yards.has(pos) and p.ids[i] == 0x69:
 			if (pos.y & 1) and (pos.x * 3 + pos.y * 7 + p.place) % 11 == 0:
 				details.append(pos)
-	for pos: Vector2i in casts:
-		var kind: String = casts[pos]
-		var first: bool = casts.get(pos + Vector2i.LEFT, "") != kind
-		var last: bool = casts.get(pos + Vector2i.RIGHT, "") != kind
-		var snow: bool = p.at(pos.x, pos.y) in MapSceneryRules.SNOW_GROUND
-		var key := kind + str(int(first)) + str(int(last)) + ("snow" if snow else "")
-		if not shadows.has(key):
-			var heavy := kind == "wall"
-			var row: Image = p.motif(2, "2e" if heavy else "2c").get_region(Rect2i(0, 0, 16, 8))
-			var end: Image = p.motif(2, "2d").get_region(Rect2i(0, 0, 8, 8))
-			if not heavy:
-				# 石板路的薄影用原版半幅尾块，内侧和中段连续。
-				end = p.motif(2, "84").get_region(Rect2i(4, 0, 8, 8))
-				end.flip_x()
-			if first:
-				row.blit_rect(end, Rect2i(0, 0, 8, 8), Vector2i.ZERO)
-			if last:
-				end.flip_x()
-				row.blit_rect(end, Rect2i(0, 0, 8, 8), Vector2i(8, 0))
-			p.Terrain.clear_ground(row, 0x29)
-			if snow:
-				p.Terrain.clear_ground(row, 0x19)
-			shadows[key] = row
-		p.canvas.blend_rect(shadows[key], Rect2i(0, 0, 16, 8), pos * 16)
 	for pos in details:
 		if clear_site(p, pos):
 			p.stamp(pos.x, pos.y, 2, "0a")
@@ -283,7 +254,7 @@ func bridge(p, pos: Vector2i, id: int) -> void:
 func clear_site(p, pos: Vector2i) -> bool:
 	for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var near: Vector2i = pos + delta
-		if casts.has(near) or yards.has(near) or solid.has(near) or roads.has(near):
+		if reserved_edges.has(near) or yards.has(near) or solid.has(near) or roads.has(near):
 			return false
 		if p.at(near.x, near.y) not in [0x3a, 0x69]:
 			return false
@@ -422,7 +393,7 @@ func reserve_plot(pos: Vector2i, width: int, height: int) -> void:
 			plots[cell] = true
 
 
-# 按整座院落向周围铺一圈原版过渡。先合并相邻的院地，再落墙脚、檐影和树丛。
+# 按整座院落向周围铺一圈原版过渡。先合并相邻的院地，再落墙脚和树丛。
 # 63/6C 与 48/1E/40 是徐州街屋左右的原排列。窄巷在两栋房之间共用土面。
 func courtyards(p, ground: Array) -> void:
 	for pos: Vector2i in plots:
@@ -524,10 +495,7 @@ func palace(p, pos: Vector2i) -> void:
 			solid[side] = true
 			landscaped[side] = true
 	if style == "grove" and p.place != 99:
-		# 临城墙的一排树冠用二代带墙影的原件。留出院地和零散树木。
 		var header: String = rows[0]
-		if foundations.has(left + Vector2i(0, -2)):
-			header = "5f".repeat(8)
 		p.stamp(left.x, left.y - 1, 2, header)
 		for dx in 8:
 			var back := left + Vector2i(dx, -1)
@@ -593,7 +561,7 @@ func palace(p, pos: Vector2i) -> void:
 
 
 # 宫苑紧邻河道或树丛时，院外没有一格空地可以铺过渡。
-# 从二代院沿只取草色，合在院内黄土上，石灯、树冠、檐影和铺路石不动。
+# 从二代院沿只取草色，合在院内黄土上，石灯、树冠和铺路石不动。
 func garden_edges(p, left: Vector2i) -> void:
 	var grass := [PaletteDisplay.color(0x29).to_rgba32(), PaletteDisplay.color(0x19).to_rgba32()]
 	var soil := PaletteDisplay.color(0x27).to_rgba32()
@@ -618,7 +586,7 @@ func garden_edges(p, left: Vector2i) -> void:
 						p.canvas.set_pixelv(pos, pixel)
 
 
-# 石灯、檐影和院树也带整格黄土，露在草地或雪地旁时一并收边。
+# 石灯和院树也带整格黄土，露在草地或雪地旁时一并收边。
 func palace_yard_edge(p, pos: Vector2i, dx: int, part: String) -> void:
 	var outside := pos + (Vector2i.LEFT if dx == 0 else Vector2i.RIGHT)
 	if part in ["26", "1f", "0e", "43"] and p.at(outside.x, outside.y) in p.LAWNS:

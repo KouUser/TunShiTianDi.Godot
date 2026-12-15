@@ -4,23 +4,18 @@ class_name GameFieldTactics
 const FIELD_RETREAT_TACTIC: int = 0x1D
 const FIELD_TACTIC_LABELS: Array = ["计 策", "阵 型"]
 
-## Tactics, Save, Settings }（本模块仅 Tactics 有值引用；局部声明避免跨模块
-enum FieldCommand { GENERALS, TEAM, EQUIPMENT, ITEMS, TACTICS, SAVE, SETTINGS }
+const FieldCommand := GameMenus.FieldCommand
 
 
 static func field_strategist(app):
-	if not app.state.is_alive(app.state.member(app.state.strategist_id)):
-		return null
-	var strategist = app.database.character(app.state.strategist_id)
-	var member = app.state.member(app.state.strategist_id)
-	if member.accessory == OfficerLoot.MENGDE_BOOK:
-		strategist = BattleLoadout.from_party(app.database, app.state, member)
-	return strategist if NostalgicOfficer.can_advise(strategist) else null
+	return GameProgression.strategist(app)
 
 
 static func field_tactic_points(app, strategist) -> int:
-	return BattleLoadout.strategy_points_after_appointment(
-			strategist.intelligence, app.state.maximum_sp, app.state.spent_sp)
+	if strategist == null:
+		return 0
+	return BattleLoadout.available_strategy_points(
+			BattleLoadout.party_strategy_capacity(app.database, app.state), app.state.spent_sp)
 
 
 static func require_strategist(app) -> bool:

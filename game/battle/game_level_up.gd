@@ -152,9 +152,11 @@ static func update_original_level_ups(app, delta_time: float) -> bool:
 		return false
 	var frames: float = minf(0.25, maxf(0.0, delta_time)) * 60.0
 	if not app.level_up_wait_accepted:
-		if (app.held_dialogue_buttons & DialogueWaitRulesScript.AB_MASK) != 0:
+		var instant := GameplaySettings.instant_dialogue()
+		var buttons: int = app.fresh_dialogue_buttons if instant else app.held_dialogue_buttons
+		if (buttons & DialogueWaitRulesScript.AB_MASK) != 0:
 			app.level_up_wait_accepted = true
-			app.level_up_wait_frames = DialogueWaitRulesScript.CONFIRMATION_FRAMES
+			app.level_up_wait_frames = 0 if instant else DialogueWaitRulesScript.CONFIRMATION_FRAMES
 			# D35D resets5D whenAB is recognized, not atD456 entry.
 			app.level_up_prompt_ticks = 0
 			app.level_up_prompt_accumulator = 0.0
@@ -162,6 +164,8 @@ static func update_original_level_ups(app, delta_time: float) -> bool:
 			set_original_level_up_prompt(app, false)
 			if app.audio_player != null:
 				app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
+			if instant:
+				advance_original_level_up(app)
 		else:
 			app.level_up_prompt_accumulator += frames
 			var ticks: int = int(app.level_up_prompt_accumulator)

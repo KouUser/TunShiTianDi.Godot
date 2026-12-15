@@ -36,6 +36,24 @@ static func restart_title(app) -> void:
 	enter_original_title(app, false)
 
 
+## 从行军菜单直接回到可按 A 的标题画面，不重播开场，也不写入存档。
+static func return_from_field(app) -> void:
+	enter_original_title(app, true)
+	app.input_menu = null
+	app.field_overview_menu = null
+	app.field_item_list = Callable()
+	app.field_key_wait_completed = Callable()
+	app.story_queue.clear()
+	app.story_actions_completed = Callable()
+	app.starting_house_music = false
+	app.current_item = 0
+	app.selected_member = 0
+	app.state = null
+	app.title_clock.frame = app.title_clock.data.title_wait_start_frame
+	app.title_music = SoundRules.TITLE_MUSIC
+	app.audio_player.restart_track(app.title_music)
+
+
 static func update_original_title(app, delta_time: float, new_start: bool, held_start: bool) -> void:
 	app.title_start_pressed = app.title_start_pressed or new_start
 	app.title_accumulator += minf(0.25, delta_time) * 60.0

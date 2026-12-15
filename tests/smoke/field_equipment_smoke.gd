@@ -1,5 +1,5 @@
 extends SceneTree
-## 通过行军菜单和实际 Label 节点核对军师标记、试穿、卸下及物品和装备的单行说明。
+## 通过行军菜单和实际 Label 节点核对军师任免、试穿、卸下及物品和装备的单行说明。
 
 var app: GameApplication
 var failures := 0
@@ -178,7 +178,7 @@ func _finish_messages() -> void:
 			return
 		app.dialogue.complete_typing_for_validation()
 		app.dialogue.continue_page()
-	_check(app.mode != ScreenMode.DIALOGUE, "物品和装备对白应正常结束")
+	_check(app.mode != ScreenMode.DIALOGUE, "菜单对白应正常结束")
 
 
 func _check_recovery(owner) -> void:
@@ -219,6 +219,75 @@ func _check_recovery(owner) -> void:
 	await _press("fc_confirm")
 	_finish_messages()
 	_check(guan.soldiers == 400 and owner.quantity(0x30) == 0, "筛选后第一行仍对应关羽")
+
+
+func _check_strategist_after_equipment() -> void:
+	app.state.strategist_id = 0xA8
+	app.recalculate_strategy_capacity()
+	var before := [app.state.strategy_capacity, app.state.sp, app.state.spent_sp]
+	# 从装备选人页退回主菜单，再通过队列进入军师名单。
+	for action in ["fc_cancel", "move_up", "fc_confirm", "move_down", "fc_confirm", "move_down", "move_down"]:
+		await _press(action)
+	var picker := app.menu
+	await _press("fc_confirm")
+	var labels := await _labels()
+	_check(app.mode == ScreenMode.DIALOGUE and app.menu == picker and labels.has("张飞")
+			and not labels.has("最强装备") and app.dialogue.current.contains("张飞无法担任军师"),
+			"智力不足的提示应留在军师名单上，不能打开装备页")
+	if app.mode != ScreenMode.DIALOGUE:
+		return
+	app.dialogue.complete_typing_for_validation()
+	await _press("fc_confirm")
+	_check(app.mode == ScreenMode.MENU and app.menu.selection == 2, "任命失败后仍选中张飞")
+	if app.mode != ScreenMode.MENU:
+		return
+	await _press("move_up")
+	var guan = app.state.member(0xA9)
+	var troops: int = guan.soldiers
+	guan.soldiers = 0
+	picker = app.menu
+	await _press("fc_confirm")
+	_check(app.mode == ScreenMode.DIALOGUE and app.menu == picker, "败退武将的提示应留在军师名单上")
+	_finish_messages()
+	_check(app.mode == ScreenMode.MENU and app.menu.selection == 1 and app.state.strategist_id == 0xA8
+			and before == [app.state.strategy_capacity, app.state.sp, app.state.spent_sp],
+			"败退时保留关羽光标，两次失败都不应更换军师或扣除谋略点")
+	guan.soldiers = troops
+	if app.mode != ScreenMode.MENU:
+		return
+	picker = app.menu
+	await _press("fc_confirm")
+	_check(app.mode == ScreenMode.DIALOGUE and app.menu == picker and app.state.strategist_id == guan.id,
+			"恢复兵力后可直接改任关羽，提示不切到装备页")
+	_finish_messages()
+	_check(app.mode == ScreenMode.WORLD, "任命成功后回到地图")
+	GameMenus.show_strategists(app, 1)
+	picker = app.menu
+	await _press("fc_confirm")
+	_check(app.mode == ScreenMode.DIALOGUE and app.menu == picker and app.state.strategist_id == -1
+			and app.state.sp == 0, "撤任提示不切到装备页")
+	_finish_messages()
+	_check(app.mode == ScreenMode.WORLD, "撤任后回到地图")
+
+
+func _check_appointment_after_departure() -> void:
+	var zhang = app.state.member(0xAA)
+	GameMenus.show_equipment_menu(app, zhang)
+	await _press("fc_confirm")
+	_check(app.field_item_list.is_valid() and app.selected_member == 2, "查看第三名武将的装备")
+	for i in 3:
+		await _press("fc_cancel")
+	_check(app.mode == ScreenMode.WORLD and not app.field_item_list.is_valid(), "退出装备页释放个人刷新操作")
+	_check(app.state.detach_story_member(zhang.id) and app.state.party.size() == 2, "第三名武将离队")
+	GameMenus.show_field_command_menu(app, GameMenus.FieldCommand.TEAM)
+	for action in ["fc_confirm", "move_down", "fc_confirm"]:
+		await _press(action)
+	var picker := app.menu
+	await _press("fc_confirm")
+	_check(app.mode == ScreenMode.DIALOGUE and app.menu == picker and app.state.strategist_id == 0xA8
+			and app.dialogue.current.contains("刘备出任军师"), "任命刘备不读取已经离队的武将")
+	_finish_messages()
+	_check(app.mode == ScreenMode.WORLD, "任命刘备后正常回到地图")
 
 
 func _run() -> void:
@@ -372,5 +441,7 @@ func _run() -> void:
 		await _press("fc_cancel")
 		_check(app.menu.selection == 1 and app.state.party[app.selected_member].id == 0xA9,
 				"改选关羽后返回应停在关羽 %d" % command)
+	await _check_strategist_after_equipment()
+	await _check_appointment_after_departure()
 	print("Field equipment touch=", GameDisplay.touch_enabled, " failures=", failures)
 	quit(0 if failures == 0 else 1)

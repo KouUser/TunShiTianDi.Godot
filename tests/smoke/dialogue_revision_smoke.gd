@@ -45,10 +45,40 @@ func _check_waits(db: RomDatabase, fmt: RomTextFormatter, ctx: RomTextContext) -
 			EncounterRules.build_party(db, 1, 2, [77003]), 1337)
 	engine.database = db
 	var controller := BattleController.new(db, RomArt.new(db), engine, null, null, null)
+	controller.text_speed_raw = 0
+	controller.instant_text = true
+	var sounds := [0]
+	var finished := [0]
+	controller.text_glyph_revealed = func(): sounds[0] += 1
+	controller.show_message("我军\n出击！\f得胜！", -1, func(): finished[0] += 1)
+	_check(controller.state.revealed_characters == controller.state.message.length()
+			and controller.message_pages.size() == 1, 0, "instant first battle page")
+	controller.continue_message()
+	controller.reveal_glyphs()
+	_check(controller.state.message == "得胜！" and controller.state.revealed_characters == 3
+			and sounds[0] == 0 and finished[0] == 0, 0, "instant next battle page")
+	controller.continue_message()
+	_check(finished[0] == 1, 0, "battle still waits for confirmation")
+	controller.show_reference_message(0x2c0, FieldTextLayout.from_revised("甲\f乙", true), -1, 1,
+			DialogueWaitRules.DialogueWait.AUTOMATIC, func(): finished[0] += 1)
+	controller.tick_with_source_buttons(1.0/60, -1, false, false, true, 0, 0x80)
+	_check(controller.state.message == "甲", 0, "held confirm cannot skip first page")
+	controller.tick(1.0/60, -1, true, false, true)
+	_check(controller.state.message == "乙" and not controller.source_message_wait,
+			0, "instant battle page advances on the input frame")
+	controller.tick_with_source_buttons(1.0/60, -1, false, false, true, 0, 0x80)
+	_check(finished[0] == 1, 0, "held confirm cannot dismiss the next page")
+	controller.tick(1.0/60, -1, false, true, false)
+	_check(finished[0] == 2 and not controller.uses_reference_message,
+			0, "instant battle confirmation has no trailing wait")
+	controller.append_source_level_up_message("历练提高", -1, 0, Callable())
+	_check(controller.state.revealed_characters == controller.state.message.length(),
+			0, "instant level-up text")
 	for id in [0x2c0, 0x2c3, 0x2c4]:
 		var text := fmt.format(db.dialogue(id), null, ctx)
 		var layout: FieldTextLayout = db.reference_field_layout(id, text)
 		controller.show_reference_message(id, layout, -1, 1, DialogueWaitRules.DialogueWait.AUTOMATIC, Callable())
+		_check(controller.state.revealed_characters == text.length(), id, "instant scripted battle page")
 		_check(controller.reference_final_wait == DialogueWaitRules.DialogueWait.HELD_AB_WITH_DELAY
 				and controller.reference_message_pages.is_empty() and controller.state.message == text,
 				id, "battle wait must stay on the visible line")

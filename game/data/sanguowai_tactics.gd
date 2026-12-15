@@ -14,6 +14,10 @@ const DETOX_DURATION: int = 128
 const REFLECT := 0x6E
 const TRAP := 0x6F
 const ESCAPE := 0x1E
+const GUARD := 0x10
+const DOUBLE_STRIKE := 0x1B
+# 保留吞一的战斗编号。习得表在吞二的 52 行之后续排，避免覆盖赤心计和一字阵。
+const _FC1_SOURCES := [0x35, 0x36]
 const REVIVAL_MIN := 400
 const REVIVAL_MAX := 4000
 const TRAP_CAP := 9000
@@ -93,6 +97,8 @@ static func build() -> void:
 	row(0x32, 0x72, "烟盾计", 5, 18, 8, 0, 0, 0),
 	row(0x33, 0x1D, "缩地计", 5, 14, 8, 0, 0, 0),
 	row(0x34, 0x74, "招魂计", 5, 36, 20, 0, 1, 128),
+	row(0x35, GUARD, "击柔计", 5, 17, 5, 0, 0, 128, 200),
+	row(0x36, DOUBLE_STRIKE, "倍击计", 5, 18, 10, 0, 1, 128, 240),
 	]
 	# Bank 28 $AAEC/$AAF6. Level-FF placeholders have no selectable or learned entry.
 	var schools: Array = [
@@ -239,7 +245,7 @@ static func officer_budgets() -> Array:
 
 
 static func row(source: int, game: int, tactic_name: String, family: int, level: int,
-		cost: int, power: int, cursor: int, recovery: int):
+		cost: int, power: int, cursor: int, recovery: int, minimum_intelligence: int = 0):
 	var row = RomDataScript.RomTactic.new()
 	row.sanguowai_id = source
 	row.id = game
@@ -249,6 +255,7 @@ static func row(source: int, game: int, tactic_name: String, family: int, level:
 	row.sp_cost = cost
 	row.cursor_attribute = cursor
 	row.recovery_attribute = recovery
+	row.minimum_intelligence = minimum_intelligence
 	row.offset = -1
 	var levels: Array[int] = []
 	if level != 255:
@@ -320,11 +327,20 @@ static func school(officer: int) -> int:
 
 
 static func lessons(officer: int) -> Array:
-	var profile = NostalgicOfficerScript.get_entry(officer)
-	if profile != null:
-		return profile.lessons()
 	build()
-	return _schools[school(officer)]
+	var profile = NostalgicOfficerScript.get_entry(officer)
+	if profile == null:
+		return _schools[school(officer)]
+	# 模板由多名武将共用。按武将的基础智力补入吞一计策，读旧档时同样生效。
+	var result: Array = profile.lessons().duplicate()
+	_append_fc1_lessons(result, profile.intelligence)
+	return result
+
+
+static func _append_fc1_lessons(sources: Array, intelligence: int) -> void:
+	for source in _FC1_SOURCES:
+		if intelligence >= _rows[source].minimum_intelligence:
+			sources.append(source)
 
 
 static func formation(id: int):
@@ -420,6 +436,7 @@ static func enemy_tactics(officer: int, level: int, intelligence: int = -1, stre
 		support.append_array([0x26, 0x21])
 	if wisdom >= 240:
 		support.append(0x23)
+	_append_fc1_lessons(support, wisdom)
 	for source in support:
 		if unlocked(spells[source], level):
 			result.append(spells[source].id)

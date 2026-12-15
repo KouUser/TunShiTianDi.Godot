@@ -135,6 +135,80 @@ func _visit(x: int, y: int, place: int, tag: String, mood: int, direction := 2) 
 		await _field_motion(stage, tag, tag in ["blossom", "city", "coast"])
 
 
+## 徐州南门，脚下的石路紧贴右侧墙砖。对照未裁切和无投影两帧，避免整片抹掉脚影。
+func _check_gate_shadow() -> void:
+	var gate := Vector2i(31, 133)
+	app.state.x = gate.x
+	app.state.y = ViewportRules.continuous_tile_y_to_encoded_tile_y(gate.y)
+	app.state.direction = 0
+	app.reset_world_visuals(true)
+	app.return_to_world()
+	await _settle()
+	app.set_process(false)
+	var field := app.world_scene.hd_field
+	var canvas := field.canvas
+	var actors := canvas.get_node("Actors") as Node2D
+	var start := Vector2i(actors.to_global(Vector2(gate + Vector2i.DOWN) * 16).round())
+	var area := Rect2i(start, Vector2i(28, 8) * StitchedMap.DETAIL)
+	var clipped := field.get_texture().get_image().get_region(area)
+	canvas.contact_material.set_shader_parameter("clip_to_ground", false)
+	await _settle(2)
+	var raw := field.get_texture().get_image().get_region(area)
+	canvas.contact_material.set_shader_parameter("clip_to_ground", true)
+	canvas.hide_unused(0)
+	await _settle(2)
+	var clean := field.get_texture().get_image().get_region(area)
+	app.set_process(true)
+	var road := Rect2i(0, 0, 16 * StitchedMap.DETAIL, area.size.y)
+	var wall := Rect2i(road.end.x, 0, area.size.x - road.size.x, area.size.y)
+	for part: Rect2i in [road, wall]:
+		var full := raw.get_region(part).get_data()
+		var bare := clean.get_region(part).get_data()
+		_expect(full != bare, "missing shadow sample at gate " + str(part))
+		_expect(clipped.get_region(part).get_data() == (full if part == road else bare),
+				"gate shadow on wall or missing from road " + str(part))
+
+
+## 保持底图和灯光不变，分别撤去柱子和鼎、卧榻的高度。地面应变亮，墙上不能有重影。
+func _check_hall_shadows() -> void:
+	app.set_process(false)
+	var stage := app.world_scene.hd_field
+	var canvas := stage.canvas
+	var light := canvas.light_map
+	var base := light.get_texture().get_image()
+	var origin: Vector2 = stage.landscape.get_shader_parameter("origin")
+	var offset: Vector2 = stage.landscape.get_shader_parameter("cell_origin")
+	var start := Vector2i((origin * 16).floor() - (offset * 16).round())
+	var relief := canvas._relief
+	for kind in [HdScenery.Surface.PILLAR, HdScenery.Surface.HALL_PROP]:
+		var flat := relief.duplicate() as Image
+		for y in flat.get_height():
+			for x in flat.get_width():
+				if flat.get_pixel(x, y).r8 == kind:
+					flat.set_pixel(x, y, Color.TRANSPARENT)
+		stage.landscape.set_shader_parameter("relief", ImageTexture.create_from_image(flat))
+		light.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await _settle(2)
+		var without := light.get_texture().get_image()
+		var floor_pixels := 0
+		var wall_pixels := 0
+		for y in base.get_height():
+			for x in base.get_width():
+				if without.get_pixel(x, y).v - base.get_pixel(x, y).v < 0.05:
+					continue
+				var surface := relief.get_pixelv(start + Vector2i(x, y))
+				if surface.a8 == 0:
+					floor_pixels += 1
+				elif surface.r8 == HdScenery.Surface.STONE:
+					wall_pixels += 1
+		print("Court shadow ", kind, " floor=", floor_pixels, " wall=", wall_pixels)
+		_expect(floor_pixels >= 24 and wall_pixels == 0, "court shadow on wrong surface " + str(kind))
+	stage.landscape.set_shader_parameter("relief", canvas._height_map)
+	light.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await _settle(2)
+	app.set_process(true)
+
+
 ## 洞窟火把旁的箱子。只移除箱体高度，对比同一块地面，避免把黑描边或岩壁的影子当成投影。
 func _check_chest_shadow() -> void:
 	var field := app.world_scene.hd_field
@@ -200,7 +274,7 @@ func _all_maps() -> void:
 			world.render(app.state, sample.x * 16, sample.y * 16, 1.0, 1.0, false, app.wide_canvas_width(), false)
 			await _settle(2)
 			for cell in world._water_cells:
-				if world.water_layer.get_cell_source_id(cell) == WorldScene.SHADOW_WATER_SOURCE:
+				if world._water_cells[cell].x not in [0, WorldScene.LOUSANG_WATER_SOURCE]:
 					_expect(false, page.image_path + " square water shadow at " + str(cell))
 					break
 			var field := world.hd_field
@@ -445,7 +519,9 @@ func _run() -> void:
 	await _visit(415, 200, 102, "jizhou", HdLighting.Mood.DAY)
 	await _visit(311, 27, 104, "changshan", HdLighting.Mood.DAY)
 	await _visit(28, 130, 126, "city", HdLighting.Mood.DAY)
+	await _check_gate_shadow()
 	await _visit(24, 60, 3, "court", HdLighting.Mood.COURT)
+	await _check_hall_shadows()
 	await _visit(68, 391, 9, "cell", HdLighting.Mood.CELL)
 	await _visit(66, 54, 4, "cave", HdLighting.Mood.CAVERN)
 	await _check_chest_shadow()

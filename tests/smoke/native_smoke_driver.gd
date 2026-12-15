@@ -687,9 +687,9 @@ func _smoke_merchant(done: Array, res: Array) -> void:
 
 func _smoke_field_menu(done: Array, res: Array) -> void:
 	await NativeSmokeDriver.validation_press_mapped_button(app, 0x40)
-	check_result(NativeSmokeDriver.validation_menu_count(app) == 7 \
-			and NativeSmokeDriver.validation_menu_labels(app) == "部将|队列|装备|物品|谋略|保存|设置",
-		"K opens the seven field menu entries", NativeSmokeDriver.validation_menu_labels(app))
+	check_result(NativeSmokeDriver.validation_menu_count(app) == 8 \
+			and NativeSmokeDriver.validation_menu_labels(app) == "部将|队列|装备|物品|谋略|保存|读取|设置",
+		"K opens the eight field menu entries", NativeSmokeDriver.validation_menu_labels(app))
 	# 在同一个武器部位完成卸下和重新穿戴。
 	NativeSmokeDriver.validation_select(app, 2)
 	NativeSmokeDriver.validation_select(app, 0)
@@ -716,7 +716,7 @@ func _smoke_field_menu(done: Array, res: Array) -> void:
 	await NativeSmokeDriver.validation_press_mapped_button(app, 0x40)
 	check_result(NativeSmokeDriver.validation_is_menu(app) \
 			and NativeSmokeDriver.validation_menu_selection(app) == 2 \
-			and NativeSmokeDriver.validation_menu_count(app) == 7,
+			and NativeSmokeDriver.validation_menu_count(app) == 8,
 		"K from the equipment member list returns to 装备 in the field menu")
 	await NativeSmokeDriver.validation_press_mapped_button(app, 0x40)
 	check_result(NativeSmokeDriver.validation_is_world(app),

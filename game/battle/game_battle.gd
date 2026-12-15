@@ -226,6 +226,7 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 						or app.state.reserve.size() < RosterRules.RESERVE_CAPACITY)
 	var controller = app.battle_controller
 	controller.text_speed_raw = app.text_speed_raw
+	controller.instant_text = GameplaySettings.instant_dialogue()
 	controller.cursor_moved = func() -> void:
 		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.MENU_MOVE))
 	controller.confirmed = func() -> void:
@@ -383,10 +384,6 @@ static func commit_battle_state(app, result) -> void:
 	app.state.spent_sp = battle.allied_strategy_spent
 	if battle.allied_strategist_lost:
 		app.state.strategist_id = -1
-		app.state.strategy_capacity = 0
-		app.state.sp = 0
-	else:
-		app.state.sp = battle.allied_sp
 	app.state.keep_battle_formation(battle.formation(0), battle.allies)
 	for id in battle.recruited_character_ids:
 		if app.state.owns_character(int(id)):
@@ -401,6 +398,11 @@ static func commit_battle_state(app, result) -> void:
 		var recruited_result: Array = app.state.recruit(int(id), app.database)
 		if bool(recruited_result[0]) and int(id) == 0xBC:
 			app.state.set_flag(0x63C0C0, true)  # Seven-Star Sword $8AD0 marks the Nanyang identity too.
+	GameProgression.recalculate_strategy_capacity(app)
+	# 战损、复活和招降在下一次下令时生效，回合中途的问答不改变已排好的指令。
+	if battle.active_turns == null:
+		battle.allied_strategy_capacity = app.state.strategy_capacity
+		battle.allied_sp = app.state.sp
 
 
 static func complete_battle(app, outcome: int) -> void:

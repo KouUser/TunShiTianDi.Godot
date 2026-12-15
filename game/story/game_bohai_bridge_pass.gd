@@ -190,6 +190,8 @@ static func close_original_bohai_bridge_talk(app, generation: int) -> void:
 			return
 		clear_original_bohai_bridge_owner(app)
 		load(M_DIALOGUE).pump_actions(app)
+	if GameFieldRedraw.close_instant_dialogue(app, app.bohai_bridge_redraw_completed):
+		return
 	load(M_FIELD_REDRAW).redraw_source_field_prepared(app, app.bohai_bridge_redraw_completed, func(stages: Array) -> void:
 		var enter: Callable = stages[0].enter
 		stages[0].enter = func() -> void:

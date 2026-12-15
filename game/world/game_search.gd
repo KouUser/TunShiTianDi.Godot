@@ -108,12 +108,13 @@ static func search_at(app, x: int, y: int) -> void:
 	search_say(app, 0x002, func() -> void: search_delay(app, func() -> void: find_search_target(app)))
 
 
-# D456 waits for a fresh A/B, plays 0A, then renders ten locked frames.
-# The completed dialogue remains visible while that wait runs.
 static func search_delay(app, completed: Callable) -> void:
 	app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.CONFIRM))
+	if GameplaySettings.instant_dialogue():
+		completed.call()
+		return
 	app.search_delay_accumulator = 0
-	app.search_delay_frames = 10
+	app.search_delay_frames = DialogueWaitRules.CONFIRMATION_FRAMES
 	app.search_after_delay = completed
 
 

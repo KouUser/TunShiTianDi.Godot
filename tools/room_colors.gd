@@ -2,6 +2,7 @@ extends RefCounted
 ## 只在烘焙时使用。按实际铺下的原件区分材质，同一阻挡格可能是柜面、圆凳或地面。
 enum Piece { HOME, SHOP, SCREEN, STOOL, JAR, TEA, SHELF, DESK, BENCH, DISPLAY, GOODS,
 	SHELF_L, SHELF_R, INN_DESK, BED_HEAD, BED, SHOP_STOOL, SHOP_JAR, SIGN }
+const LONG_TABLE_ROOM := 13
 
 const WHITE := 0xf8f8f8
 const GOLD := 0xf7b400
@@ -48,8 +49,11 @@ const INDIGO := [0x5586d2, 0x315da9, 0x24356f]
 const TRADE := [0x55aadc, 0x2864ac, 0x223b69]
 const SIGN_FRAME := [0x985028, 0x692826, 0x3d1d28]
 # 07/1f 圆凳和 08/12 货样与背景共享源色，左右边界只覆盖原件。
-const SEAT_L := [1,3,1,1,1,1,1,1,1,1,1,2,4]
-const SEAT_R := [0,8,9,9,9,9,9,9,8,8,8,8,6]
+const SEAT_L := [1,2,1,1,1,1,1,1,1,1,1,2,4]
+const SEAT_R := [0,8,9,9,9,9,9,9,8,9,9,8,6]
+# 凳面到凳脚的整体外轮廓含一圈描边。民居的原件比店铺向右移一像素。
+const STOOL_LEFT := [3,1,0,0,0,0,0,0,0,0,0,1,2,3,4]
+const STOOL_RIGHT := [8,9,10,10,10,10,10,10,10,10,10,9,8,8,7]
 const GOODS_L := [5,5,4,3,2,1,1,1,1,3,5,7,8,9]
 const GOODS_R := [9,9,9,10,12,12,13,11,10,10,9,9,8,9]
 

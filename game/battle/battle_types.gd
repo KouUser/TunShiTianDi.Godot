@@ -83,6 +83,8 @@ class BattleCommand extends RefCounted:
 
 
 class BattleEvent extends RefCounted:
+	# 群体施计的首条事件记录本次施计的范围，包括反弹提示。
+	var group_event_count := 0
 	var side: int = 0
 	var actor_index: int = 0
 	var target_side: int = 0

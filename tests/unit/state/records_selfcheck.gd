@@ -315,6 +315,8 @@ func _run() -> void:
 	_eq(GameplaySettings.no_food_consumption(), false, "旧设置默认消耗兵粮")
 	_eq(GameplaySettings.walk_through_walls(), false, "旧设置默认不可穿墙")
 	_check(GameplaySettings.pixel_font(), "缺少字体选项时默认使用像素字体")
+	_check(GameplaySettings.actor_outline(), "旧设置默认保留人物描边")
+	GameplaySettings.set_actor_outline(false)
 	_check(GameplaySettings.fc_bgm(), "缺少配乐选项时默认使用 FC 配乐")
 	GameplaySettings.set_fc_bgm(false)
 	GameplaySettings.set_experience_multiplier(4)
@@ -337,12 +339,16 @@ func _run() -> void:
 	_check(settings_json is Dictionary and settings_json.has("skipRandomEncounters")
 		and settings_json.has("experienceMultiplier") and settings_json.has("goldMultiplier")
 		and settings_json.get("noFoodConsumption") == true and settings_json.get("walkThroughWalls") == true
-		and settings_json.get("pixelFont") == true and settings_json.get("fcBgm") == false, "设置文件含全部七个字段")
+		and settings_json.get("pixelFont") == true and settings_json.get("fcBgm") == false
+		and settings_json.get("actorOutline") == false, "设置文件保留所有选项")
+	_check(not GameplaySettings.actor_outline(), "关闭人物描边后重新加载")
+	GameplaySettings.set_actor_outline(true)
 	_check(not GameplaySettings.fc_bgm(), "新版配乐设置保留")
 	GameplaySettings.set_fc_bgm(true)
 	GameplaySettings.set_pixel_font(false)
 	GameplaySettings.settings = null
 	_check(not GameplaySettings.pixel_font() and GameplaySettings.fc_bgm(), "手动关闭像素字体并切回 FC 配乐后重新读取")
+	_check(GameplaySettings.actor_outline(), "恢复人物描边不受字体开关影响")
 	GameplaySettings.set_no_food_consumption(false)
 	GameplaySettings.set_walk_through_walls(false)
 	GameplaySettings.set_skip_random_encounters(false)

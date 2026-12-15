@@ -4,6 +4,7 @@ class_name GameModules
 
 const PATHS: Dictionary = {
 	"touch_controls": "res://game/ui/touch_controls.gd",
+	"touch_ornament": "res://game/ui/touch_ornament.gd",
 	"actor_colors": "res://game/rendering/actor_colors.gd",
 	"item_details": "res://game/data/item_details.gd",
 	"item_bag": "res://game/state/item_bag.gd",

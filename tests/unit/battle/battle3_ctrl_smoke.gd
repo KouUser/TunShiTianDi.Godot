@@ -21,6 +21,7 @@ func _initialize() -> void:
 		return
 	var art = RomArt.new(db)
 	_check_total_attack_clock(db, art)
+	_check_recovery_numbers(db, art)
 	for tactic_id in [0, 0x01, 0x0b]:
 		_check_single_advance(db, art, tactic_id)
 	var run_a = _run(db, art)
@@ -107,16 +108,31 @@ func _check_single_advance(db, art, tactic_id: int) -> void:
 		engine.resolve_tactic_effect(result, turn, officer, db.tactic(tactic_id))
 		expected = engine.enemies.size() if tactic_id == 0x01 else engine.allies.size()
 	var starts := []
+	var effect_ticks := []
+	var hit_ticks := []
+	var clock := [0]
+	var message_count := 0
+	var prior_message := false
 	controller.action_started = func(action): starts.append(action)
+	controller.on_impact_applied = func(_event): hit_ticks.append(clock[0])
 	controller.begin_result(result)
 	var returns := 0
 	var stayed_forward := true
 	for tick in 2500:
+		clock[0] = tick
+		if controller.is_message and not prior_message:
+			message_count += 1
+		prior_message = controller.is_message
 		if controller.is_command:
 			break
 		if state.attack_return_frame == 0:
 			returns += 1
 			stayed_forward = stayed_forward and starts.size() == expected
+		if state.phase == BattlePhase.ACTION and state.group_cast != null:
+			var cast := state.group_cast
+			for i in cast.targets.size():
+				if not cast.targets[i].failed and cast.target_frame(i) == BattleTacticEffects.APPROACH_TICKS:
+					effect_ticks.append(tick)
 		if state.phase == BattlePhase.ACTION and starts.size() > 1:
 			var frame := BattleAttackAnimation.frame_at(false, state.action_progress, state.attack_weapon_frames) \
 				if tactic_id == 0 else BattleTacticEffects.frame_at(state.action_progress,
@@ -124,12 +140,72 @@ func _check_single_advance(db, art, tactic_id: int) -> void:
 			stayed_forward = stayed_forward and frame >= BattleAttackAnimation.STEP_FRAMES
 		if controller.is_message and not starts.is_empty():
 			stayed_forward = stayed_forward and state.hold_attack_position
-		controller.tick(TICK, -1, controller.is_message, false, false)
+		controller.tick(TICK, -1, controller.is_message, false, tactic_id == 0x0b)
 	var tag := "双击" if tactic_id == 0 else str(db.tactic(tactic_id).name)
 	_check(expected > 1 and starts.size() == expected and stayed_forward and returns == 1
 		and controller.is_command, tag + " 全部目标结束后只归位一次")
 	_check(state.allied_soldiers == BattleController.counts(engine.allies)
 		and state.enemy_soldiers == BattleController.counts(engine.enemies), tag + " 逐次兵力结算一致")
+	if tactic_id != 0:
+		_check(effect_ticks.size() == starts.filter(func(e): return not e.failed).size(),
+			tag + " 每个成功目标只播一次动画")
+		for i in range(1, effect_ticks.size()):
+			_check(effect_ticks[i] - effect_ticks[i - 1] == 12, tag + " 特效逐人间隔 0.2 秒")
+		_check(not effect_ticks.is_empty() and not hit_ticks.is_empty() and hit_ticks[0] >= effect_ticks.back(),
+			tag + " 最后一人的动画开始后再同时跳字")
+		_check(message_count == 1 and hit_ticks.size() == expected and hit_ticks.count(hit_ticks[0]) == expected,
+			tag + " 仅一次对话，同帧结算所有目标")
+		_check(clock[0] < 150, tag + " 不串行等待每名武将")
+		if tactic_id == 1:
+			_check(state.hit_numbers.any(func(n): return n.side == 1 and n.slot == 1 and n.text == "反弹"),
+				"策返不打断特效，提示留在反弹者身上")
+		else:
+			_check(state.hit_numbers.size() == expected and state.hit_numbers.all(
+				func(n): return n.text.begins_with("+") and n.color.g > n.color.r), "群体治疗全部显示绿色")
+
+
+func _check_recovery_numbers(db, art) -> void:
+	for source in ["单体治疗", "药品", "饰品", "复活", "满兵"]:
+		var engine := _test_engine(db)
+		var ally = engine.allies[1]
+		var expected := 17
+		if source == "复活":
+			expected = 400
+			ally.soldiers = 0
+		elif source == "满兵":
+			expected = 0
+		else:
+			ally.soldiers -= expected
+		var controller := BattleController.new(db, art, engine, null, null, null)
+		var result := BattleTypes.BattleRoundResult.new()
+		var turn := BattleEngine.Turn.new()
+		if source == "单体治疗":
+			turn.command = BattleTypes.BattleCommand.tactic(0x0e, 1)
+			engine.resolve_tactic_effect(result, turn, engine.allies[0], db.tactic(0x0e))
+		elif source == "饰品":
+			ally.accessory = OfficerLoot.QINGLING_BOOK
+			engine.recover_accessories(result)
+		else:
+			var item := 0x30 if source == "复活" else 0x31
+			engine.allies[0].add_item(item)
+			turn.command = BattleTypes.BattleCommand.item(item, 1)
+			engine.use_item(result, turn)
+		var before: int = controller.presentation.allied_soldiers[1]
+		controller.begin_result(result)
+		var numbers: Array = controller.presentation.hit_numbers
+		for tick in 120:
+			if not numbers.is_empty() or controller.is_command:
+				break
+			controller.tick(TICK, -1, controller.is_message, false, false)
+		_check(controller.presentation.allied_soldiers[1] == before + expected, source + " 实际兵力")
+		if expected == 0:
+			_check(numbers.is_empty(), "满兵不显示 +0")
+		else:
+			_check(numbers.size() == 1 and numbers[0].slot == 1 and numbers[0].text == "+" + str(expected)
+				and numbers[0].color.g > numbers[0].color.r, source + " 只显示实际增加的兵力")
+			for tick in 45:
+				controller.tick(TICK, -1, false, false, false)
+			_check(numbers.is_empty(), source + " 及时清除")
 
 
 func _run(db, art) -> Dictionary:

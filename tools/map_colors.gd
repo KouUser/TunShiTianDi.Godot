@@ -163,9 +163,6 @@ func paint(image: Image, place: int, category: int, ids: PackedByteArray, cell :
 	parts.resize(grid.x * grid.y)
 	for i in ids.size():
 		parts[i + margin * grid.x] = _part(scene, ids[i], place < 0)
-	if scene == Scene.CAVE and place >= 0:
-		for tile in HdLighting.torch_positions(ids, grid):
-			parts[tile.y * grid.x + tile.x] = Part.TORCH
 	if scene == Scene.VILLAGE:
 		for i in ids.size():
 			if ids[i] in [0x35, 0x36]:
@@ -218,6 +215,18 @@ func paint(image: Image, place: int, category: int, ids: PackedByteArray, cell :
 			image.blit_rect(pieces[pixels], Rect2i(0, 0, SIZE, SIZE), start)
 	if place < 0 and scene in [Scene.ROOM, Scene.CAVE, Scene.CAMP] and ids.has(1):
 		_trim_chests(image)
+
+
+## 上格的火星和下格的支架共用源色，分开着色。保留两格之间的邻色，隔开周围地砖。
+static func cave_torch(source: Image) -> Image:
+	var padded := Image.create_empty(STRIDE, SIZE * 2 + 2, false, Image.FORMAT_RGBA8)
+	padded.blit_rect(source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ONE)
+	var result := Image.create_empty(SIZE, SIZE * 2, false, Image.FORMAT_RGBA8)
+	for y in [0, SIZE]:
+		var part := Part.TORCH if y == 0 else Part.BASE
+		var piece := _tile(padded.get_region(Rect2i(0, y, STRIDE, STRIDE)), Scene.CAVE, part)
+		result.blit_rect(piece, Rect2i(0, 0, SIZE, SIZE), Vector2i(0, y))
+	return result
 
 
 ## 独立图块不能读到图集里的其他物件。补景用地表会平铺，按自身首尾取邻色。
@@ -322,14 +331,19 @@ static func _tile(source: Image, scene: int, part: int) -> Image:
 	var pixels := PackedInt32Array()
 	pixels.resize(STRIDE * STRIDE)
 	var has_ink := false
+	var white_brick := false
+	var blue_brick := false
 	for y in STRIDE:
 		for x in STRIDE:
 			var color := source.get_pixel(x, y)
 			pixels[y * STRIDE + x] = (color.to_rgba32() >> 8) if color.a > 0 else -1
-			if x > 0 and y > 0 and x <= SIZE and y <= SIZE and color == Color.BLACK:
-				has_ink = true
-	# 顶墙和南墙的砖面会向相邻一格延伸。仅墙砖有连续的蓝白配色，水岸有黑色岸影。
-	if scene == Scene.TOWN and not has_ink and pixels.has(WHITE) and pixels.has(0x18e2e5):
+			if scene == Scene.TOWN and x > 0 and y > 0 and x <= SIZE and y <= SIZE:
+				match pixels[y * STRIDE + x]:
+					INK: has_ink = true
+					WHITE: white_brick = true
+					0x18e2e5: blue_brick = true
+	# 城墙会跨格，但只用当前格判断砖面。邻格的白石会把桥下明水误判为灰砖。
+	if scene == Scene.TOWN and not has_ink and white_brick and blue_brick:
 		part = Part.RAMPART
 	var blue_roof := part in [Part.ROOF_LEFT, Part.ROOF, Part.ROOF_RIGHT]
 	for y in SIZE:

@@ -47,6 +47,7 @@ static func try_start_original_lu_bu_departure(app, completed: Callable) -> bool
 		load(M_PROGRESSION).recalculate_strategy_capacity(app)
 		var battle_module = load(M_BATTLE)
 		app.battle.replace_allies_before_opening(battle_module.build_allies(app))
+		app.battle.allied_strategy_capacity = app.state.strategy_capacity
 		app.battle.allied_sp = app.state.sp
 		app.battle.allied_strategist_id = app.state.strategist_id
 		if app.state.strategist_id < 0:

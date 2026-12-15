@@ -100,6 +100,8 @@ class FakeApp extends RefCounted:
 	var reset_world_visuals_calls: int = 0
 	func return_to_world() -> void:
 		return_to_world_calls += 1
+		dialogue = null
+		mode = DialogueMod.ScreenMode.WORLD
 	func reset_world_visuals(_initial_formation: bool = false) -> void:
 		reset_world_visuals_calls += 1
 
@@ -152,12 +154,74 @@ func _expected_pages(fmt, text: String, continuations) -> Array:
 	return result
 
 
+func _check_instant_input(app: FakeApp) -> void:
+	var saved = GameplaySettings.settings
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	GameplaySettings.settings.instant_dialogue = true
+	var dt := 1.0 / 60.0
+	var finished := [0]
+	DialogueMod.say(app, "甲\f乙", -1, func(): finished[0] += 1, false, false,
+		WaitRules.DialogueWait.HELD_AB_WITH_DELAY)
+	app.dialogue.set_source_page_continuations([false])
+	DialogueMod.tick_original_reference_dialogue(app, dt, 0x80, 0)
+	_check(app.dialogue.current == "甲", "开窗的按键不会跳过首屏")
+	DialogueMod.tick_original_reference_dialogue(app, dt, 0x80, 0x80)
+	_check(app.dialogue.current == "乙" and app.field_dialogue_delay_frames == 0, "瞬间确认当帧翻页")
+	DialogueMod.tick_original_reference_dialogue(app, dt, 0x80, 0)
+	_check(finished[0] == 0, "长按不跳过下一页")
+	DialogueMod.tick_original_reference_dialogue(app, dt, 0x40, 0x40)
+	_check(finished[0] == 1 and app.audio_player.effect_calls.size() == 2, "瞬间末页保留确认音并立即完成")
+
+	var talk := FieldTalkMod.FieldTalkContinuation.new()
+	talk.owner = app.state
+	talk.campaign = app.campaign
+	talk.place = app.state.place
+	talk.slot = -1
+	talk.actions = {}
+	FieldTalkMod.restore_original_field_talk_continuation(app, talk)
+	FieldTalkMod.wait_original_field_talk_body(app, func(): finished[0] += 1)
+	app.held_dialogue_buttons = 0x80
+	FieldTalkMod.update_original_field_talk(app, dt)
+	_check(finished[0] == 1, "剧情等待新按键")
+	app.fresh_dialogue_buttons = 0x80
+	FieldTalkMod.update_original_field_talk(app, dt)
+	_check(finished[0] == 2 and app.field_talk_body_key_delay == 0, "剧情确认当帧交回控制权")
+	FieldTalkMod.finish_original_field_talk(app)
+	FieldTalkMod.sample_original_field_talk_buttons(app)
+	FieldTalkMod.update_original_field_talk(app, dt)
+	_check(app.field_talk_phase == FieldTalkMod.FieldTalkPhase.NONE and app.mode == DialogueMod.ScreenMode.WORLD
+		and app.dialogue == null and app.visual_stages == null and not app.field_key_wait_completed.is_valid(),
+		"瞬间关窗直接回到地图，释放对话且不进入逐行重绘")
+	GameplaySettings.settings = saved
+
+
 func _initialize() -> void:
 	var db = RomDatabaseScript.load_data()
 	_check(db != null and db.data != null, "RomDatabase.Load()")
+	_check_instant_input(_make_app(db))
 	var app := _make_app(db)
 	var fmt = app.text_formatter
 	var k := Contracts.CampaignActionKind
+
+	var sounds := [0]
+	var finished := [0]
+	var fast := DialoguePanelScript.new("甲乙丙", -1, Callable(), fmt, false, Callable(), false, 0)
+	fast.tick(TextSpeedRules.glyph_frames(0, fmt.advance("甲".unicode_at(0))) / 60.0)
+	_check(fast.revealed == 1 and fast.is_typing, "正常沿用原快档首字时间")
+	var instant := DialoguePanelScript.new("甲\n乙\f丙\f丁", -1, func(): finished[0] += 1,
+			fmt, false, func(): sounds[0] += 1, false, 0)
+	instant.show_instantly()
+	instant.set_source_page_continuations([true, false])
+	instant.reveal_source_prefix(1)
+	instant.tick(0.0)
+	_check(not instant.is_typing and instant.current == "甲\n乙" and finished[0] == 0, "瞬间首屏完整且不跳页")
+	instant.continue_page()
+	_check(not instant.is_typing and instant.current == "甲\n乙\n丙", "瞬间续页保留前文")
+	instant.continue_page()
+	_check(not instant.is_typing and instant.current == "丁" and finished[0] == 0, "瞬间翻页替换正文")
+	instant.continue_page()
+	instant.continue_page()
+	_check(finished[0] == 1 and sounds[0] == 0, "瞬间只完成一次且不叠放逐字音")
 
 	# ===== 1) DialoguePanel 构造/几何基线 =====
 	var legacy := DialoguePanelScript.new("", -1, Callable(), fmt, false, Callable(), false, 2)
@@ -410,6 +474,7 @@ func _initialize() -> void:
 	# 对齐基线自检的干净退出（避免 RID/resources still-in-use 收尾 ERROR）。
 	app.art = null
 	app2.art = null
+	app2.dialogue = null
 	app = null
 	app2 = null
 	DialogueMod._developer_token_regex = null

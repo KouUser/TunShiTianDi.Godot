@@ -14,7 +14,7 @@ static var touch_enabled := OS.has_feature("android") or "--touch-controls" in O
 static var gamepad_connected := false
 static var safe_margin := Vector2i.ZERO
 static var touch_hud_width := 0
-## 十字键图案右缘，用于微调下方文字的起点，不参与整页缩放。
+## 按方向盘的基础尺寸保留行内留白，放大触控键不会改变菜单排版。
 static var touch_pad_right := -LOGICAL_WIDTH
 
 

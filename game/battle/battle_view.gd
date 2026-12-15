@@ -172,6 +172,8 @@ func draw(screen, battle, state) -> void:
 	# The source weapon OAM has priority over the background, including dialogue.
 	if physical_playback and not state.hide_army:
 		draw_action_effect(screen, battle, state, layout)
+	if not state.hide_army and not state.hit_numbers.is_empty():
+		_draw_hit_numbers(screen, state, layout)
 
 
 static func str_null(s) -> String:
@@ -251,6 +253,7 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 	var tactic_frames: int = BattleTacticEffects.duration(tactic, action == null or action.failed)
 	var tactic_frame: int = BattleTacticEffects.frame_at(progress, tactic_frames)
 	var tactic_return: int = tactic_frames - BattleTacticEffects.APPROACH_TICKS
+	var group: BattleTacticEffects.GroupCast = state.group_cast if playing_action else null
 	var alive = state.allied_alive if side == 0 else state.enemy_alive
 	var fallen = state.allied_fallen if side == 0 else state.enemy_fallen
 	var column_offset: int = layout.outward(side)
@@ -312,6 +315,10 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 		var taking_damage: bool = playing_action and hit_target \
 			and (action.amount > 0 or action.amount == 0 and (not action.target_alive or visual_tactic_hit))
 		var tactic_hit: bool = taking_damage and visual_tactic_hit and tactic_frame < tactic_return
+		if group != null:
+			var age := group.frame - group.impact_frame
+			taking_damage = age >= 0 and age < BattleTacticEffects.TARGET_SHAKE_TICKS and group.hit_at(side, i)
+			tactic_hit = taking_damage
 		var first_hit_pose: bool = taking_damage and physical_attack and BattleAttackAnimation.is_flashing(hit_age)
 		# The source replaces the upright tiles after the damage report, once the hit has finished.
 		var awaiting_damage_report: bool = not state.total_attack and physical_attack and hit_target and not action.target_alive \
@@ -364,7 +371,8 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 					@warning_ignore("integer_division")
 					animation = (hit_age / 4) & 1
 			elif visual_tactic_hit:
-				var shake: int = BattleTacticEffects.target_shake(tactic, tactic_frame)
+				var shake: int = BattleTacticEffects.target_shake(tactic, tactic_frame) if group == null else \
+					BattleTacticEffects.shake_at_age(group.frame - group.impact_frame)
 				position.x += -shake if side == 0 else shake
 			elif progress >= 0.60 and progress < 0.83 and (action_frame & 2) == 0:
 				tint = hit_tint
@@ -507,18 +515,81 @@ static func fallen_position(side: int, index: int, state, layout: ArmyLayout) ->
 	return Vector2i(anchor[0] + spread, layout.sprite_y(index))
 
 
-func mark_fallen_at_impact(state, side: int, index: int) -> void:
+func _impact_x(state, side: int, index: int) -> int:
 	var x: int = unit_sprite_position(side, index, state, get_army_layout(state.backdrop))[0].x
 	var action = state.action
 	var forward: int = 1 if side == 0 else -1
-	if not state.total_attack and action.side == side and action.actor_index == index:
+	if not state.total_attack and action != null and action.side == side and action.actor_index == index:
 		if action.kind == BattleTypes.BattleActionKind.ATTACK:
 			x += forward * BattleAttackAnimation.step_distance(BattleAttackAnimation.frame_at(false,
 				state.action_progress, state.attack_weapon_frames))
 		elif action.kind == BattleTypes.BattleActionKind.TACTIC:
 			var length: int = BattleTacticEffects.duration(database.tactic(action.data_id), action.failed)
 			x += forward * BattleAttackAnimation.step_distance(BattleTacticEffects.frame_at(state.action_progress, length))
-	state.fallen_anchors.set_entry(side, index, [x, state.total_attack])
+	return x
+
+
+func mark_fallen_at_impact(state, side: int, index: int) -> void:
+	state.fallen_anchors.set_entry(side, index, [_impact_x(state, side, index), state.total_attack])
+
+
+func show_hit_number(state, side: int, slot: int, amount: int, text := "", color := Color.WHITE) -> void:
+	if slot < 0 or slot >= FormationRules.SLOT_COUNT:
+		return
+	for i in state.hit_numbers.size():
+		var other: BattleViewState.HitNumber = state.hit_numbers[i]
+		if other.side != side or other.slot != slot:
+			continue
+		# 多人同时反弹到同一武将时，合计显示本次损兵。
+		if other.age == 0 and other.amount != 0:
+			if amount == 0:
+				return
+			if signi(other.amount) == signi(amount):
+				amount += other.amount
+		state.hit_numbers.remove_at(i)
+		break
+	var hit := BattleViewState.HitNumber.new()
+	hit.side = side
+	hit.slot = slot
+	hit.anchor_x = _impact_x(state, side, slot)
+	hit.close_range = state.total_attack
+	hit.amount = amount
+	if amount > 0:
+		hit.text = str(amount)
+		hit.color = Color("ff4848")
+	elif amount < 0:
+		hit.text = "+" + str(-amount)
+		hit.color = Color("67ff95")
+	else:
+		hit.text = text
+		hit.color = color
+	state.hit_numbers.append(hit)
+
+
+static func _draw_hit_numbers(screen, state, layout: ArmyLayout) -> void:
+	for hit in state.hit_numbers:
+		var x: int = hit.anchor_x + layout.outward(hit.side)
+		var y: int = layout.sprite_y(hit.slot) - hit.bounce()
+		var align := HORIZONTAL_ALIGNMENT_LEFT if hit.side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		if hit.close_range:
+			# 总攻时小人之间只剩一格，把长数字提到交锋点上方。
+			x = (GameDisplay.LOGICAL_WIDTH - 48) >> 1
+			y -= 7
+			align = HORIZONTAL_ALIGNMENT_CENTER
+			for other in state.hit_numbers:
+				if other.close_range and other.slot == hit.slot and other.side != hit.side:
+					x += -18 if hit.side == 0 else 18
+					y = layout.sprite_y(hit.slot) - 11 - (hit.bounce() >> 2)
+					break
+		else:
+			x += 20 if hit.side == 0 else -52
+		var ink: Color = hit.color
+		ink.a = clampf((BattleViewState.HitNumber.LIFETIME - hit.age) / 8.0, 0.0, 1.0)
+		if screen is UiScene:
+			var actor: BattleUnitView = screen.battle_scene.unit(hit.side, hit.slot)
+			actor.show_hit(hit.text, ink, Vector2i(x + screen.center_offset_x, y), align, screen.ratio, screen.next_order())
+		else:
+			UiSkin.text(screen, hit.text, x, y, 48, 16, 13, ink, align, VERTICAL_ALIGNMENT_CENTER)
 
 
 static func total_attack_spread(outward: int, tick: int, slot_ticks: int) -> int:
@@ -542,6 +613,9 @@ func draw_action_effect(screen, battle, state, layout: ArmyLayout) -> void:
 
 	var actors = battle.allies if action.side == 0 else battle.enemies
 	if action.actor_index < 0 or action.actor_index >= actors.size():
+		return
+	if state.group_cast != null:
+		_draw_group_effects(screen, state, layout, state.group_cast)
 		return
 	var targets = battle.allies if action.target_side == 0 else battle.enemies
 	var has_target: bool = action.has_target_life and not action.failed \
@@ -589,6 +663,25 @@ func draw_action_effect(screen, battle, state, layout: ArmyLayout) -> void:
 	screen.draw_layer = previous_layer
 
 
+func _draw_group_effects(screen, state, layout: ArmyLayout, cast: BattleTacticEffects.GroupCast) -> void:
+	var tactic = database.tactic(state.action.data_id)
+	var layer: String = screen.draw_layer
+	screen.draw_layer = "Battle Effect"
+	for i in cast.targets.size():
+		var event := cast.targets[i]
+		var frame := cast.target_frame(i)
+		if event.failed or not event.has_target_life or frame < BattleTacticEffects.APPROACH_TICKS:
+			continue
+		var side := event.target_side
+		var slot := event.target_index
+		var point: Vector2i = unit_sprite_position(side, slot, state, layout)[0]
+		if not state.total_attack and side == event.side and slot == event.actor_index:
+			point.x += (1 if side == 0 else -1) * BattleAttackAnimation.STEP_PIXELS
+		_anchor_art(screen, point)
+		BattleTacticEffects.draw_frame(screen, tactic, side, frame, point + Vector2i(8, 8))
+	screen.draw_layer = layer
+
+
 static func caster_step_frame(state, tactic_frame: int) -> int:
 	if state.attack_return_frame >= 0:
 		return maxi(0, BattleAttackAnimation.STEP_FRAMES - state.attack_return_frame)
@@ -612,6 +705,12 @@ static func battle_portrait_bounds(screen, side: int) -> Rect2i:
 
 func tactic_message_offset(state, layout: ArmyLayout) -> int:
 	var action = state.action
+	if state.group_cast != null:
+		var lowest := 0
+		for event in state.group_cast.targets:
+			if event.has_target_life and not event.failed:
+				lowest = maxi(lowest, layout.sprite_y(event.target_index) + BATTLE_ACTOR_HEIGHT / 2)
+		return clampi(lowest + BattleTacticEffects.bottom(database.tactic(action.data_id)) - DOCK_TOP, 0, DOCK_MARGIN)
 	if action == null or action.kind != BattleTypes.BattleActionKind.TACTIC or action.failed or not action.has_target_life \
 			or action.target_index < 0 or action.target_index >= FormationRules.SLOT_COUNT:  # [B5] (uint) 判
 		return 0
@@ -797,9 +896,11 @@ func draw_tactic_choices(screen, state) -> void:
 		var locked: bool = state.formation_choices_enabled != null and not state.formation_choices_enabled[i]
 		UiSkin.text(screen, label, x, y, cell_width, row_height, font_size,
 			UiSkin.muted if locked else UiSkin.white, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+	if end < state.choices.size():
+		UiSkin.cursor(screen, bounds.get_center().x - 3, bounds.end.y - 6, true)
 
 	var right_edge: int = GameDisplay.LOGICAL_WIDTH + screen.center_offset_x - 3
-	var label_x: int = mini(bounds.end.x + 10, right_edge - 47)
+	var label_x: int = mini(bounds.end.x + 10, right_edge - 52)
 	var label_width: int = mini(73, right_edge - label_x)
 	var label_height := (DOCK_HEIGHT - 2) >> 1
 	draw_tactic_point_label(screen, Rect2i(label_x, DOCK_TOP, label_width, label_height), "策略点",
@@ -811,8 +912,9 @@ func draw_tactic_choices(screen, state) -> void:
 
 static func draw_tactic_point_label(screen, bounds: Rect2i, label: String, value: int) -> void:
 	UiSkin.frame(screen, bounds)
-	var inset: int = 10 if bounds.size.x >= 55 else 4
-	var font_size: int = DOCK_TEXT_SIZE if bounds.size.x >= 55 else 8
+	# 三字标签和四位点数共用一行，先保证文字间距，再向两边增加留白。
+	var inset := clampi((bounds.size.x - 52) >> 1, 4, 10)
+	var font_size: int = DOCK_TEXT_SIZE if bounds.size.x >= 60 else 8
 	UiSkin.text(screen, label, bounds.position.x + inset, bounds.position.y, bounds.size.x - 2 * inset, bounds.size.y,
 		font_size, UiSkin.muted, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 	UiSkin.text(screen, str(value), bounds.position.x + inset, bounds.position.y, bounds.size.x - 2 * inset,

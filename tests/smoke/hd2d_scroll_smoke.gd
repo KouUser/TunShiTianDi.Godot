@@ -7,6 +7,7 @@ const SPOTS := [
 	Vector3i(26, 233, 124), Vector3i(454, 18, 5),
 	Vector3i(119, 389, 32), Vector3i(119, 426, 33), Vector3i(135, 520, 40),
 	Vector3i(368, 101, 103), Vector3i(396, 377, 127), Vector3i(423, 242, 105),
+	Vector3i(46, 129, 126), Vector3i(31, 141, 126), # 徐州东墙、南门
 ]
 const STEPS := [0, 1, 2, 3, 4, 5, 3, 1, 0]
 
@@ -66,7 +67,10 @@ func _check_spot(spot: Vector3i) -> void:
 		var reference := fresh.hd_field.canvas
 		var first := scene.light_map.get_texture().get_image().get_data()
 		var expected := reference.light_map.get_texture().get_image().get_data()
-		if first != expected or scene._relief.get_data() != reference._relief.get_data():
+		if (first != expected or scene._relief.get_data() != reference._relief.get_data()
+				or scene.contact_material == reference.contact_material
+				or scene.contact_material.get_shader_parameter("ground_origin") !=
+				reference.contact_material.get_shader_parameter("ground_origin")):
 			push_error("Terrain mismatch at %s frame %d" % [spot, index])
 			failures += 1
 		if world._resolved.size() > world._map_area.grow(1).get_area():

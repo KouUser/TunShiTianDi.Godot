@@ -131,6 +131,7 @@ static func physical_damage(attacker, target, variance_index: int,
 		damage = damage * formation_defense / 256
 	if target.defending:
 		damage >>= 1
+	# 会心已在选取威力系数时结算，击柔和倍击仍在末尾加一前依次生效。
 	if guard:
 		damage >>= 1
 	if doubled:

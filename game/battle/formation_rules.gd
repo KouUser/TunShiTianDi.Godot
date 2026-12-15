@@ -143,7 +143,8 @@ static func blocks_tactic(own: int, opposing: int, tactic_id: int) -> bool:
 		return false
 	return tactic_id >= 0x0B and tactic_id <= 0x0F or tactic_id == 0x13 or tactic_id == 0x14 or \
 		tactic_id == 0x19 or tactic_id == 0x1D or tactic_id == 0x1E or \
-		tactic_id == 0x5F or tactic_id == 0x6E or tactic_id == 0x72
+		tactic_id == 0x5F or tactic_id == 0x6E or tactic_id == 0x72 or \
+		tactic_id == SanguowaiTactics.GUARD or tactic_id == SanguowaiTactics.DOUBLE_STRIKE
 
 
 static func timed_rounds(id: int, roll: int) -> int:

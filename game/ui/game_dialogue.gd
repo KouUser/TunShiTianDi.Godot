@@ -42,6 +42,30 @@ static func _developer_token() -> RegEx:
 	return _developer_token_regex
 
 
+## 普通速度保留确认音后的停顿。瞬间模式在本次按键内交回控制权，
+## 后续回调可能建立新对话，因此先清理旧页的光标和计时。
+static func confirm_page(app, panel: DialoguePanel) -> void:
+	if app.audio_player != null:
+		app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
+	panel.source_held_confirmation = false
+	app.field_dialogue_delay_accumulator = 0.0
+	app.field_dialogue_delay_frames = 0 if panel.instant_text else DialogueWaitRulesScript.CONFIRMATION_FRAMES
+	if panel.instant_text:
+		panel.continue_page()
+
+
+static func tick_page_delay(app, panel: DialoguePanel, delta_time: float) -> bool:
+	if app.field_dialogue_delay_frames <= 0:
+		return false
+	app.field_dialogue_delay_accumulator += clampf(delta_time, 0.0, 0.25) * 60.0
+	var ticks := int(app.field_dialogue_delay_accumulator)
+	app.field_dialogue_delay_accumulator -= float(ticks)
+	app.field_dialogue_delay_frames = maxi(0, app.field_dialogue_delay_frames - ticks)
+	if app.field_dialogue_delay_frames == 0:
+		panel.continue_page()
+	return true
+
+
 static func tick_original_reference_dialogue(app, delta_time: float, held: int, fresh: int) -> bool:
 	var active = app.dialogue
 	if app.mode != ScreenMode.DIALOGUE or active == null or not active.has_source_page_controls:
@@ -58,34 +82,22 @@ static func tick_original_reference_dialogue(app, delta_time: float, held: int, 
 	active.tick(delta_time)
 	if app.mode != ScreenMode.DIALOGUE or app.dialogue != active:
 		return true
-	if app.field_dialogue_delay_frames > 0:
-		app.field_dialogue_delay_accumulator += minf(0.25, maxf(0.0, delta_time)) * 60.0
-		var delay_ticks := int(app.field_dialogue_delay_accumulator)
-		app.field_dialogue_delay_accumulator -= float(delay_ticks)
-		app.field_dialogue_delay_frames -= delay_ticks
-		if app.field_dialogue_delay_frames <= 0:
-			active.continue_page()
+	if tick_page_delay(app, active, delta_time) or active.is_typing:
 		return true
-	if active.is_typing:
-		return true
+	if active.instant_text:
+		held &= fresh
 	var last: bool = active.is_last_page
 	var accepts: bool = DialogueWaitRulesScript.accepts(app.field_dialogue_wait, true, held, fresh) if last else (held & 0xC0) != 0
 	active.source_held_confirmation = (not last) or app.field_dialogue_wait == DialogueWait.HELD_AB_WITH_DELAY or active.source_final_held_confirmation
 	active.source_confirmation_ticks = app.field_prompt_ticks
 	if not accepts:
 		return true
+	app.field_prompt_ticks = 0
+	app.field_prompt_accumulator = 0.0
 	if (not last) or DialogueWaitRulesScript.delays(app.field_dialogue_wait, true):
-		if app.audio_player != null:
-			app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
-		app.field_dialogue_delay_frames = DialogueWaitRulesScript.CONFIRMATION_FRAMES
-		app.field_dialogue_delay_accumulator = 0.0
-		app.field_prompt_ticks = 0
-		app.field_prompt_accumulator = 0.0
-		active.source_held_confirmation = false
+		confirm_page(app, active)
 	else:
 		active.source_held_confirmation = false
-		app.field_prompt_ticks = 0
-		app.field_prompt_accumulator = 0.0
 		active.continue_page()
 	return true
 
@@ -223,15 +235,18 @@ static func pump_actions(app) -> void:
 			continue
 		elif kind == CampaignActionKind.REMOVE_PARTY:
 			app.state.detach_story_member(action.id, action.value)
+			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.REMOVE_FROM_FORMATION:
 			var remove_index: int = app.state.formation.find(action.id)
 			if remove_index >= 0:
 				app.state.formation.remove_at(remove_index)
 				app.state.clear_map_formation()
+				GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.REMOVE_PHYSICAL_SLOT:
 			app.state.detach_physical_slot(action.id, true)
+			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.RECOVER_LIVING_PARTY:
 			var revived = app.state.member(action.id)
@@ -333,15 +348,16 @@ static func pump_actions(app) -> void:
 			elif action.value == 1:
 				app.state.prepare_story_recovery()
 				app.state.restore_living_party_soldiers()
-				load(M_PROGRESSION).recalculate_strategy_capacity(app)
 			else:
 				app.state.heal_party()
+			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.SCALE_PARTY_SOLDIERS:
 			for member in app.state.party:
 				@warning_ignore("integer_division")
 				member.soldiers = maxi(0, member.soldiers * action.value / maxi(1, action.id))
 				member.zero_soldier_alive = false
+			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.NIGHT_REST:
 			load(M_NIGHT_AMBUSH).start_night_rest(app)
@@ -628,6 +644,8 @@ static func say(app, text, speaker: int, completed: Callable, opening_narration:
 	app.dialogue = DialoguePanel.new(text, speaker, completed, app.text_formatter, portrait,
 		func() -> void: app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.TEXT_GLYPH)),
 		automatic_completion or wait == DialogueWait.AUTOMATIC, app.text_speed_raw)
+	if GameplaySettings.instant_dialogue():
+		app.dialogue.show_instantly()
 	app.dialogue.speaker_name = name
 	app.mode = ScreenMode.DIALOGUE
 	field_talk.remember_original_field_talk_body(app)
@@ -642,6 +660,8 @@ static func try_original_story_recruit(app, action) -> void:
 			prepend_actions(app, app.campaign.resolve_callback(callback, app.state))
 		pump_actions(app)
 	if joined:
+		if not recruit[1]:
+			GameProgression.recalculate_strategy_capacity(app)
 		if action.place >= 0 and action.x >= 0:
 			app.world_actors.hide_actor(action.place, action.x)
 		follow.call()
@@ -686,5 +706,6 @@ static func join_party(app, id: int) -> bool:
 		return false
 	var recruit = app.state.recruit(id, app.database)
 	if recruit[0] and not recruit[1]:
+		GameProgression.recalculate_strategy_capacity(app)
 		app.party_trail.reset(app.state)
 	return recruit[0]

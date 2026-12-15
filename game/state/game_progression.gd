@@ -5,19 +5,24 @@ const ProgressionScript := preload("res://game/state/progression.gd")
 const NostalgicOfficerScript := preload("res://game/data/nostalgic_officer.gd")
 
 
-## 否则按智力恢复统御点数（$B851 语义在 BattleLoadout 桩内）。
-static func recalculate_strategy_capacity(app) -> void:
+## 军师决定可选计策和阵法，孟德新书也参与任职判定。
+static func strategist(app):
 	var member = app.state.member(app.state.strategist_id)
-	var strategist = app.database.character(app.state.strategist_id)
-	if member != null and member.accessory == OfficerLoot.MENGDE_BOOK:
-		strategist = BattleLoadout.from_party(app.database, app.state, member)
-	if not app.state.is_alive(member) or not NostalgicOfficerScript.can_advise(strategist):
+	if not app.state.is_alive(member) or not app.state.formation.has(member.id):
+		return null
+	var officer = app.database.character(member.id)
+	if member.accessory == OfficerLoot.MENGDE_BOOK:
+		officer = BattleLoadout.from_party(app.database, app.state, member)
+	return officer if NostalgicOfficerScript.can_advise(officer) else null
+
+
+static func recalculate_strategy_capacity(app) -> void:
+	if strategist(app) == null:
 		app.state.strategist_id = -1
 		app.state.strategy_capacity = 0
 	else:
-		app.state.strategy_capacity = BattleLoadout.restored_strategy_points(
-				strategist.intelligence, app.state.maximum_sp)
-	app.state.sp = maxi(0, app.state.strategy_capacity - app.state.spent_sp)
+		app.state.strategy_capacity = BattleLoadout.party_strategy_capacity(app.database, app.state)
+	app.state.sp = BattleLoadout.available_strategy_points(app.state.strategy_capacity, app.state.spent_sp)
 
 
 ## 设置总经验后驱动原版升级序列（completed 为升级演出完成回调）。

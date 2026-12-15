@@ -2,9 +2,9 @@ class_name GameFieldOverview
 extends RefCounted
 ## 将队伍、物品、计策和资源绑定到野外菜单各区域。
 
-enum FieldCommand { GENERALS, TEAM, EQUIPMENT, ITEMS, TACTICS, SAVE, SETTINGS }
+const FieldCommand := GameMenus.FieldCommand
 
-const FIELD_COMMAND_LABELS: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "设置"]
+const FIELD_COMMAND_LABELS := GameMenus.FIELD_COMMAND_LABELS
 const TEAM_LABELS: Array = ["队列", "军师"]
 
 
@@ -75,9 +75,9 @@ static func draw_overview_party(app, target, painter: RomArt, layout: FieldMenuL
 			layout.rect(184.0, 46.0, 200.0, 200.0), true)
 		draw_reference_text(app, target, layout, GameMenus.menu_member_name(app, app.state.member(app.state.strategist_id)),
 			layout.centered(284, -190, 340, 82), 42, null, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_reference_text(app, target, layout, "谋", layout.centered(199.0, -271.0, 150.0, 100.0), 42, UiSkin.muted)
+	draw_reference_text(app, target, layout, "谋", layout.centered(154.0, -271.0, 60.0, 100.0), 42, UiSkin.muted)
 	draw_reference_text(app, target, layout, str(app.state.sp) + "/" + str(app.state.strategy_capacity),
-		layout.centered(355.0, -271.0, 150.0, 100.0), 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
+		layout.centered(321.0, -271.0, 250.0, 100.0), 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_reference_text(app, target, layout, FormationRules.name(app.state.map_formation_id),
 		layout.centered(286.0, -352.0, 320.0, 100.0), 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -248,14 +248,24 @@ static func draw_settings(app, target, layout: FieldMenuLayout, panel: MenuPanel
 	header.size.y = layout.pixels(92)
 	UiSkin.frame(target, header)
 	draw_reference_text(app, target, layout, panel.title, header, 42, null, HORIZONTAL_ALIGNMENT_CENTER)
+	@warning_ignore("integer_division")
+	var page := panel.selection / panel.visible_rows
+	var pages := ceili(float(panel.entries.size()) / panel.visible_rows)
+	var first := page * panel.visible_rows
+	var end := mini(first + panel.visible_rows, panel.entries.size())
+	if pages > 1:
+		var counter := header.grow_individual(0, 0, -layout.pixels(48), 0)
+		draw_reference_text(app, target, layout, "%d/%d" % [page + 1, pages], counter, 38,
+				UiSkin.muted, HORIZONTAL_ALIGNMENT_RIGHT)
 	var frame := layout.overview.grow_individual(0, -header.size.y - layout.pixels(FieldMenuLayout.COLUMN_GAP), 0, 0)
 	UiSkin.frame(target, frame)
 	var margin := layout.pixels(16)
 	var content := frame.grow_individual(0, -margin, 0, -margin)
 	var arrow := Vector2i(layout.pixels(20), layout.pixels(32))
-	for i in panel.entries.size():
-		var row := FieldMenuLayout.row(content, i, panel.entries.size())
-		var label := row.grow_individual(-layout.pixels(110), 0, -layout.pixels(620), 0)
+	var label_inset := layout.pixels(340)
+	for i in range(first, end):
+		var row := FieldMenuLayout.row(content, i - first, end - first)
+		var label := row.grow_individual(-label_inset, 0, -layout.pixels(620), 0)
 		var entry: MenuEntry = panel.entries[i]
 		if entry is GameMenus.FieldSetting:
 			var value := row.grow_individual(-layout.pixels(690), 0, -layout.pixels(190), 0)
@@ -267,7 +277,10 @@ static func draw_settings(app, target, layout: FieldMenuLayout, panel: MenuPanel
 		else:
 			draw_reference_text(app, target, layout, entry.menu_label, label, 39)
 		if panel.show_cursor and i == panel.selection:
-			draw_field_cursor(app, target, layout, frame.position.x + layout.pixels(62), _rect_center_y(row))
+			draw_field_cursor(app, target, layout, label.position.x - layout.pixels(48), _rect_center_y(row))
+	if end < panel.entries.size():
+		UiSkin.get_down_cursor(target, Rect2i(frame.get_center().x - (arrow.y >> 1),
+				frame.end.y - layout.pixels(38), arrow.y, arrow.x))
 
 
 static func draw_field_list(app, target, bounds: Rect2i, panel, empty = null, row_height: int = 0,

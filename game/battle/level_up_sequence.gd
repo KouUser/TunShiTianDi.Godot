@@ -27,6 +27,7 @@ var stage: int = 0
 var growth_index: int = 0
 var learner_index: int = 0
 var physical: int = -1
+var strategy_capacity: int = 0
 var random_calls: int = 0
 var completed_levels: int = 0
 var finished: bool = false
@@ -117,14 +118,20 @@ func next():
 				var random: int = drawn[0]
 				state.random_seed = drawn[1]
 				random_calls += 1
-				# Keep the existing native255 cap; overflow has no oracle in this package.
+				# 存档的 maximumSp 是个人成长基准，队伍合计不受 255 限制。
 				state.maximum_sp = min(255, state.maximum_sp + LevelUpRules.strategy_point_gain(random))
+				strategy_capacity = BattleLoadout.party_strategy_capacity(database, state)
+				# 没有有效军师时仍保留成长，跳过「策略点增至 0」的提示。
+				if strategy_capacity == 0:
+					stage = 0
+					completed_levels += 1
+					continue
 				stage = 10
 				return step(LevelUpStepKind.HELD_AB_WAIT, 0xB668)
 			10:
 				stage = 0
 				completed_levels += 1
-				return step(LevelUpStepKind.MESSAGE, 0xB66B, 0x07D, physical, state.maximum_sp)
+				return step(LevelUpStepKind.MESSAGE, 0xB66B, 0x07D, physical, strategy_capacity)
 			_:
 				push_error("Unknown source level-up stage.")
 				return null

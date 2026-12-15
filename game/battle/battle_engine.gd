@@ -607,7 +607,7 @@ func attack(result, turn, target_side: int, target_index: int, force_critical: b
 		var castle_protected: bool = turn.side == 0 and is_fixed_battle and gate == 0 and not left_protection
 		var castle: int = FormationRules.castle_multiplier(source_formation, recipient_formation,
 			turn.index, castle_factor(fixed_battle_id)) if castle_protected else 256
-		var guard: bool = effects[recipient_side if gate > 0 else turn.side ^ 1].guard and (not is_fixed_battle or not left_protection)
+		var guard: bool = effects[recipient_side].guard and (not is_fixed_battle or not left_protection)
 		var garrison: bool = use_enhanced_enemy_ai and is_fixed_battle and turn.side == 1 and recipient_side == 0
 		var amount: int = BattleRules.physical_damage(actor, target, next(16), critical, castle,
 			guard, effects[turn.side].double_strike.has(turn.index), ambush,
@@ -643,6 +643,11 @@ func tactic_cast_error(side: int, tactic, points: int) -> String:
 		return error
 	if effects[side].tactic_immunity > 0 and tactic.id != 0x19:
 		return "计策被封，请先解策。"
+	if tactic.id == SanguowaiTactics.GUARD:
+		if effects[side].guard:
+			return "全军已有击柔计保护。"
+		if side == 0 and _buff_queued(tactic.id):
+			return "本回合已安排击柔计。"
 	if tactic.id == SanguowaiTactics.ESCAPE and not allow_retreat:
 		return "此战无法撤退。"
 	if tactic.id in [0x69, 0x6A] and not is_fixed_battle:
@@ -690,7 +695,25 @@ func _tactic_immune(target, tactic_id: int) -> bool:
 	return SanguowaiTactics.dunjia_blocks(target, tactic_id) or not _innate_immunity_reason(target, tactic_id).is_empty()
 
 
+## 下令时防止多人重复占用计谋值。行动时只看已经生效的状态。
+func _buff_queued(id: int, target: int = -1) -> bool:
+	if active_turns != null:
+		return false
+	for command in pending.values():
+		if command.kind == BattleTypes.BattleActionKind.TACTIC and command.data_id == id \
+				and (target < 0 or command.target_index == target):
+			return true
+	return false
+
+
 func tactic_target_error(tactic, index: int) -> String:
+	if tactic.id == SanguowaiTactics.DOUBLE_STRIKE:
+		if index < 0 or index >= allies.size():
+			return "请选择一名我方武将。"
+		if effects[0].double_strike.has(index):
+			return "该武将已有倍击计。"
+		if _buff_queued(tactic.id, index):
+			return "本回合已为该武将安排倍击计。"
 	if tactic.id == SanguowaiTactics.REFLECT and effects[0].tactic_reflections.has(index):
 		return "该武将已有策返保护"
 	if tactic.cursor_attribute != 128 or index < 0 or index >= enemies.size():
@@ -707,7 +730,7 @@ func tactic_target_error(tactic, index: int) -> String:
 func tactic_probability(side: int, actor, target, tactic) -> float:
 	if _tactic_immune(target, tactic.id):
 		return 0.0
-	if tactic.category == 3 or tactic.id in [SanguowaiTactics.REFLECT, SanguowaiTactics.REVIVAL]:
+	if tactic.category == 3 or tactic.recovery_attribute >= 128 or tactic.id == SanguowaiTactics.REFLECT:
 		return 1.0
 	var chance := mini(16, tactic_threshold(side, actor.intelligence, target.intelligence, tactic.id)) / 16.0
 	if tactic.id == 0x1A:
@@ -736,7 +759,7 @@ func use_tactic(result, turn) -> void:
 	if not error.is_empty():
 		log_message(result, turn, error, true)
 		return
-	if turn.side == 0 and turn.command.target_index >= 0:
+	if turn.side == 0 and (turn.command.target_index >= 0 or tactic.id == SanguowaiTactics.DOUBLE_STRIKE):
 		error = tactic_target_error(tactic, turn.command.target_index)
 		if not error.is_empty():
 			log_message(result, turn, error, true)
@@ -799,6 +822,7 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 		group_divisor = maxi(1, living - 1)
 	if first < 0:
 		return
+	var first_event: int = result.events.size()
 	for loop_index in range(first, end):
 		if not actor.is_alive:
 			break
@@ -809,6 +833,8 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 		if target_side != turn.side and effects[target_side].tactic_reflections.has(loop_index):
 			effects[target_side].tactic_reflections.erase(loop_index)
 			source_notice(result, target_side, -1, targets[loop_index].name + " 将计策反弹了！")
+			if group_cast:
+				result.events.back().target_index = loop_index
 			resolved_side = turn.side
 			resolved_index = turn.index
 		var target = units(resolved_side)[resolved_index]
@@ -831,6 +857,13 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 			if target.soldiers > 0:
 				target.zero_soldier_alive = false
 			record_effect(result, turn, target_side, loop_index, tactic.id, -heal, target.name + " 经 " + tactic.name + " 恢复 " + str(heal) + " 兵。")
+		elif tactic.id == SanguowaiTactics.DOUBLE_STRIKE:
+			# 吞一的友方增益不进行智力对抗，也不占用会心判定。
+			var boosted: Array = effects[resolved_side].double_strike
+			if not boosted.has(resolved_index):
+				boosted.append(resolved_index)
+			record_effect(result, turn, resolved_side, resolved_index, tactic.id, 0,
+				"%s对%s使用倍击计。\n物理伤害加倍，可叠加会心。" % [actor.name, target.name])
 		elif tactic.id >= SanguowaiTactics.ID_OFFSET:
 			apply_sanguowai_target_tactic(result, turn, tactic, actor, target, resolved_side, resolved_index)
 		elif tactic_succeeds(turn, actor.intelligence, target.intelligence, tactic.id):
@@ -858,6 +891,9 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 				attack(result, turn, resolved_side, resolved_index, false, false, false, true)
 		else:
 			log_message(result, turn, tactic.name + " 未能奏效。", true)
+	if group_cast and result.events.size() > first_event:
+		# 保留逐目标的日志和结算顺序，演出按同一次施计播放。
+		result.events[first_event].group_event_count = result.events.size() - first_event
 
 
 func apply_sanguowai_side_tactic(result, turn, tactic, actor) -> void:
@@ -975,8 +1011,13 @@ func side_tactic(result, turn, tactic) -> void:
 	var own = effects[turn.side]
 	var opponent = effects[turn.side ^ 1]
 	match tactic.id:
-		0x10:
+		SanguowaiTactics.GUARD:
 			own.guard = true
+			turn.resolved_target_side = turn.side
+			turn.resolved_target_index = -1
+			record_effect(result, turn, turn.side, -1, tactic.id, 0,
+				units(turn.side)[turn.index].name + "使用击柔计。\n全军受到的物理伤害减半。")
+			return
 		0x11:
 			own.fire_protection = true
 		0x12:
@@ -1297,6 +1338,9 @@ func log_message(result, turn, message: String, failed: bool = false, source_dia
 	ev.kind = turn.command.kind
 	ev.data_id = turn.command.data_id
 	ev.failed = failed
+	if failed and turn.tactic_command_present and turn.command.target_index == BattleTypes.BattleCommand.ALL_TARGETS:
+		ev.target_side = turn.resolved_target_side
+		ev.target_index = turn.resolved_target_index
 	ev.source_dialogue_id = source_dialogue_id
 	ev.text = message
 	result.events.append(ev)

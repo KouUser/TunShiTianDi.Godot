@@ -50,3 +50,9 @@ offset_bottom = 40.0
 scale = Vector2(-0.318471, 0.33333334)
 value = 75.0
 texture_progress = SubResource("Atlas_hp")
+
+[node name="HitNumber" type="Label" parent="."]
+visible = false
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.06, 0.02, 0.04, 1)
+vertical_alignment = 1

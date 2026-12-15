@@ -6,9 +6,9 @@ const CampaignContractsScript := preload("res://game/story/campaign_contracts.gd
 ## 装配批的 int 字段，duck 比较）。
 enum ScreenMode { TITLE, WORLD, MENU, DIALOGUE, WAITING, BATTLE, STATISTICS, TRANSITION, ENDING, OPENING }
 
-enum FieldCommand { GENERALS, TEAM, EQUIPMENT, ITEMS, TACTICS, SAVE, SETTINGS }
+enum FieldCommand { GENERALS, TEAM, EQUIPMENT, ITEMS, TACTICS, SAVE, LOAD, SETTINGS }
 
-const FIELD_COMMAND_LABELS: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "设置"]
+const FIELD_COMMAND_LABELS: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "读取", "设置"]
 const TEAM_LABELS: Array = ["队列", "军师"]
 
 static func _field_item_list_or(app, fallback: Callable) -> Callable:
@@ -172,6 +172,7 @@ static func show_field_command_menu(app, selected, return_member = null) -> void
 		MenuEntry.new(labels[FieldCommand.ITEMS], func(): show_inventory(app, item_owner)),
 		MenuEntry.new(labels[FieldCommand.TACTICS], func(): load("res://game/ui/game_field_tactics.gd").show_field_tactics(app)),
 		MenuEntry.new(labels[FieldCommand.SAVE], func(): show_field_save(app)),
+		MenuEntry.new(labels[FieldCommand.LOAD], func(): GameRecords.show_load(app)),
 		MenuEntry.new(labels[FieldCommand.SETTINGS], func(): show_field_settings(app)),
 	], func(): app.return_to_world())
 	configure_menu(app, FieldMenuRules.MENU_X, FieldMenuRules.MENU_Y,
@@ -237,12 +238,10 @@ static func _reward(label: String, value: int, setter: Callable) -> FieldSetting
 
 
 static func show_field_settings(app, selection: int = 0) -> void:
-	# 文字速度的内部值是字间延迟，越小越快。
-	var speed := 2 - (int(app.text_speed_raw) >> 1)
 	var volume := clampi(roundi(_get_master_volume() * 4.0), 0, 4)
 	var entries: Array = [
-		FieldSetting.new("文字速度", ["慢", "中", "快"], speed,
-				func(i: int): app.set_text_speed(RecordRules.raw_text_speed(2 - i))),
+		FieldSetting.new("文字速度", ["正常", "瞬间"], int(GameplaySettings.instant_dialogue()),
+				func(i: int): GameplaySettings.set_instant_dialogue(i == 1)),
 		FieldSetting.new("音量", ["0%", "25%", "50%", "75%", "100%"], volume,
 				func(i: int): _set_master_volume(i * 0.25)),
 		_toggle("随机遇敌", not GameplaySettings.skip_random_encounters(),
@@ -254,6 +253,7 @@ static func show_field_settings(app, selection: int = 0) -> void:
 		_toggle("像素字体", GameplaySettings.pixel_font(), GameplaySettings.set_pixel_font),
 		FieldSetting.new("背景音乐", ["FC版", "新版"], int(not GameplaySettings.fc_bgm()),
 				func(i: int): GameplaySettings.set_fc_bgm(i == 0)),
+		_toggle("人物描边", GameplaySettings.actor_outline(), GameplaySettings.set_actor_outline),
 	]
 	if GameDisplay.can_toggle_fullscreen():
 		var toggle_screen := func():
@@ -261,8 +261,12 @@ static func show_field_settings(app, selection: int = 0) -> void:
 			show_field_command_menu(app, FieldCommand.SETTINGS)
 		var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		entries.append(MenuEntry.new("切换到窗口" if fullscreen else "切换到全屏", toggle_screen))
+	entries.append(MenuEntry.new("返回标题界面", func(): GameOpening.return_from_field(app)))
 	show_field_utility_menu(app, "设置", entries,
 			func(): show_field_command_menu(app, FieldCommand.SETTINGS), FieldCommand.SETTINGS)
+	# 每页最多六项，按各平台的实际选项数均分。
+	var pages := ceili(entries.size() / 6.0)
+	app.menu.visible_rows = ceili(float(entries.size()) / pages)
 	app.menu.selection = clampi(selection, 0, entries.size() - 1)
 
 
@@ -360,35 +364,44 @@ static func finish_formation(app) -> void:
 	app.party_trail.reset(app.state)
 	app.return_to_world()
 
-static func show_strategists(app) -> void:
+static func show_strategists(app, selection: int = 0) -> void:
 	var entries: Array = []
 	for member in field_members(app):
 		var character = app.database.character(member.id)
 		if character == null:
 			continue
-		var id: int = member.id
-		var pick := func():  # 捕获 member/id/character
-			if not app.state.is_alive(member):
-				say_field_item(app, 0x017, member, null, func(): app.return_to_world())
-				return
-			if app.state.strategist_id == id:
-				app.state.strategist_id = -1
-				app.state.strategy_capacity = 0
-				app.state.sp = 0
-				say_field_item(app, 0x016, member, null, func(): app.return_to_world())
-				return
-			var intelligence := BattleLoadout.intellect(character.intelligence, member.accessory)
-			if intelligence < NostalgicOfficer.ADVISER_INTELLIGENCE:
-				say_field_item(app, 0x1D7, member, null, func(): app.return_to_world())
-				return
-			app.state.strategist_id = id
-			app.state.strategy_capacity = BattleLoadout.restored_strategy_points(intelligence, app.state.maximum_sp)
-			app.state.sp = maxi(0, app.state.strategy_capacity - app.state.spent_sp)
-			say_field_item(app, 0x015, member, null, func(): app.return_to_world())
+		var pick := _select_strategist.bind(app, member, character.intelligence)
 		entries.append(MenuEntry.new(menu_member_name(app, member), pick))
 	show_menu(app, "", entries, func(): app.return_to_world())
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
+	app.menu.selection = clampi(selection, 0, maxi(0, entries.size() - 1))
 	load("res://game/ui/game_field_overview.gd").present_field_party_picker(app, FieldCommand.TEAM, 1)
+
+
+static func _select_strategist(app, member, base_intelligence: int) -> void:
+	var intelligence := BattleLoadout.intellect(base_intelligence, member.accessory)
+	var dialogue_id: int
+	var done := show_strategists.bind(app, app.menu.selection)
+	if not app.state.is_alive(member):
+		dialogue_id = 0x017
+	elif app.state.strategist_id == member.id:
+		app.state.strategist_id = -1
+		GameProgression.recalculate_strategy_capacity(app)
+		dialogue_id = 0x016
+		done = app.return_to_world
+	elif intelligence < NostalgicOfficer.ADVISER_INTELLIGENCE:
+		dialogue_id = 0x1D7
+	else:
+		app.state.strategist_id = member.id
+		GameProgression.recalculate_strategy_capacity(app)
+		dialogue_id = 0x015
+		done = app.return_to_world
+	var context := RomTextContext.new()
+	context.actor_id = member.id
+	context.secondary_id = member.id
+	context.target_id = member.id
+	_say_menu_message(app, dialogue_id, context, done)
+
 
 static func show_inventory(app, owner = null) -> void:
 	show_field_member_menu(app, false, owner)
@@ -399,6 +412,8 @@ static func show_equipment_menu(app, owner = null) -> void:
 ## 选人时，装备页选择穿戴者，道具页选择持有人。返回时按阵型定位。
 static func show_field_member_menu(app, equipment: bool, owner = null) -> void:
 	var command := FieldCommand.EQUIPMENT if equipment else FieldCommand.ITEMS
+	# 退出个人页面就释放刷新回调。下一次打开时，武将可能已经离队。
+	app.field_item_list = Callable()
 	app.field_item_command = command
 	var members: Array = field_members(app)
 	var entries: Array = []
@@ -433,9 +448,17 @@ static func field_item_labels(app, database, owner, indices: Array) -> Array:
 	return labels
 
 
+static func _selected_item_owner(app):
+	var index: int = app.selected_member
+	return app.state.party[index] if index >= 0 and index < app.state.party.size() else null
+
+
 static func show_member_inventory(app) -> void:
+	var owner = _selected_item_owner(app)
+	if owner == null:
+		show_inventory(app)
+		return
 	app.field_item_list = func(): show_member_inventory(app)
-	var owner = app.state.party[app.selected_member]
 	show_field_item_list(app, owner, owner.item_indices(), show_inventory.bind(app, owner),
 			func(index): show_item_actions(app, index))
 	GameFieldOverview.present_field_inventory(app, owner, false)
@@ -443,7 +466,10 @@ static func show_member_inventory(app) -> void:
 
 ## 固定五个可选部位，空位也可以打开大背包。换装或取消后光标留在原处。
 static func show_member_equipment(app, row: int = 0) -> void:
-	var owner = app.state.party[app.selected_member]
+	var owner = _selected_item_owner(app)
+	if owner == null:
+		show_equipment_menu(app)
+		return
 	var entries: Array = []
 	var indices: Array = []
 	for group in OfficerInventory.SLOTS.size():
@@ -477,13 +503,11 @@ static func equipment_move_target(row: int, delta: int, horizontal: bool) -> int
 static func apply_equipment_set(app, owner, action: int) -> void:
 	if app.state.party[app.selected_member] != owner:
 		return
-	var strategist: bool = owner.id == app.state.strategist_id
 	if action == FieldEquipmentView.EQUIP_BEST:
 		owner.equip_best(app.database)
 	else:
 		owner.unequip_all()
-	if strategist:
-		app.recalculate_strategy_capacity()
+	app.recalculate_strategy_capacity()
 	show_member_equipment(app, OfficerInventory.SLOTS.size() + FieldEquipmentView.BULK_LABELS.keys().find(action))
 
 
@@ -537,14 +561,15 @@ static func say_field_item(app, dialogue_id: int, owner, target = null, complete
 	context.target_id = owner.id if target == null else target.id
 	context.item_id = app.current_item
 	context.amount = amount
-	# 装备已经移位，提示期间先恢复更新后的穿戴页。
-	if app.field_item_command == FieldCommand.EQUIPMENT and app.field_item_list is Callable and app.field_item_list.is_valid():
-		app.field_item_list.call()
+	var done := completed if completed.is_valid() else _field_item_list_or(app, func(): show_member_inventory(app))
+	_say_menu_message(app, dialogue_id, context, done)
+
+
+static func _say_menu_message(app, dialogue_id: int, context: RomTextContext, done: Callable) -> void:
 	if app.menu != null:
 		app.menu.retain_during_dialogue = true
 		app.menu.retain_source_cursor()
-	var done := completed if completed.is_valid() else _field_item_list_or(app, func(): show_member_inventory(app))
-	load("res://game/ui/game_dialogue.gd").say_reference_field(app, dialogue_id, context, -1, done)
+	GameDialogue.say_reference_field(app, dialogue_id, context, -1, done)
 
 static func discard_field_item(app, index: int) -> void:
 	var owner = app.state.party[app.selected_member]
@@ -553,8 +578,7 @@ static func discard_field_item(app, index: int) -> void:
 		say_field_item(app, 0x012, owner)
 		return
 	owner.take_entry(index)
-	if owner.id == app.state.strategist_id:
-		app.recalculate_strategy_capacity()
+	app.recalculate_strategy_capacity()
 	say_field_item(app, 0x013 if app.state.is_alive(owner) else 0x01C, owner)
 
 static func equip_item(app, index: int) -> void:
@@ -565,8 +589,10 @@ static func equip_item(app, index: int) -> void:
 		app.say("%s只能装备%s类武器。" % [field_name(app, owner), WeaponRules.officer_label(owner.id)],
 				-1, func(): show_member_equipment(app))
 		return
-	if owner.id == app.state.strategist_id:
-		app.recalculate_strategy_capacity()
+	app.recalculate_strategy_capacity()
+	# 仅换装成功时刷新穿戴页，其他菜单的对白不能重开上次查看的装备。
+	if app.field_item_list is Callable and app.field_item_list.is_valid():
+		app.field_item_list.call()
 	say_field_item(app, 0x011 if equipped else 0x010, owner)
 
 static func transfer_item(app, index: int) -> void:
@@ -583,8 +609,7 @@ static func transfer_item(app, index: int) -> void:
 					say_field_item(app, 0x00D, owner, captured)
 					return
 				owner.take_entry(index)
-				if owner.id == app.state.strategist_id:
-					app.recalculate_strategy_capacity()
+				app.recalculate_strategy_capacity()
 			var message: int
 			if captured == owner:
 				message = 0x014 if app.state.is_alive(owner) else 0x01B
@@ -675,6 +700,7 @@ static func _apply_field_medicine(app, owner, index: int, id: int, target) -> vo
 	else:
 		owner.remove_inventory_at(index)
 	if id == 0x30:
+		app.recalculate_strategy_capacity()
 		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.REVIVE))
 	say_field_item(app, 0x028 if id == 0x30 else 0x027, owner, target, Callable(), healed)
 
@@ -787,29 +813,32 @@ static func show_save_slots(app, back: Callable) -> void:
 
 
 static func load_record(app, slot: int) -> void:
-	var records = load("res://game/ui/game_records.gd")
-	var source_title_resume: bool = app.records_active
-	var result: Array = records.record_directory(app).try_load(slot)
+	# 选档后文件仍可能失效。成功读回前保留当前队伍、地图和档位。
+	var result: Array = GameRecords.record_directory(app).try_load(slot)
 	if not result[0]:
-		var error := str(result[2])
-		if source_title_resume:
-			records.record_storage_error(app, error, func(): records.show_load(app, slot))
-		else:
-			load("res://game/ui/game_dialogue.gd").say(app, error, -1, func(): show_records(app))
+		GameRecords.record_storage_error(app, result[2], func(): GameRecords.show_load(app, slot))
 		return
-	records.cancel_records(app)
-	load("res://game/battle/game_special_battles.gd").cancel_special_battle(app)
-	load("res://game/ending/game_ending.gd").cancel_ending(app)
-	app.state = result[1]
+	# 只在玩家确认并读档成功时换种子，浏览、复制和存档校验都沿用文件原值。
+	var restored: GameState = result[1]
+	restored.random_seed = RandomRules.seed_after_load(restored.random_seed,
+			app.state.random_seed if app.state != null else 0)
+	GameSpecialBattles.cancel_special_battle(app)
+	GameEnding.cancel_ending(app)
+	app.cancel_search()
+	app.field_item_list = Callable()
+	app.field_overview_menu = null
+	app.selected_member = 0
+	app.current_item = 0
+	app.state = restored
 	for member in app.state.party:
 		app.state.equip_signature_weapon(member, true)
 	NostalgicOfficer.restore_party_caps(app.state, app.database)
-	load("res://game/state/game_progression.gd").recalculate_strategy_capacity(app)
+	GameProgression.recalculate_strategy_capacity(app)
 	app.active_slot = slot
 	app.campaign = CampaignRuntime.new(app.database)
 	app.starting_house_music = false
-	if source_title_resume and not app.state.has_saved_position:
-		records.apply_original_record_resume_location(app)
+	if not app.state.has_saved_position:
+		GameRecords.apply_original_record_resume_location(app)
 	app.party_trail.attach(app.state)
 	app.navigation.restore_bank_position(app.state, app.party_trail)
 	app.walk_frame_accumulator = 0.0
@@ -820,5 +849,4 @@ static func load_record(app, slot: int) -> void:
 	app.story_queue.clear()
 	app.story_actions_completed = Callable()
 	app.return_to_world()
-	if source_title_resume:
-		records.start_original_record_resume_transition(app)
+	GameRecords.start_original_record_resume_transition(app)

@@ -309,6 +309,30 @@ static func restored_strategy_points(intelligence: int, maximum: int) -> int:
 	return maxi(0, maximum) * mini(255, intelligence) / 255
 
 
-## $B851 keeps the already spent army TP across strategist changes.
-static func strategy_points_after_appointment(intelligence: int, maximum: int, spent: int) -> int:
-	return maxi(0, restored_strategy_points(intelligence, maximum) - maxi(0, spent))
+## 军师贡献全部个人谋略，其余随队智将按面板数值合计后再取三分之一。
+static func party_strategy_capacity(database: RomDatabase, state: GameState) -> int:
+	if state.strategist_id < 0:
+		return 0
+	var strategist_points := 0
+	var other_points := 0
+	for member in state.party:
+		if not state.is_alive(member) or not state.formation.has(member.id):
+			continue
+		var officer = database.character(member.id)
+		if officer == null:
+			continue
+		var intelligence := intellect(officer.intelligence, member.accessory)
+		var points := restored_strategy_points(intelligence, state.maximum_sp)
+		if member.id == state.strategist_id:
+			strategist_points = points
+		else:
+			other_points += points
+	if strategist_points == 0:
+		return 0
+	@warning_ignore("integer_division")
+	return strategist_points + other_points / 3
+
+
+## 换人只改变可用上限，整队已消耗的点数始终只扣一次。
+static func available_strategy_points(capacity: int, spent: int) -> int:
+	return maxi(0, capacity - maxi(0, spent))

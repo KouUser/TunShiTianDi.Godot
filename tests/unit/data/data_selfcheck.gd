@@ -96,6 +96,22 @@ func _run() -> void:
 			and zhaoyun.agility == 204, "赵云共用武将表 (250/210/204)")
 	var prof = NostalgicOfficerScript.get_entry(0xD7)
 	_check(prof != null and prof.style_name == "子龙" and prof.enemy_level == 3, "档案 0xD7 子龙/敌将等级")
+	# 同名武将会在不同剧情使用多个编号，逐条核对加载结果，防止旧 ROM 数值盖过新档案。
+	for id in range(0x08, 0xD9):
+		if id == 0xB3:  # 零陵路人
+			continue
+		var officer = db.character(id)
+		var profile = NostalgicOfficerScript.get_entry(id)
+		_check(officer.strength == profile.strength and officer.intelligence == profile.intelligence
+				and officer.agility == profile.speed, "武将 0x%02X 属性和档案一致" % id)
+		_check(NostalgicOfficerScript.can_advise(officer) == (not profile.lessons().is_empty()),
+				"武将 0x%02X 军师资格与学技表一致" % id)
+	for id in [0x55, 0x56]:
+		var sun_ce = db.character(id)
+		_check(sun_ce.strength == 240 and sun_ce.intelligence == 175 and sun_ce.agility == 195,
+				"孙策 0x%02X 的三项基础属性" % id)
+	_check(db.character(0x1A).intelligence == 245 and db.character(0x7B).agility == 205
+			and db.character(0xCB).strength == 210, "贾诩智力、夏侯渊速度和丁奉武力")
 	_check(NostalgicOfficerScript.get_entry(0x08) != null and NostalgicOfficerScript.get_entry(0x08).lessons().is_empty(),
 			"周超 learnset0=空")
 	_check(NostalgicOfficerScript.get_entry(0x17).lessons() == NostalgicOfficerScript.get_entry(0xA8).lessons(),
@@ -105,7 +121,19 @@ func _run() -> void:
 			"CommonTroops = TroopsAtLevel/2")
 
 	# —— Sanguowai 计策表 ——
-	_check(SanguowaiTacticsScript.rows().size() == 53, "Rows 53 行(含首 null)")
+	_check(SanguowaiTacticsScript.rows().size() == 55 and db.tactics.size() == 54, "吞二表加吞一两计，战斗编号无冲突")
+	var guard = db.tactic(SanguowaiTacticsScript.GUARD)
+	var boost = db.tactic(SanguowaiTacticsScript.DOUBLE_STRIKE)
+	_check(guard.name == "击柔计" and guard.sp_cost == 5 and guard.cursor_attribute == 0
+			and boost.name == "倍击计" and boost.sp_cost == 10 and boost.cursor_attribute == 1, "吞一计策名称、消耗与目标")
+	_check(SanguowaiTacticsScript.learned_at(0x17, 17).has(guard)
+			and not SanguowaiTacticsScript.player_tactics(0x17, 16).has(guard.id)
+			and not SanguowaiTacticsScript.player_tactics(0x6C, 50).has(guard.id), "同一军师模板按各自智力区分199和200")
+	_check(SanguowaiTacticsScript.learned_at(0x69, 18).has(boost)
+			and not SanguowaiTacticsScript.player_tactics(0x69, 17).has(boost.id)
+			and not SanguowaiTacticsScript.player_tactics(0xA8, 50).has(boost.id), "倍击计要求智力240且历练18")
+	_check(SanguowaiTacticsScript.enemy_tactics(0x88, 18, 240).has(boost.id)
+			and not SanguowaiTacticsScript.enemy_tactics(0x88, 18, 239).has(boost.id), "敌将倍击计智力门槛")
 	_check(db.tactic(0x55) != null and db.tactic(0x55).category == 4, "tactics 已由 Sanguowai 重建(散开阵 0x55 cat4)")
 	var expect_battle := 0
 	for row in SanguowaiTacticsScript.rows():

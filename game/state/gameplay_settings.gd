@@ -7,20 +7,24 @@ const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
 
 
 class SettingsData extends RefCounted:
+	var instant_dialogue: bool = false
 	var skip_random_encounters: bool = false
 	var no_food_consumption: bool = false
 	var walk_through_walls: bool = false
 	var pixel_font: bool = true
+	var actor_outline: bool = true
 	var fc_bgm: bool = true
 	var experience_multiplier: int = 1
 	var gold_multiplier: int = 1
 
 	## JsonUtility.ToJson(data) 的字段顺序。
 	func to_dict() -> Dictionary:
-		return {"skipRandomEncounters": skip_random_encounters,
+		return {"instantDialogue": instant_dialogue,
+			"skipRandomEncounters": skip_random_encounters,
 			"noFoodConsumption": no_food_consumption,
 			"walkThroughWalls": walk_through_walls,
 			"pixelFont": pixel_font,
+			"actorOutline": actor_outline,
 			"fcBgm": fc_bgm,
 			"experienceMultiplier": experience_multiplier,
 			"goldMultiplier": gold_multiplier}
@@ -28,6 +32,8 @@ class SettingsData extends RefCounted:
 	## JsonUtility.FromJsonOverwrite(text, data)：只覆盖出现的 key。
 	## （内部类看不到外部类的静态函数，跨类调用用全局 class_name 限定。）
 	func overwrite(d: Dictionary) -> void:
+		if d.has("instantDialogue"):
+			instant_dialogue = GameplaySettings._flag(d["instantDialogue"])
 		if d.has("skipRandomEncounters"):
 			skip_random_encounters = GameplaySettings._flag(d["skipRandomEncounters"])
 		if d.has("noFoodConsumption"):
@@ -36,6 +42,8 @@ class SettingsData extends RefCounted:
 			walk_through_walls = GameplaySettings._flag(d["walkThroughWalls"])
 		if d.has("pixelFont"):
 			pixel_font = GameplaySettings._flag(d["pixelFont"])
+		if d.has("actorOutline"):
+			actor_outline = GameplaySettings._flag(d["actorOutline"])
 		if d.has("fcBgm"):
 			fc_bgm = GameplaySettings._flag(d["fcBgm"])
 		if d.has("experienceMultiplier"):
@@ -71,8 +79,16 @@ static func walk_through_walls() -> bool:
 	return _current().walk_through_walls
 
 
+static func instant_dialogue() -> bool:
+	return _current().instant_dialogue
+
+
 static func pixel_font() -> bool:
 	return _current().pixel_font
+
+
+static func actor_outline() -> bool:
+	return _current().actor_outline
 
 
 static func fc_bgm() -> bool:
@@ -102,8 +118,16 @@ static func set_walk_through_walls(enabled: bool) -> void:
 	_update_settings(func(data): data.walk_through_walls = enabled)
 
 
+static func set_instant_dialogue(enabled: bool) -> void:
+	_update_settings(func(data): data.instant_dialogue = enabled)
+
+
 static func set_pixel_font(enabled: bool) -> void:
 	_update_settings(func(data): data.pixel_font = enabled)
+
+
+static func set_actor_outline(enabled: bool) -> void:
+	_update_settings(func(data): data.actor_outline = enabled)
 
 
 static func set_fc_bgm(enabled: bool) -> void:

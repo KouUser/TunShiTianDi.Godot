@@ -87,7 +87,7 @@ func _add_page(file: String, place: int, ids: PackedByteArray, page_index: int) 
 	var pattern := TileMapPattern.new()
 	pattern.resource_name = path.get_file()
 	var size := image.get_size() / SIZE
-	var roles := Cutouts.page_roles(scene, ids, size.x)
+	var roles := Cutouts.page_roles(scene, ids, size.x, place)
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)

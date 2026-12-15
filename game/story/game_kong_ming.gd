@@ -163,26 +163,17 @@ static func update_original_kong_ming_dialogue(app, delta_time: float) -> bool:
 	panel.tick(delta_time)
 	if app.mode != ScreenMode.DIALOGUE or panel != app.dialogue:
 		return true
-	if app.field_dialogue_delay_frames > 0:
-		app.field_dialogue_delay_accumulator += minf(maxf(delta_time, 0.0), 0.25) * 60.0
-		var ticks: int = int(app.field_dialogue_delay_accumulator)
-		app.field_dialogue_delay_accumulator -= float(ticks)
-		app.field_dialogue_delay_frames -= ticks
-		if app.field_dialogue_delay_frames <= 0:
-			panel.continue_page()
+	if GameDialogue.tick_page_delay(app, panel, delta_time):
 		return true
 	if panel.is_typing or panel.is_last_page:
 		return true
 	panel.source_held_confirmation = true
 	panel.source_confirmation_ticks = app.kong_ming_window_ticks
-	if (app.kong_ming_source_held & 0xC0) != 0:
-		if app.audio_player != null:
-			app.audio_player.effect(DialogueWaitRules.CONFIRMATION_EFFECT)
-		app.field_dialogue_delay_frames = DialogueWaitRules.CONFIRMATION_FRAMES
-		app.field_dialogue_delay_accumulator = 0.0
-		panel.source_held_confirmation = false
+	var buttons: int = app.kong_ming_source_fresh if panel.instant_text else app.kong_ming_source_held
+	if (buttons & DialogueWaitRules.AB_MASK) != 0:
 		app.kong_ming_window_ticks = 0
 		app.kong_ming_window_accumulator = 0.0
+		GameDialogue.confirm_page(app, panel)
 	return true
 
 static func original_kong_ming_body(app):
@@ -259,9 +250,7 @@ static func original_kong_ming_redraw_stages(app) -> Array:
 static func start_original_kong_ming_redraw(app) -> void:
 	var generation: int = app.kong_ming_generation
 	app.kong_ming_phase = KongMingPhase.REDRAW
-	app.transition_music_held = true
-	app.transition_music = app.audio_player.current_music
-	load(M_TRANSITIONS).begin_visual_transition(app, original_kong_ming_redraw_stages(app), func() -> void:
+	var completed := func() -> void:
 		if app.kong_ming_phase != KongMingPhase.REDRAW \
 				or not is_original_kong_ming_owner(app, generation):
 			return
@@ -269,7 +258,11 @@ static func start_original_kong_ming_redraw(app) -> void:
 		clear_original_kong_ming_ui(app)
 		clear_original_kong_ming_owner(app)
 		load(M_DIALOGUE).pump_actions(app)
-	)
+	if GameFieldRedraw.close_instant_dialogue(app, completed):
+		return
+	app.transition_music_held = true
+	app.transition_music = app.audio_player.current_music
+	load(M_TRANSITIONS).begin_visual_transition(app, original_kong_ming_redraw_stages(app), completed)
 
 static func sample_original_kong_ming_source_buttons(app, held: int) -> void:
 	held &= 255

@@ -145,7 +145,7 @@ func _initialize() -> void:
 			and first.color.a8 == 102,
 		"首命令=全屏黑幕 Fill(0,0,0,102)（got a=%d %d×%d）" % [first.color.a8, first.width, first.height])
 	var t1: Array = _texts(s1)
-	var want: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "设置", "大将", "军师", "谋", "历练", "经验", "金钱", "兵粮"]
+	var want: Array = ["部将", "队列", "装备", "物品", "谋略", "保存", "读取", "设置", "大将", "军师", "谋", "历练", "经验", "金钱", "兵粮"]
 	var missing: Array = []
 	for w in want:
 		if not t1.has(w):
@@ -169,6 +169,8 @@ func _initialize() -> void:
 				rows[cmd.text] = Rect2i(cmd.x - canvas.center_offset_x, cmd.y, cmd.width, cmd.height)
 		_ok(rows["部将"].position.y - menu.position.y == menu.end.y - rows["设置"].end.y,
 				"指令列首尾留白相等 %d" % width)
+		_ok(rows["保存"].end.y <= rows["读取"].position.y and rows["读取"].end.y <= rows["设置"].position.y,
+				"读取与保存、设置各占一行 %d" % width)
 		_ok(menu.end.y < badge.position.y and badge.get_center().x == resources.get_center().x
 				and badge.get_center().y == resources.position.y and badge.size.x < resources.size.x
 				and badge.encloses(rows["历练"]) and badge.end.y < rows["经验"].position.y,

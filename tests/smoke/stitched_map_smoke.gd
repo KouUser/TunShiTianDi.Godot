@@ -234,8 +234,9 @@ func _check_village_edge(app: GameApplication, world: WorldScene) -> void:
 				else:
 					for q in 4:
 						var shade := y == 353 and q < 2
-						var expected := WorldScene.SHADOW_WATER_SOURCE if shade else WorldScene.LOUSANG_WATER_SOURCE
-						if world.water_layer.get_cell_source_id(edge * 2 + Vector2i(q & 1, q >> 1)) != expected:
+						var cell := edge * 2 + Vector2i(q & 1, q >> 1)
+						if world.water_layer.get_cell_source_id(cell) != WorldScene.LOUSANG_WATER_SOURCE \
+								or world._water_cells[cell].z != int(shade):
 							_fail(Vector3i(x, 377, 127), "wrong river quarter at %s/%d" % [edge, q])
 				continue
 			var soil := Vector2i(2 + ((edge.x + y + 1) & 1), 8)
@@ -268,7 +269,8 @@ func _check_bank_animation(app: GameApplication, world: WorldScene) -> void:
 				var source := world.water_layer.get_cell_source_id(cell)
 				var shaded := bool(samples[tile] & (1 << q))
 				var frame := world.water_layer.get_cell_atlas_coords(cell)
-				if source < 0 or (source == WorldScene.SHADOW_WATER_SOURCE) != shaded or frame.x != tick % 8:
+				if source != WorldScene.LOUSANG_WATER_SOURCE or world._water_cells[cell].z != int(shaded) \
+						or frame.x != tick % 8:
 					_fail(dest, "wrong bank animation at %s: %d %s" % [cell, source, frame])
 
 

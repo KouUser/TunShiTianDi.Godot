@@ -40,4 +40,5 @@ color = Color(0, 0, 0, 1)
 [node name="Audio" type="Node" parent="."]
 script = ExtResource("3_audio")
 
-[node name="TouchControls" parent="." instance=ExtResource("11_touch")]
+[node name="TouchControls" parent="." node_paths=PackedStringArray("menu_panel") instance=ExtResource("11_touch")]
+menu_panel = NodePath("../UiControls/Menu")

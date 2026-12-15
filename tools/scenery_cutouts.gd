@@ -4,6 +4,7 @@ const Palette := preload("res://tools/map_colors.gd")
 const Scene := Palette.Scene
 const Town := Palette.Town
 const Hall := Palette.Hall
+const Caverns := Palette.CAVERNS
 const T := 16
 const INK := 0x181b29
 const WATER := [0x0040ff, 0x3cabff, 0x0072a4, 0x18e2e5]
@@ -14,8 +15,23 @@ const EARTH := [0xb97f51, 0xb2784d, 0x975e40, 0x865539, 0xd29b5e, 0x906041, 0x72
 	0xe7bb77, 0xdeaf6a, 0xc9945b, 0xad734a, 0xa96945, 0x895437, 0xc58b53, 0xa47451]
 const YARD := [0xd6a463, 0xcd955e, 0xb07b4e, 0xa56b44, 0x885138, 0x7e5036, 0x6d412f, 0x492c29]
 enum Kind { NONE, TREE, LANDMARK, BUILDING, HUT, TENT, WRECK, STONE, INDOOR, CHEST, BRIDGE, COLUMN,
-	POT, VILLAGE_TREE, PINE, NORTH_RAIL, SOUTH_RAIL, CAMP_EDGE, GROVE_NW, GROVE_NE, GROVE_SW, GROVE_SE,
-	THRONE_BACK, BRAZIER, COUCH, COLUMN_TOP, RAMPART_EDGE, JAR, TOWN_ART }
+	STOOL, SHOP_STOOL, VILLAGE_TREE, PINE, NORTH_RAIL, SOUTH_RAIL, CAMP_EDGE, GROVE_NW, GROVE_NE, GROVE_SW, GROVE_SE,
+	THRONE_BACK, BRAZIER, COUCH, COLUMN_TOP, RAMPART_EDGE, JAR, FIRE, STAND, SMALL_TABLE,
+	SCREEN_LEFT, SCREEN_CENTER, SCREEN_RIGHT, LONG_LEFT, LONG_CENTER, LONG_RIGHT, TOWN_ART }
+
+# 岩洞 20/28 和土洞 47/4f 只有调色板不同。火星互不相连，盆口内部保留黑色，
+# 铁架下原来的黑块、两腿之间的地纹都由当前地面接替。
+const FIRE := [
+	"................", "................", ".........#..#...", ".........#......",
+	".........#..#...", ".....#.#.###....", ".....##.###.....", "...########.....",
+	"..###########...", ".#############..", ".#############..", ".#############..",
+	"..###########...", "..###########...", "..###########...", "..###########...",
+]
+const STAND := [
+	"..###########...", "....#######.....", "......##.#......", ".....##..##.....",
+	"....##....##....", "...##......##...", "..##........##..", ".##..........##.",
+	".#............#.",
+]
 
 # 同一笔棕色既是帆布的背光褶皱，也是地面。沿每行的帐沿切分，避免把褶皱挖空。
 # 大帐的 32 行、小帐的 16 行与哨楼的屋顶按原画尺寸取样，右端点包含在内。
@@ -82,31 +98,28 @@ static func trim_huts(image: Image, ids: PackedByteArray, soil: Image) -> void:
 				elif (image.get_pixelv(pos).to_rgba32() >> 8) in EARTH:
 					# 青瓦已按瓦面轮廓分色，侧墙与柱脚不能再补成青色。
 					image.set_pixelv(pos, Color("92522f") if straw else Color("87322a"))
-		# 墙角外侧是土面，正门前的地面含黄土小径，不可用同色覆盖。
-		for y in range(24, 34):
-			for x in range(0 if y >= 32 else 64, 80):
-				var pos := start + Vector2i(x, y)
-				if (image.get_pixelv(pos).to_rgba32() >> 8) in [INK, 0x906041, 0x865539, 0x724536]:
-					image.set_pixelv(pos, soil.get_pixelv(pos % soil.get_size()))
 
 
-## 整页烘焙和回归复算走同一道工序。拼接后的原件信息保留到抠图、投影、分色全部结束。
+## 整页烘焙和回归复算走同一道工序。拼接后的原件信息保留到抠图和分色全部结束。
 static func paint_page(image: Image, painter, colors: Palette, place: int, category: int,
 		ids: PackedByteArray, dungeon: bool) -> void:
 	var hall := category == Scene.HALL and not dungeon
 	var margin := TerrainPage.wall_margin(place, category)
 	if hall:
 		prepare_hall(image, ids, margin)
-		trim_column_shadows(image, ids, margin)
-		_cast_hall_shadows(image, ids, margin, painter.motif(painter.interiors.HALL, "36"), painter.interiors.hall_tiles)
 	var art_tiles := PackedByteArray()
 	if hall:
 		art_tiles = painter.interiors.hall_tiles
 	elif category == Scene.ROOM and place != 17:
 		art_tiles = painter.interiors.room_parts
 	colors.paint(image, place, category, ids, dungeon, art_tiles)
+	if category == Scene.CAVE or place == 17:
+		_trim_steps(image, painter, colors, ids, false, margin)
+		_place_torches(image, painter, ids)
+	elif dungeon:
+		_trim_steps(image, painter, colors, ids, true, margin)
 	if category == Scene.ROOM and place != 17:
-		_place_jars(image, painter.interiors.jar_floors, art_tiles, colors)
+		_place_room_props(image, painter.interiors.prop_floors, art_tiles, colors, ids, place, margin)
 	if category == Scene.TOWN:
 		painter.banks.finish_land(image, place, ids, image.get_width() / T)
 	var village := place == PlaceMap.LOU_SANG_PLACE
@@ -119,19 +132,73 @@ static func paint_page(image: Image, painter, colors: Palette, place: int, categ
 			trim_camp(image, painter.outposts.structures, soil)
 
 
-## 罐口和木板缝共用黑色。分开上色再按前景轮廓合成，保留罐底的地纹与墙脚阴影。
-static func _place_jars(image: Image, floors: Dictionary, parts: PackedByteArray, colors: Palette) -> void:
+## 斜梯每级宽四像素、高差两像素。原图上侧混入旧地纹，下侧带一片实心暗色。
+## 井口有完整的方框，井内的黑色是纵深，不能套用斜梯轮廓。
+static func _trim_steps(image: Image, painter, colors: Palette, ids: PackedByteArray,
+		dungeon: bool, margin: int) -> void:
+	var width := image.get_width() / T
+	var earth := ids.has(0xd6)
+	var floor_tile: Image
+	for i in ids.size():
+		if dungeon:
+			if ids[i] != 0x03:
+				continue
+		elif ids[i] not in Caverns.STAIRS or ids[i] in Caverns.SHAFTS:
+			continue
+		if floor_tile == null:
+			var bank := 0x11 if dungeon else (0x51 if earth else 4)
+			var motif := "78" if dungeon else ("40" if earth else "18")
+			floor_tile = painter.motif(bank, motif).duplicate()
+			var floor_id := 0x78 if dungeon else (0xd6 if earth else 0xbe)
+			colors.paint(floor_tile, -1, Scene.CELL if dungeon else Scene.CAVE, PackedByteArray([floor_id]))
+		var cell := Vector2i(i % width, i / width)
+		var right := not dungeon and (Caverns.stair_tile(painter, cell.x, cell.y, earth) & 1) == 1
+		var pos := (cell + Vector2i(0, margin)) * T
+		for x in T:
+			var column := T - 1 - x if right else x
+			var top := (column / 4) * 2
+			var bottom := top + (8 if dungeon else 9)
+			# 洞窟每级只有三列是踏面，第四列接下一级。末级外侧整列是地纹。
+			if not dungeon and column % 4 == 3:
+				top = bottom if column == T - 1 else top + 2
+			if top > 0:
+				image.blit_rect(floor_tile, Rect2i(x, 0, 1, top), pos + Vector2i(x, 0))
+			image.blit_rect(floor_tile, Rect2i(x, bottom, 1, T - bottom), pos + Vector2i(x, bottom))
+
+
+## 在地面完成分色后再放火盆，保证透过支架看到的是这一格原有的岩屑和地纹。
+static func _place_torches(image: Image, painter, ids: PackedByteArray) -> void:
+	var cells := HdLighting.torch_positions(ids, image.get_size() / T)
+	if cells.is_empty():
+		return
+	var earth := ids.has(0xd6)
+	var source: Image = painter.motif(0x51, "47/4f") if earth else painter.motif(4, "20/28")
+	var colored := Palette.cave_torch(source)
+	var rect := Rect2i(0, 0, T, T)
+	var flame := extract(colored.get_region(rect), Kind.FIRE)
+	var stand := extract(colored.get_region(Rect2i(0, T, T, T)), Kind.STAND)
+	for cell in cells:
+		image.blit_rect_mask(flame, flame, rect, cell * T)
+		image.blit_rect_mask(stand, stand, rect, (cell + Vector2i.DOWN) * T)
+
+
+## 凳脚、罐沿与地面共用黑色。桌下与屏风边角要露出摆放家具前的木板或地毯。
+static func _place_room_props(image: Image, floors: Dictionary, parts: PackedByteArray,
+		colors: Palette, ids: PackedByteArray, place: int, margin: int) -> void:
 	var width := image.get_width() / T
 	var rect := Rect2i(0, 0, T, T)
+	var roles := page_roles(Scene.ROOM, ids, width, place)
 	for cell: Vector2i in floors:
 		var piece := parts[cell.y * width + cell.x]
-		var base := Palette.Room.Piece.SHOP if piece == Palette.Room.Piece.SHOP_JAR else Palette.Room.Piece.HOME
+		var shop := piece in [Palette.Room.Piece.SHOP_JAR, Palette.Room.Piece.SHOP_STOOL, Palette.Room.Piece.BENCH]
+		var base := Palette.Room.Piece.SHOP if shop else Palette.Room.Piece.HOME
 		var ground := floors[cell].duplicate() as Image
 		colors.paint(ground, -1, Scene.ROOM, PackedByteArray([0]), false, PackedByteArray([base]))
 		var pos := cell * T
-		var jar := extract(image.get_region(Rect2i(pos, rect.size)), Kind.JAR)
+		var role := roles[(cell.y - margin) * width + cell.x]
+		var prop := extract(image.get_region(Rect2i(pos, rect.size)), role)
 		image.blit_rect(ground, rect, pos)
-		image.blit_rect_mask(jar, jar, rect, pos)
+		image.blit_rect_mask(prop, prop, rect, pos)
 
 
 ## 先给物件的透明部分垫回原有地纹，再做分色，避免黑底在相邻地毯上烘出矩形亮边。
@@ -144,7 +211,7 @@ static func prepare_hall(image: Image, ids: PackedByteArray, margin: int) -> voi
 		var offset: Vector2i
 		match roles[i]:
 			Kind.COLUMN, Kind.COLUMN_TOP:
-				# 整根柱都用柱脚下的青砖，靠墙一侧仍有墙影。
+				# 整根柱都用柱脚下的青砖。
 				offset = Vector2i.DOWN * (2 if ids[i] == 0x0b else 1)
 			Kind.THRONE_BACK:
 				offset = Vector2i.LEFT
@@ -156,89 +223,8 @@ static func prepare_hall(image: Image, ids: PackedByteArray, margin: int) -> voi
 				continue
 		var prop := extract(image.get_region(Rect2i(pos, rect.size)), roles[i])
 		var floor_pos := pos + offset * T
-		if roles[i] in [Kind.COLUMN, Kind.COLUMN_TOP]:
-			# 柱下的地砖上半格仍带有原版投影，取下半格的同相位纹理。
-			var half := Vector2i(0, T / 2)
-			var sample := Rect2i(floor_pos + half, Vector2i(T, T / 2))
-			image.blit_rect(image, sample, pos)
-			image.blit_rect(image, sample, pos + half)
-		else:
-			image.blit_rect(image, Rect2i(floor_pos, rect.size), pos)
+		image.blit_rect(image, Rect2i(floor_pos, rect.size), pos)
 		image.blend_rect(prop, rect, pos)
-
-
-## 殿柱的旧影以 8×8 为单位铺在地板上。沿用相邻半格同相位的地纹，
-## 只替换落在地板的部分，保留横梁和墙根的暗部。
-static func trim_column_shadows(image: Image, ids: PackedByteArray, margin: int) -> void:
-	var width := image.get_width() / T
-	var half := Vector2i.ONE * (T / 2)
-	for i in range(width, ids.size() - width):
-		if ids[i] != 0x24 or ids[i - width] != 0x0b or ids[i + width] != 0x7b:
-			continue
-		var foot := Vector2i(i % width, i / width + margin) * T
-		# 柱下两块从地板下半格取，墙边本身也会带有墙影。
-		var below := foot + Vector2i(0, T)
-		image.blit_rect(image, Rect2i(below + Vector2i(0, half.y), Vector2i(T, half.y)), below)
-		if i % width == width - 1:
-			continue
-		var right := foot + Vector2i(T, half.y)
-		if ids[i + 1] == 0x7b:
-			# 靠西墙的后排柱右侧多出两块暗纹，上方的半格仍属于横梁。
-			var high := i % width > 0 and ids[i - 1] == 0x25 and ids[i - width + 1] == 0x7b
-			var pos := right - Vector2i(0, T) if high else right
-			var extent := Vector2i(half.x, half.y + T) if high else half
-			image.blit_rect(image, Rect2i(pos + Vector2i(half.x, 0), extent), pos)
-		if ids[i + width + 1] == 0x7b:
-			image.blit_rect(image, Rect2i(below + Vector2i(T, half.y), half), below + Vector2i(T, 0))
-
-
-## 和墙根一样向右下落影。先拼好整件家具，再沿不透明轮廓投影，保留物件前景。
-static func _cast_hall_shadows(image: Image, ids: PackedByteArray, margin: int, wall: Image, tiles: PackedByteArray) -> void:
-	var width := image.get_width() / T
-	var roles := page_roles(Scene.HALL, ids, width)
-	for i in roles.size():
-		var column := roles[i] == Kind.COLUMN_TOP
-		var span := Vector2i.ONE
-		if column:
-			span.y = 2
-		elif roles[i] == Kind.COUCH:
-			# 70 是枕端，71 是榻尾。只从枕端投一次，避免左半张床的影子压到右半张。
-			if tiles[i] != 0x70:
-				continue
-			span.x = 2
-		elif roles[i] != Kind.BRAZIER:
-			continue
-		var pos := Vector2i(i % width, i / width + margin) * T
-		var distance := 8 if column else 4
-		var body := Image.create_empty(span.x * T, span.y * T, false, Image.FORMAT_RGBA8)
-		for row in span.y:
-			for col in span.x:
-				var offset := Vector2i(col, row) * T
-				var tile := image.get_region(Rect2i(pos + offset, Vector2i(T, T)))
-				var piece := extract(tile, roles[i + row * width + col])
-				body.blit_rect(piece, Rect2i(0, 0, T, T), offset)
-		var shade := Image.create_empty(body.get_width() + distance, body.get_height() + distance, false, Image.FORMAT_RGBA8)
-		for step in range(1, distance + 1):
-			shade.blend_rect(body, Rect2i(Vector2i.ZERO, body.get_size()), Vector2i(step, step))
-		for y in shade.get_height():
-			for x in shade.get_width():
-				if shade.get_pixel(x, y).a8 == 0 or (x < body.get_width() and y < body.get_height() and body.get_pixel(x, y).a8):
-					continue
-				# 上殿两鼎紧靠台阶，最前方的横木与锦毯用同一源色。
-				var tile := tiles[i + (y / T) * width + x / T]
-				if tile in [0x38, 0x39, 0x3a, 0x3b, 0x3c]:
-					continue
-				var p := pos + Vector2i(x, y)
-				var src := image.get_pixelv(p).to_rgba32() >> 8
-				if src in [Hall.GROUND, Hall.PATTERN]:
-					# 36 号墙根的阴面，与整殿地纹按 8 像素同相位重复。
-					image.set_pixelv(p, wall.get_pixel(x % 8, y % 8))
-				elif not column and tile == 0x30 and src == Palette.STRAW:
-					# 御座右边的鼎紧邻金色台板，这里没有织锦纹。
-					image.set_pixelv(p, Color.hex((Hall.DAIS_SHADOW << 8) | 255))
-				elif not column and src in [Hall.RED, Palette.GOLD]:
-					# 御道压暗一档，暗部仍能看见织锦纹。
-					image.set_pixelv(p, Color.BLACK if src == Hall.RED else Color.hex((Hall.RED << 8) | 255))
 
 
 ## 判断依据为地块用途。屋门的黑色、山体的深色岩缝和树荫都属于物件本身。
@@ -279,23 +265,45 @@ static func kind(scene: int, id: int) -> int:
 				return Kind.COLUMN_TOP
 			if id in [0x24, 0x13, 0x2c]:
 				return Kind.COLUMN
-		Scene.ROOM:
-			if id in [0x6c, 0x6d]:
-				return Kind.POT
 	return Kind.NONE if id == 0 else Kind.INDOOR
 
 
 ## 美术与碰撞并不总是同一格。楼桑的茅屋往左跨一格，桥的两条栏杆各跨半格。
-static func page_roles(scene: int, ids: PackedByteArray, width: int) -> PackedByteArray:
+static func page_roles(scene: int, ids: PackedByteArray, width: int, place := -1) -> PackedByteArray:
 	var roles := PackedByteArray()
 	roles.resize(ids.size())
+	var shop := scene == Scene.ROOM and (ids.has(0x22) or ids.has(0x50) or ids.has(0x51) or ids.has(0x52) or ids.has(0x53))
 	for i in ids.size():
 		roles[i] = kind(scene, ids[i])
-		if scene == Scene.ROOM and ids[i] in Palette.Room.JAR_IDS:
-			roles[i] = Kind.JAR
+		if scene == Scene.ROOM:
+			if ids[i] in Palette.Room.JAR_IDS:
+				roles[i] = Kind.JAR
+			elif ids[i] in [0x6c, 0x6d, 0x9e]:
+				roles[i] = Kind.SHOP_STOOL if shop else Kind.STOOL
+			elif ids[i] in [0x09, 0x0a, 0x0b]:
+				roles[i] = Kind.SMALL_TABLE
+				# 成组茶桌上方的屏风落在三格普通地毯上。
+				var mid := i - 2 * width
+				if not shop and mid > 0 and ids[mid] == 0x5a and ids[i - width] == 0x57:
+					roles[mid - 1] = Kind.SCREEN_LEFT
+					roles[mid] = Kind.SCREEN_CENTER
+					roles[mid + 1] = Kind.SCREEN_RIGHT
+			elif ids[i] == 0x5a:
+				roles[i] = Kind.NONE
+			elif place == Palette.Room.LONG_TABLE_ROOM and ids[i] in [0x06, 0x22, 0x07]:
+				roles[i] = {0x06: Kind.LONG_LEFT, 0x22: Kind.LONG_CENTER, 0x07: Kind.LONG_RIGHT}[ids[i]]
+			elif ids[i] == 0x57:
+				# 成组茶桌上下各有一张圆凳，占用的是通行地砖。
+				var beside_tea := (i >= width and ids[i - width] == 0x0a) or (i + width < ids.size() and ids[i + width] == 0x0a)
+				roles[i] = Kind.STOOL if not shop and beside_tea else Kind.NONE
 		if roles[i] == Kind.CHEST:
 			# 静态图页只含地面。两种箱体轮廓由 add_overlays 从透明图集写入。
 			roles[i] = Kind.NONE
+	if scene == Scene.CAVE:
+		for cell in HdLighting.torch_positions(ids, Vector2i(width, ids.size() / width)):
+			var i := cell.y * width + cell.x
+			roles[i] = Kind.FIRE
+			roles[i + width] = Kind.STAND
 	if scene == Scene.HALL:
 		for i in range(width, ids.size() - width):
 			# 仅抠椅背上方，椅座整格保留。火盆和殿墙同号，按上下两格区分。
@@ -346,9 +354,6 @@ static func _belongs(role: int, rgb: int) -> bool:
 		return rgb in LEAVES or rgb in BLOSSOM or rgb == INK
 	if role == Kind.VILLAGE_TREE:
 		return rgb in LEAVES or rgb in BLOSSOM or rgb == INK or rgb in [0x99c661, 0x779e51]
-	if role == Kind.POT:
-		return rgb in Palette.Room.SEAT_TOP or rgb in Palette.Room.SEAT_SIDE \
-				or rgb in Palette.ROOM[0xff6d47] or rgb in Palette.ROOM[0xb0ffff]
 	if role in [Kind.INDOOR, Kind.STONE]:
 		return true
 	if role == Kind.COUCH:
@@ -371,10 +376,47 @@ static func extract(source: Image, role: int) -> Image:
 	var out := Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
 	if role == Kind.NONE:
 		return out
+	if role == Kind.SMALL_TABLE:
+		# 07/1e 与 13/28 共用一副桌腿，保留腿内侧的一像素勾边。
+		out.blit_rect(source, Rect2i(0, 0, T, T), Vector2i.ZERO)
+		out.fill_rect(Rect2i(5, 13, 5, 1), Color.TRANSPARENT)
+		out.fill_rect(Rect2i(4, 14, 7, 2), Color.TRANSPARENT)
+		return out
+	if role in [Kind.LONG_LEFT, Kind.LONG_CENTER, Kind.LONG_RIGHT]:
+		out.blit_rect(source, Rect2i(0, 0, T, 13), Vector2i.ZERO)
+		if role != Kind.LONG_CENTER:
+			var foot := Rect2i(1 if role == Kind.LONG_LEFT else 9, 13, 6, 3)
+			out.blit_rect(source, foot, foot.position)
+		return out
+	if role in [Kind.SCREEN_LEFT, Kind.SCREEN_CENTER, Kind.SCREEN_RIGHT]:
+		# 三折屏风上沿两边斜收，下面只留下两扇侧翼的脚。
+		const TRIM := [7, 4, 2]
+		const FEET := [8, 6, 3]
+		for y in T:
+			var side := role != Kind.SCREEN_CENTER
+			var start: int = TRIM[y] if side and y < 3 else 0
+			var end: int = T if y < 13 else (FEET[y - 13] if side else 0)
+			if end > start:
+				var row := Rect2i(T - end if role == Kind.SCREEN_RIGHT else start, y, end - start, 1)
+				out.blit_rect(source, row, row.position)
+		return out
+	if role in [Kind.STOOL, Kind.SHOP_STOOL]:
+		# 右下两格与地毯共色。按凳子自身的逐行边界取色，不能把背景色当成透明色。
+		const Room := Palette.Room
+		var shift := 1 if role == Kind.STOOL else 0
+		for y in Room.STOOL_LEFT.size():
+			var left: int = Room.STOOL_LEFT[y]
+			var right: int = Room.STOOL_RIGHT[y]
+			for x in range(left, right + 1):
+				var c := Color.BLACK
+				if y < Room.SEAT_L.size() and x >= Room.SEAT_L[y] and x <= Room.SEAT_R[y]:
+					c = source.get_pixel(x + shift, y)
+				out.set_pixel(x + shift, y, c)
+		return out
 	if role == Kind.JAR:
 		# 07/16 和 13/20 的同一条外轮廓，包含黑色罐口、底沿，不带四角的地面。
 		const LEFT := [4,2,2,2,3,1,1,0,0,0,0,0,1,1,3,4]
-		const RIGHT := [10,11,12,12,11,13,14,14,14,15,15,15,14,14,13,11]
+		const RIGHT := [10,11,12,12,11,13,14,14,14,14,14,13,13,12,11,10]
 		for y in T:
 			var row := Rect2i(LEFT[y], y, RIGHT[y] - LEFT[y] + 1, 1)
 			out.blit_rect(source, row, row.position)
@@ -403,7 +445,7 @@ static func extract(source: Image, role: int) -> Image:
 				var row := Rect2i(left, y, T - left * 2, 1)
 				out.blit_rect(source, row, row.position)
 		return out
-	if role == Kind.BRAZIER:
+	if role in [Kind.FIRE, Kind.STAND, Kind.BRAZIER]:
 		# 58 号铜鼎。两耳间露出织锦，鼎口、腹部刻线和三足间隙与地毯共用黑色。
 		const DING := [
 			"................", ".#...######...#.", ".##############.", ".##############.",
@@ -411,9 +453,10 @@ static func extract(source: Image, role: int) -> Image:
 			".##############.", ".##############.", "..############..", ".##############.",
 			".#.##########.#.", ".##....###...##.", ".......##.......", ".......##.......",
 		]
-		for y in T:
+		var rows := FIRE if role == Kind.FIRE else (STAND if role == Kind.STAND else DING)
+		for y in rows.size():
 			for x in T:
-				if DING[y][x] == "#":
+				if rows[y][x] == "#":
 					out.set_pixel(x, y, source.get_pixel(x, y))
 		return out
 	if role == Kind.THRONE_BACK:
@@ -480,34 +523,17 @@ static func extract(source: Image, role: int) -> Image:
 		for y in 12:
 			for x in 9:
 				solid[y * T + x] = 1
-	if role in [Kind.BUILDING, Kind.POT, Kind.TENT, Kind.WRECK, Kind.TREE, Kind.COUCH]:
+	if role in [Kind.BUILDING, Kind.TENT, Kind.WRECK, Kind.TREE, Kind.COUCH]:
 		_fill_inside(solid)
 	if role in [Kind.TENT, Kind.BUILDING, Kind.HUT, Kind.LANDMARK, Kind.WRECK, Kind.VILLAGE_TREE]:
 		_remove_specks(solid, 5 if role in [Kind.TENT, Kind.HUT] else 3)
-	elif role == Kind.POT:
-		# 相邻格里可能露出下一只罐子的两三个红点，不能给它们单独投影。
-		_remove_specks(solid, 8)
 	for i in solid.size():
 		if not solid[i]:
 			continue
 		var x := i % T
 		var y := i / T
 		out.set_pixel(x, y, source.get_pixel(x, y))
-	if role == Kind.POT:
-		# 罐口和罐底共用地毯里的黑色，按器身左右边沿补一圈原描边。
-		for y in T:
-			for x in T:
-				if source.get_pixel(x, y) == Color.BLACK and _touches(solid, x, y):
-					out.set_pixel(x, y, source.get_pixel(x, y))
 	return out
-
-
-static func _touches(solid: PackedByteArray, x: int, y: int) -> bool:
-	for j in range(maxi(0, y - 1), mini(T, y + 2)):
-		for i in range(maxi(0, x - 1), mini(T, x + 2)):
-			if (i != x or j != y) and solid[j * T + i]:
-				return true
-	return false
 
 
 ## 土地上的碎点常为两三个相接的深色像素。只清除与主体不连通的小块。

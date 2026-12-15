@@ -26,6 +26,51 @@ var pieces := {}
 var place: int
 var category: int
 
+# 在制图用的内存副本里按原件清理落到地面的暗纹。拼接和单块使用同一份轮廓。
+func _init() -> void:
+	if library == null:
+		return
+	var town := _bank_origin(2)
+	var dirt := town + Vector2i(6, 2) * 16
+	var art := settlements.Art
+	for tile in [0x1d, 0x1e, 0x0e, 0x1f, 0x24, 0x2b, 0x33]:
+		var base := town + Vector2i(tile & 15, tile >> 4) * 16
+		for y in 16:
+			for x in 16:
+				var clear := false
+				match tile:
+					0x1d: clear = art.material(art.Piece.FRONT_R, x, y) == art.Surface.GROUND
+					0x1e, 0x0e: clear = true
+					0x1f: clear = y >= 12 and x >= 11
+					_:
+						var row := 3 if tile == 0x24 else (2 if tile == 0x33 else 1)
+						clear = art.material(art.Piece.PALACE + row * 6 + 5, x, y) == art.Surface.GROUND
+				if clear:
+					var pos := Vector2i(x, y)
+					library.set_pixelv(base + pos, library.get_pixelv(dirt + pos))
+
+	# 帐内陈列架的底座占第二行前四像素。右下的褐色排线属于地面。
+	var tent := _bank_origin(0x0e)
+	var soil := tent + Vector2i(8, 7) * 16
+	# 营帐陶罐沿用自己的口沿和腹部，右下多出的落地像素还原为帐内土面。
+	var jar := tent + Vector2i(6, 1) * 16
+	const RIM_END := [15, 15, 15, 14, 13, 12, 11]
+	for y in RIM_END.size():
+		var from := Vector2i(RIM_END[y], 9 + y)
+		library.blit_rect(library, Rect2i(soil + from, Vector2i(16 - from.x, 1)), jar + from)
+	for x in 3:
+		var foot := tent + Vector2i(8 + x, 8) * 16
+		library.blit_rect(library, Rect2i(soil + Vector2i(0, 4), Vector2i(16, 12)), foot + Vector2i(0, 4))
+		if x == 2:
+			library.blit_rect(library, Rect2i(soil + Vector2i(13, 0), Vector2i(3, 4)), foot + Vector2i(13, 0))
+
+
+static func _bank_origin(bank: int) -> Vector2i:
+	var page := BANKS.find(bank)
+	assert(page >= 0)
+	return Vector2i(page % 4, page / 4) * 256
+
+
 # 先画连续区域，然后安放整组物件。最后仅给未归类的特殊格补原画。
 func compose(site: int, kind: int, bounds: Vector2i, data: PackedByteArray, atlas: Image) -> Image:
 	place = site
@@ -83,9 +128,7 @@ func motif(bank: int, rows: String) -> Image:
 		return pieces[key]
 	var lines := rows.split("/")
 	var part := Image.create_empty(lines[0].length() * 8, lines.size() * 16, false, Image.FORMAT_RGBA8)
-	var page := BANKS.find(bank)
-	assert(page >= 0)
-	var origin := Vector2i(page % 4, page / 4) * 256
+	var origin := _bank_origin(bank)
 	for row in lines.size():
 		var pattern := lines[row].hex_decode()
 		assert(pattern.size() * 16 == part.get_width())
@@ -276,10 +319,10 @@ func _ruined_walls() -> void:
 			stamp(x, y, 0x4f, ("c2" if y & 1 else "26") if gap else "1f")
 
 
-# 楼桑村的两座房子分别用二代瓦房、茅屋的完整屋面和投影，门位对准原入口。
+# 楼桑村的两座房子分别用二代瓦房、茅屋的完整屋面，门位对准原入口。
 # 河道保持可通行范围，地面用邪马台村的土岸、陈家庄的林缘和草丛。
 func village() -> void:
-	# 西屋原宽五格，东屋原宽三格。两间都以门为锚点让出右侧投影，
+	# 西屋原宽五格，东屋原宽三格。两间都以门为锚点，
 	# 只改变外观占地。碰撞、出入口以及后续的岸线仍然用原始地图。
 	var blocks := ids
 	ids = blocks.duplicate()
@@ -302,10 +345,6 @@ func village() -> void:
 		var roof := "50515152" if ids[i] == 0x35 else "53545455"
 		var origin := door - Vector2i(2, 1)
 		stamp(origin.x, origin.y, 0x0f, roof + "/58594f5a")
-		stamp(origin.x + 4, door.y, 0x0f, "5e")
-		var shade := motif(0x0f, "575f5f5f56").duplicate() as Image
-		Terrain.clear_ground(shade, 0x17)
-		canvas.blend_rect(shade, Rect2i(0, 0, 80, 8), Vector2i(origin.x, door.y + 1) * 16)
 	Terrain.grove(self, [0x2f], motif(0x0f, "07"), 0x17, bank_cells)
 	Terrain.grove(self, [0x37], motif(0x28, "07"), 0x17, bank_cells)
 	ids = blocks

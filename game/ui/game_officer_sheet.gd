@@ -67,7 +67,7 @@ static func draw_officer_sheet(app, target, enemy = null) -> void:
 		if tactic != null:
 			tactics.append(tactic.name)
 	var forms := _formations(unit, profile, enemy != null)
-	# 前期少留空行，后期按实际习得数展开。现有数据最多 23 计、10 阵。
+	# 前期少留空行，后期按实际习得数展开。五行可容纳 25 计、10 阵。
 	var rows := maxi(3, maxi(ceili(tactics.size() / 5.0), ceili(forms.size() / 2.0)))
 	var lesson_height := 106 + rows * LESSON_ROW
 	var top := (TOP_HEIGHT + GAP + lesson_height) * 0.5

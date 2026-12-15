@@ -210,6 +210,8 @@ static func recruit_surrender_candidate(app) -> void:
 		push_error("InvalidOperationException: Original capture identity cannot use the native roster.")
 		return
 	var recruited: Array = app.state.recruit(app.surrender_general, app.database)
+	if recruited[0] and not recruited[1]:
+		GameProgression.recalculate_strategy_capacity(app)
 	# E38B/9C00 while 73=1 preserves world-party caches. Do not reuse
 	# JoinParty: its field-oriented consumer resets partyTrail.
 	# No condition popup is opened on the free branch: D10D2A0 and
@@ -330,9 +332,12 @@ static func update_battle_surrender(app, delta_time: float) -> bool:
 	if app.battle == null or app.battle_controller == null:
 		cancel_battle_surrender(app)
 		return false
+	var instant := GameplaySettings.instant_dialogue()
+	var buttons: int = app.fresh_dialogue_buttons if instant else app.held_dialogue_buttons
+	var advance := (buttons & DialogueWaitRulesScript.AB_MASK) != 0
 	if app.source_aftermath_message:
 		if app.battle_controller.uses_reference_message:
-			app.battle_controller.tick_with_source_buttons(delta_time, -1, false, false, false,
+			app.battle_controller.tick_with_source_buttons(delta_time, -1, instant and advance, false, false,
 					app.fresh_dialogue_buttons, app.held_dialogue_buttons)
 			return true
 		if app.source_aftermath_page_delay > 0:
@@ -343,8 +348,13 @@ static func update_battle_surrender(app, delta_time: float) -> bool:
 			if page_done:
 				app.battle_controller.continue_message()
 			return true
-		# No skip/reveal on A/B while D124 types. Only an actual
-		# internal page boundary accepts held AB and emits D456's 10 FX.
+		# 战报保留自动阅读时间，瞬间模式允许主动确认当前页。
+		if instant and advance:
+			if app.battle_controller.has_more_message_pages:
+				clear_source_aftermath_prompt(app)
+				app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
+			app.battle_controller.continue_message()
+			return true
 		app.battle_controller.tick_with_source_buttons(delta_time, -1, false, false, false, 0)
 		var presentation = app.battle_controller.presentation
 		if app.source_aftermath_message and app.battle_controller.has_more_message_pages \
@@ -354,7 +364,7 @@ static func update_battle_surrender(app, delta_time: float) -> bool:
 				begin_source_aftermath_prompt(app)
 			else:
 				tick_source_aftermath_prompt(app, delta_time)
-			if (app.held_dialogue_buttons & DialogueWaitRulesScript.AB_MASK) != 0:
+			if advance:
 				clear_source_aftermath_prompt(app)
 				app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
 				app.source_aftermath_page_delay = DialogueWaitRulesScript.CONFIRMATION_FRAMES
@@ -368,17 +378,20 @@ static func update_battle_surrender(app, delta_time: float) -> bool:
 			var delay_done: bool = tick_surrender_delay(delta_time, delay_box)
 			app.surrender_delay_frames = int(delay_box[0])
 			app.surrender_delay_accumulator = float(delay_box[1])
-			if delay_done:
-				app.surrender_phase = SurrenderPhase.MUTATING
-				# D456 keeps 56. SourceUiMulti proves a later 0068 appends
-				# below the preceding result rather than clearing it.
-				show_surrender_dialogue(app, SurrenderRules.CAPTURED_DIALOGUE,
-						func() -> void: show_surrender_receive_choice(app), app.surrender_retained_body)
-		elif (app.held_dialogue_buttons & DialogueWaitRulesScript.AB_MASK) != 0:
+			if not delay_done:
+				return true
+		elif advance:
 			clear_source_aftermath_prompt(app)
 			app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
-			app.surrender_delay_frames = DialogueWaitRulesScript.CONFIRMATION_FRAMES
-			app.surrender_delay_accumulator = 0.0
+			if not instant:
+				app.surrender_delay_frames = DialogueWaitRulesScript.CONFIRMATION_FRAMES
+				app.surrender_delay_accumulator = 0.0
+				return true
+		else:
+			return true
+		app.surrender_phase = SurrenderPhase.MUTATING
+		show_surrender_dialogue(app, SurrenderRules.CAPTURED_DIALOGUE,
+				func() -> void: show_surrender_receive_choice(app), app.surrender_retained_body)
 		return true
 	if app.surrender_phase == SurrenderPhase.FINAL_FIELD_WAIT:
 		if (app.fresh_dialogue_buttons & DialogueWaitRulesScript.FIELD_MASK) != 0:

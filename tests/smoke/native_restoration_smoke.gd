@@ -650,11 +650,15 @@ func _check_officer_profiles(done: Array) -> void:
 	# L355-358 基础属性
 	var guan = db.character(0xA9)
 	var fei = db.character(0xAA)
-	check_result(guan.strength == 245 and guan.intelligence == 180 and guan.agility == 160 \
-			and fei.strength == 255 and fei.intelligence == 60 and fei.agility == 120,
+	check_result(guan.strength == 250 and guan.intelligence == 186 and guan.agility == 170 \
+			and fei.strength == 255 and fei.intelligence == 115 and fei.agility == 136,
 		"Guan Yu and Zhang Fei base attributes",
 		"guan %d/%d/%d fei %d/%d/%d" % [guan.strength, guan.intelligence, guan.agility,
 			fei.strength, fei.intelligence, fei.agility])
+	check_result(BattleLoadout.available_tactics(db, 0xA8, 17).has(SanguowaiTactics.GUARD) \
+			and not BattleLoadout.available_tactics(db, guan.id, 50).has(SanguowaiTactics.GUARD) \
+			and not BattleLoadout.available_tactics(db, 0xA8, 50).has(SanguowaiTactics.DOUBLE_STRIKE),
+		"Liu Bei can teach guard but not double strike, Guan Yu cannot teach guard")
 	check_result(app.state.member(0xA9).maximum_soldiers == 185 \
 			and app.state.member(0xAA).maximum_soldiers == 180,
 		"Opening troop caps follow individual curves",
@@ -717,9 +721,11 @@ func _check_officer_profiles(done: Array) -> void:
 	_v("validation_select_label", ["队列"])
 	_v("validation_select_label", ["军师"])
 	_v("validation_select_label", [fei.name])
-	await dismiss_to_world()
+	await dismiss_to_menu(app.state.formation.size())
 	check_result(app.state.strategist_id == guan.id, "Zhang Fei cannot replace the appointed adviser",
 		"strategist " + str(app.state.strategist_id))
+	_v("validation_menu_back")
+	check_result(bool(_v("validation_is_world")), "Cancel leaves the adviser picker after a refusal")
 	# L389-396 战中「武将」页 = 敌方详情
 	_rt(M_BATTLE, "start_fixed_battle", [0])
 	await wait_for_battle()
@@ -1035,8 +1041,9 @@ func _check_enemy_levels(done: Array) -> void:
 		_rt(M_BATTLE, "start_fixed_battle", [0x02])
 		await wait_for_battle()
 		var zhang = _restoration_enemy(0x0C)
-		check_result(zhang != null and zhang.level == 5 and zhang.max_soldiers == 421 \
-				and zhang.tactic_ids.is_empty(),
+		# 张角的智力达到军师门槛，固定历练 7 对应四项基础计策。
+		check_result(zhang != null and zhang.level == 7 and zhang.max_soldiers == 549 \
+				and zhang.intelligence == 185 and same(zhang.tactic_ids, [1, 6, 0x4B, 11]),
 			"Zhang Jiao uses the fixed siege level with a level " + str(army_level) + " party",
 			"level=%d, troops=%d, tactics=%s" % [zhang.level, zhang.max_soldiers,
 				",".join(_strings(zhang.tactic_ids))] if zhang != null else "张角不在敌阵")
@@ -1044,11 +1051,11 @@ func _check_enemy_levels(done: Array) -> void:
 		_rt(M_BATTLE, "start_fixed_battle", [0x0D])
 		await wait_for_battle()
 		var jia = _restoration_enemy(0x1A)
-		check_result(jia != null and jia.level == 13 and jia.max_soldiers == 1006 \
-				and same(jia.tactic_ids, [2, 7, 0x4C, 11, 0x5F]) \
+		check_result(jia != null and jia.level == 17 and jia.max_soldiers == 1630 \
+				and same(jia.tactic_ids, [2, 7, 0x4C, 12, 0x16, 0x5F, SanguowaiTactics.GUARD]) \
 				and not SanguowaiTactics.enemy_knows_formation(jia.id, jia.level,
 					FormationRules.FormationId.SILENCE),
-			"Chang'an Jia Xu cannot cast fire god, assassinate or deploy Silence at army level " \
+			"Chang'an Jia Xu knows guard but not double strike, fire god, assassination or Silence at army level " \
 				+ str(army_level),
 			"level=%d, troops=%d, tactics=%s" % [jia.level, jia.max_soldiers,
 				",".join(_strings(jia.tactic_ids))] if jia != null else "贾诩不在敌阵")
@@ -1060,7 +1067,8 @@ func _check_enemy_levels(done: Array) -> void:
 		check_result(ally != null and not state.is_in_reserve(jia.id) \
 				and ally.level == army_level and ally.soldiers == expected_troops \
 				and ally.max_soldiers == expected_troops \
-				and ally.tactic_ids.has(1 if army_level == 5 else 5),
+				and ally.tactic_ids.has(1 if army_level == 5 else 5) \
+				and ally.tactic_ids.has(SanguowaiTactics.GUARD) == (army_level >= 17),
 			"Recruited Jia Xu immediately uses allied troops and lessons at level " + str(army_level),
 			"level=%d, troops=%d, tactics=%s" % [ally.level, ally.max_soldiers,
 				",".join(_strings(ally.tactic_ids))] if ally != null else "收编后的贾诩无法建档")
@@ -1093,7 +1101,7 @@ func _check_enemy_levels(done: Array) -> void:
 		for unit in enemies:
 			if unit.id <= 4:
 				random_valid = random_valid and unit.level >= 8 and unit.level <= 11 \
-					and unit.max_soldiers == NostalgicOfficer.common_troops(unit.level) \
+					and unit.max_soldiers == NostalgicOfficer.common_troops(unit.level) * (2 if unit.is_veteran else 1) \
 					and unit.tactic_ids.size() == 0
 			else:
 				found_named = true

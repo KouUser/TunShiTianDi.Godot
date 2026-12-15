@@ -304,12 +304,7 @@ static func update_original_field_talk(app, delta_time: float) -> bool:
 			app.field_talk_body_key_accumulator -= float(floori(app.field_talk_body_key_accumulator))
 			if DialogueWaitRulesScript.accepts(app.field_talk_body_wait, true, app.held_dialogue_buttons, app.field_talk_pending):
 				app.field_talk_pending = 0
-				var next: Callable = app.field_talk_body_key_completed
-				app.field_talk_body_key_completed = Callable()
-				app.field_talk_phase = FieldTalkPhase.BODY
-				app.mode = ScreenMode.DIALOGUE
-				if next.is_valid():
-					next.call()
+				_finish_body_key(app)
 			return true
 		if app.field_talk_body_key_delay > 0:
 			app.field_talk_body_key_accumulator += minf(0.25, maxf(0.0, delta_time)) * 60.0
@@ -317,12 +312,7 @@ static func update_original_field_talk(app, delta_time: float) -> bool:
 			app.field_talk_body_key_accumulator -= float(ticks)
 			app.field_talk_body_key_delay -= ticks
 			if app.field_talk_body_key_delay <= 0:
-				var delayed: Callable = app.field_talk_body_key_completed
-				app.field_talk_body_key_completed = Callable()
-				app.field_talk_phase = FieldTalkPhase.BODY
-				app.mode = ScreenMode.DIALOGUE
-				if delayed.is_valid():
-					delayed.call()
+				_finish_body_key(app)
 			return true
 		app.field_talk_body_key_accumulator += minf(0.25, maxf(0.0, delta_time)) * 60.0
 		var polls := int(app.field_talk_body_key_accumulator)
@@ -335,7 +325,8 @@ static func update_original_field_talk(app, delta_time: float) -> bool:
 				app.field_talk_body_deadline -= 1
 				if app.field_talk_body_deadline == 0:
 					app.field_talk_body_key_completed = app.field_talk_body_late_completed
-			if (app.held_dialogue_buttons & 0xC0) != 0:
+			var buttons: int = app.fresh_dialogue_buttons if GameplaySettings.instant_dialogue() else app.held_dialogue_buttons
+			if (buttons & DialogueWaitRulesScript.AB_MASK) != 0:
 				accept_original_field_talk_body(app)
 				return true
 			app.field_prompt_ticks += 1
@@ -406,15 +397,26 @@ static func wait_original_field_talk_body(app, completed: Callable, wait: int = 
 	return true
 
 
+static func _finish_body_key(app) -> void:
+	var next: Callable = app.field_talk_body_key_completed
+	app.field_talk_body_key_completed = Callable()
+	app.field_talk_phase = FieldTalkPhase.BODY
+	app.mode = ScreenMode.DIALOGUE
+	if next.is_valid():
+		next.call()
+
+
 static func accept_original_field_talk_body(app) -> void:
 	if app.audio_player != null:
 		app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
-	app.field_talk_body_key_delay = 10
+	app.field_talk_body_key_delay = 0 if GameplaySettings.instant_dialogue() else DialogueWaitRulesScript.CONFIRMATION_FRAMES
 	app.field_talk_body_key_accumulator = 0.0
 	app.field_prompt_ticks = 0
 	app.field_prompt_accumulator = 0.0
 	if app.field_talk_body != null:
 		app.field_talk_body.source_held_confirmation = false
+	if app.field_talk_body_key_delay == 0:
+		_finish_body_key(app)
 
 
 static func start_timed_original_field_talk_input(app, action) -> void:
@@ -432,12 +434,19 @@ static func start_timed_original_field_talk_input(app, action) -> void:
 	app.field_talk_body_late_completed = func() -> void:
 		if generation == app.field_talk_generation and is_original_field_talk_owner(app):
 			late.call()
-	if (app.held_dialogue_buttons & 0xC0) != 0:
+	if not GameplaySettings.instant_dialogue() and (app.held_dialogue_buttons & 0xC0) != 0:
 		accept_original_field_talk_body(app)
 
 
 static func close_original_field_talk(app, generation: int) -> void:
 	app.field_talk_phase = FieldTalkPhase.CLOSING
+	app.field_talk_redraw_completed = func() -> void:
+		if generation != app.field_talk_generation or not is_original_field_talk_owner(app):
+			return
+		release_field_talk(app)
+		load(M_DIALOGUE).pump_actions(app)
+	if GameFieldRedraw.close_instant_dialogue(app, app.field_talk_redraw_completed):
+		return
 	# Common8098/D43C/F1CD: retain the actual windows until row0.
 	# CDDF's extra font-bank acknowledgement depends on caller/cache
 	# history. Use the existing31-row native projection here; this
@@ -453,11 +462,6 @@ static func close_original_field_talk(app, generation: int) -> void:
 	tail_stage.after = true
 	stages.append(tail_stage)
 	var enter: Callable = stages[1].enter
-	app.field_talk_redraw_completed = func() -> void:
-		if generation != app.field_talk_generation or not is_original_field_talk_owner(app):
-			return
-		release_field_talk(app)
-		load(M_DIALOGUE).pump_actions(app)
 	stages[1].enter = func() -> void:
 		if generation == app.field_talk_generation and is_original_field_talk_owner(app) and \
 				app.visual_stages == stages and app.visual_completed == app.field_talk_redraw_completed and enter.is_valid():

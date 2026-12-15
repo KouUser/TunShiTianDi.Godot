@@ -136,7 +136,6 @@ const WELL_LIFT := 3
 const VILLAGE_BANKS := {1: "67", 2: "7a", 4: "79", 8: "66", 5: "7c", 6: "7d",
 		9: "6f", 10: "7b", 16: "7e", 32: "7f"}
 const SHORE_ATLAS := "res://assets/tilesets/fc2/town_banks.png"
-const SHADOW_WATER := "res://assets/tilesets/fc2/water_shadows.png"
 
 
 const CITY_RIM := 16
@@ -150,7 +149,6 @@ const ISLAND_STREET := ISLAND_CORNER + 2
 const CAVE_WALL_RIM := 80
 const EARTH_WALL_RIM := 96
 # 邪马台村的水块按暗水所在的 8×8 象限索引。桥栏与暗水分开选取。
-const VILLAGE_WATER := {0: "63", 1: "81", 3: "64", 4: "8f", 5: "97", 7: "80"}
 const VILLAGE_BRIDGE_N := 256
 const VILLAGE_BRIDGE_S := 272
 # 城里一格水可以同时接土台和草岸。岸线、桥影和雪面分别选择，避免雪岸丢掉桥影。
@@ -460,11 +458,6 @@ static func water_shadow_mask(shore: int) -> int:
 	if shore in [ISLAND_CORNER + 1, ISLAND_STREET + 1]:
 		return 1
 	return (3 if shore & 1 else 0) | (5 if shore & 8 else 0)
-
-
-# 邪马台村 63 和洞窟的水纹相对城内错开半格，明水、暗水必须同时换行。
-static func shadow_row(category: int, quadrant: int, village := false) -> int:
-	return quadrant ^ 2 if village or category in [1, 2] else quadrant
 
 
 static func shore_coords(mask: int) -> Vector2i:

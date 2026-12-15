@@ -10,10 +10,14 @@ const MOUSE := -2
 const BACK := -3
 const DESIGN := 400.0
 const PAD_RADIUS := 178.0
+const PAD_SCALE := 1.35
 const KEY_RADIUS := 86.0
-# 只缩小图案，按键中心、触摸半径和滑动容差仍按原尺寸计算。
+# 图案略小于触摸范围，方便在外圈按下和滑动。
 const VISUAL_SCALE := 0.9
+const IDLE_COLOR := Color(1, 1, 1, 0.62)
+const HELD_COLOR := Color(1.12, 0.94, 0.70, 0.97)
 
+@export var menu_panel: CanvasItem
 @onready var _pad: Control = $DirectionPad
 @onready var _keys: Array[Control] = [
 	$DirectionPad/Up, $DirectionPad/Right, $DirectionPad/Down, $DirectionPad/Left,
@@ -23,17 +27,34 @@ var _fingers: Dictionary[int, int] = {}
 var _down := 0
 var _pulse := 0
 var _unit := 1.0
+var _pad_unit := 1.0
 var _joypads: Array[int] = []
 
 
 func _ready() -> void:
+	# 导出时子场景根控件的位置可能被归零。四个箭头的旋转轴始终落在触摸中心。
+	for arrow: Control in _pad.get_children():
+		arrow.position = _pad.size * 0.5 - arrow.pivot_offset
+	for key in _keys:
+		key.modulate = IDLE_COLOR
 	Input.joy_connection_changed.connect(_joy_changed)
 	get_window().focus_entered.connect(_refresh_devices)
 	if GameDisplay.touch_enabled:
 		get_tree().quit_on_go_back = false
 		get_window().size_changed.connect(_layout)
+		if menu_panel != null:
+			menu_panel.visibility_changed.connect(_update_menu_contrast)
+			_update_menu_contrast()
 	_refresh_devices()
 	set_process(false)
+
+
+## 菜单两侧是武将属性和经验数字。淡化相交的笔画，保留外侧方向键和 A、B 的触摸位置。
+func _update_menu_contrast() -> void:
+	var reading := menu_panel.is_visible_in_tree()
+	_pad.self_modulate.a = 0.46 if reading else 1.0
+	$DirectionPad/Right.self_modulate.a = 0.36 if reading else 1.0
+	$Cancel/Legend.self_modulate.a = 0.24 if reading else 1.0
 
 
 func _refresh_devices() -> void:
@@ -83,20 +104,25 @@ func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
 	var height := float(play.size.y)
 	var span := minf(play.size.x * 0.17, height * 0.37)
 	_unit = span / DESIGN
+	_pad_unit = _unit * PAD_SCALE
 	var center_y := play.position.y + height * 0.684
-	# 在系统安全区内再留出手指边距，连按键的外扩触摸区也不贴边。
-	_place(_pad, Vector2(play.position.x + span * 0.56, center_y))
-	var pad_right := _center(_pad).x + PAD_RADIUS * _pad.scale.x
+	# 菜单保留原有行内留白，放大方向盘不挤压装备和物品说明。
+	var inset := span * 0.56
+	var pad_right := play.position.x + inset + PAD_RADIUS * _unit * VISUAL_SCALE
 	GameDisplay.touch_pad_right = ceili(GameDisplay.LOGICAL_WIDTH * 0.5
 			+ (pad_right - window.x * 0.5) * GameDisplay.LOGICAL_HEIGHT / height)
+	# 沿左侧向内放大，底部空间不足时上移，保留按键外圈的触摸余量。
+	var pad_inset := inset + span * (PAD_SCALE - 1.0) * 0.5
+	var pad_center := Vector2(play.position.x + pad_inset, minf(center_y, play.end.y - pad_inset))
+	_place(_pad, pad_center, _pad_unit)
 	# A 在右上、B 在左下。中心间距大于两键的触摸半径之和，窄屏也保留相同斜度。
 	var anchor := Vector2(play.end.x, center_y)
-	_place($Confirm, anchor + Vector2(-0.34, -0.18) * span)
-	_place($Cancel, anchor + Vector2(-0.80, 0.18) * span)
+	_place($Confirm, anchor + Vector2(-0.34, -0.18) * span, _unit)
+	_place($Cancel, anchor + Vector2(-0.80, 0.18) * span, _unit)
 
 
-func _place(node: Control, center: Vector2) -> void:
-	node.scale = Vector2.ONE * (_unit * VISUAL_SCALE)
+func _place(node: Control, center: Vector2, unit: float) -> void:
+	node.scale = Vector2.ONE * (unit * VISUAL_SCALE)
 	node.position = center - node.size * 0.5 * node.scale
 
 
@@ -106,7 +132,7 @@ func _center(node: Control) -> Vector2:
 
 ## 十字键的四个扇区可以一指连续转向。回到中心或离开按键区即停。
 func _hit(point: Vector2, previous: int = NONE) -> int:
-	var offset := (point - _center(_pad)) / _unit
+	var offset := (point - _center(_pad)) / _pad_unit
 	var radius := offset.length()
 	var reach := PAD_RADIUS * (1.30 if previous >= 0 and previous < A else 1.12)
 	if radius <= reach:
@@ -145,7 +171,7 @@ func _input(event: InputEvent) -> void:
 
 func _press(id: int, point: Vector2) -> void:
 	var key := _hit(point)
-	if key != NONE or point.distance_to(_center(_pad)) < PAD_RADIUS * _unit:
+	if key != NONE or point.distance_to(_center(_pad)) < PAD_RADIUS * _pad_unit:
 		_change(id, key)
 
 
@@ -195,12 +221,10 @@ func _sync() -> void:
 			continue
 		if mask & bit:
 			Input.action_press(ACTIONS[i])
-			_keys[i].modulate = Color(1.32, 1.30, 1.04)
-			_keys[i].get_node("Light").show()
+			_keys[i].modulate = HELD_COLOR
 		else:
 			Input.action_release(ACTIONS[i])
-			_keys[i].modulate = Color.WHITE
-			_keys[i].get_node("Light").hide()
+			_keys[i].modulate = IDLE_COLOR
 
 
 ## 主场景在本节点前更新。两次采样间已抬起的轻触仍能被采样一次。

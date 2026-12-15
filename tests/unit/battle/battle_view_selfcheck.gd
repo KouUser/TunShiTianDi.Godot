@@ -65,6 +65,22 @@ func _initialize() -> void:
 	_check(engine.allies.size() >= 1 and engine.enemies.size() >= 1, "双方装载")
 	var view := BattleView.new(db, art)
 
+	# 前六项刚好占满三行。奇数个计策时末行也要能收起下箭头。
+	for sample in [[6, 0, 0], [7, 0, 1], [7, 6, 0], [10, 6, 1], [10, 9, 0]]:
+		var tactics := BattleViewState.new()
+		tactics.phase = BattlePhase.CHOICE_LIST
+		tactics.tactic_menu_stage = BattleTacticMenuStage.SPECIAL
+		tactics.choices = []
+		for i in sample[0]:
+			tactics.choices.append("计策" + str(i))
+		tactics.choice_rows = (sample[0] + 1) >> 1
+		tactics.choice_selection = sample[1]
+		var list := PixelScreen.new()
+		list.rasterize = false
+		view.draw_tactic_choices(list, tactics)
+		var arrows := list.commands.filter(func(c): return c.texture == UiSkin.CURSOR)
+		_check(arrows.size() == sample[2], "计策列表下箭头 %s" % str(sample))
+
 	var totals_screen := PixelScreen.new()
 	totals_screen.rasterize = false
 	var totals := BattleViewState.new()

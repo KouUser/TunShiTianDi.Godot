@@ -50,6 +50,46 @@ func _ok(cond: bool, label: String) -> void:
 		printerr("  FAIL ", label)
 
 
+func _check_party_strategy(db: RomDatabase) -> void:
+	var state := GameState.new_game(true)
+	state.level = 46
+	state.maximum_sp = 178
+	for id in [176, 66, 214, 213, 212]:
+		state.recruit(id, db)
+	state.strategist_id = 214
+	state.spent_sp = 144
+	var app := {"database": db, "state": state}
+	GameProgression.recalculate_strategy_capacity(app)
+	# 刘备、关羽、徐庶、诸葛亮。徐庶和诸葛亮在后两位，姜维进编成所。
+	_ok(state.reserve.has(212) and state.strategy_capacity == 153 + 149
+			and state.sp == 158, "徐庶全额，其他三人合计 448 贡献 149，编成所不计")
+	# 个人值 7、7、10 合计后贡献 8，若逐人除以 3 则只剩 7。
+	state.maximum_sp = 10
+	_ok(BL.party_strategy_capacity(db, state) == 8 + 8, "其他智将合计后再向下取整")
+	state.maximum_sp = 178
+	state.strategist_id = 213
+	GameProgression.recalculate_strategy_capacity(app)
+	_ok(state.sp == 175 and state.strategy_capacity == 319 and state.spent_sp == 144,
+			"改任诸葛亮后徐庶转为辅助，消耗不变")
+	var ma = state.member(176)
+	ma.accessory = OfficerLoot.MENGDE_BOOK
+	GameProgression.recalculate_strategy_capacity(app)
+	_ok(state.strategy_capacity == 358 and state.sp == 214, "马超戴孟德新书后贡献 117 的三分之一")
+	ma.accessory = 0
+	state.member(169).soldiers = 0
+	state.spent_sp = 300
+	GameProgression.recalculate_strategy_capacity(app)
+	_ok(state.strategy_capacity == 276 and state.sp == 0 and state.spent_sp == 300,
+			"队员败退导致上限低于消耗时，保留已用点数")
+	state.member(169).soldiers = 1
+	GameProgression.recalculate_strategy_capacity(app)
+	_ok(state.sp == 19, "复活恢复个人贡献，无法借此补满全队")
+	state.strategist_id = -1
+	GameProgression.recalculate_strategy_capacity(app)
+	_ok(state.strategy_capacity == 0 and state.sp == 0 and state.spent_sp == 300
+			and BL.party_strategy_capacity(db, state) == 0, "无军师不能使用其他智将的贡献")
+
+
 func _check_pill_drop() -> void:
 	var fight := FakeEngine.new()
 	fight.outcome = BattleTypes.BattleOutcome.VICTORY
@@ -278,7 +318,9 @@ func _initialize() -> void:
 
 	# ── I. BattleLoadout ───────────────────────────────────────────
 	_ok(BL.restored_strategy_points(159, 10) == 0 and BL.restored_strategy_points(160, 10) == 6 and BL.restored_strategy_points(255, 314) == 314, "I1 RestoredStrategyPoints（world_selfcheck 同基线）")
-	_ok(BL.strategy_points_after_appointment(255, 100, 40) == 60 and BL.strategy_points_after_appointment(255, 100, 200) == 0 and BL.strategy_points_after_appointment(159, 100, 0) == 0, "I2 $B851 已耗 TP 保留")
+	_ok(BL.available_strategy_points(100, 40) == 60 and BL.available_strategy_points(100, 200) == 0
+			and BL.available_strategy_points(0, 0) == 0, "I2 换军师保留已耗点数，余额不为负")
+	_check_party_strategy(db)
 	var fc = BL.from_character(db, 0x08, 1, true)
 	var prof8 = NostalgicOfficer.get_entry(0x08)
 	_ok(fc != null and fc.level == (1 if prof8 == null else prof8.enemy_level) and fc.soldiers == NostalgicOfficer.army_cap(db.character(0x08), fc.level, true) and fc.soldiers > 0 and fc.name == db.character(0x08).name and fc.weapon == 0x112 and fc.weapon_index == 4 and fc.attack == 10, "I3 FromCharacter(enemy) 接线")

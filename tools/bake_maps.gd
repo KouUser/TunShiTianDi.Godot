@@ -1,7 +1,7 @@
 ## Godot --headless --path . -s res://tools/bake_maps.gd
 ## 按地点轮廓、成组建筑和地表连接关系合成完整底图。用连续 Y 寻址，去掉每区最后一行存储填充。
 ## 原件来自 map_parts/scenery.png。街屋与皇宫外观的轮廓在 town_art.gd，色阶在 map_colors.gd。
-## 正殿用 palace_colors.gd，民居与店铺用 room_colors.gd 分色。scenery_cutouts.gd 处理投影和前景。
+## 正殿用 palace_colors.gd，民居与店铺用 room_colors.gd 分色。scenery_cutouts.gd 提取前景轮廓。
 ## 同一处修改会传到所有使用该原件的地图。用 fc2_scenery_smoke 和 scenery_alpha_smoke 核对成品。
 ## 重新生成会覆盖同名底图。生成后运行 bake_ground_tiles.gd，再用 --import 导入 PNG。
 extends SceneTree
@@ -72,9 +72,6 @@ func _initialize() -> void:
 				_save_page(place, category, rect, data, painter.compose(place, category, rect.size, data, source))
 	if painter.banks.build(painter).save_png(WorldVisualRules.SHORE_ATLAS) != OK:
 		printerr("写入村镇岸线失败")
-		failed = true
-	if painter.banks.shadow_water.save_png(WorldVisualRules.SHADOW_WATER) != OK:
-		printerr("写入岸影水面动画失败")
 		failed = true
 	if not failed and not colors.overlays():
 		printerr("写入补景色板失败")

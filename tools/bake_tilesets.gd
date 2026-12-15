@@ -103,11 +103,7 @@ func _build_water_tileset(art: RomArt) -> TileSet:
 	if art.lousang_water != null and art.lousang_water.source_texture != null:
 		var source := _add_atlas_source(tileset, art.lousang_water.source_texture, Vector2i.ONE * WATER_PIXELS)
 		_fill_atlas_grid(source, Vector2i.ONE * WATER_PIXELS)
-	var shadows := TileSetAtlasSource.new()
-	shadows.texture = load(WorldVisualRules.SHADOW_WATER)
-	shadows.texture_region_size = Vector2i.ONE * WATER_PIXELS
-	tileset.add_source(shadows, WorldScene.SHADOW_WATER_SOURCE)
-	_fill_atlas_grid(shadows, shadows.texture_region_size)
+
 	return tileset
 
 

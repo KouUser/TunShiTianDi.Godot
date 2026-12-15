@@ -8,7 +8,6 @@ const PATTERN := 0x2eb878
 const RED := 0xbc1900
 const COPPER := 0xff49df
 const RIM := 0xffc3ff
-const DAIS_SHADOW := 0x92512d
 const BASE := {
 	WHITE: [0xf7edd6, 0xd9d5c5, 0xb8b5b1], LIGHT: [0xc1c1b5, 0x9498a1, 0x697487],
 	DARK: [0x67778d, 0x43506a, 0x283449],

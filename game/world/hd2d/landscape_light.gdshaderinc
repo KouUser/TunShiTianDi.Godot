@@ -14,6 +14,7 @@ uniform int mood;
 const int LEAVES = 1;
 const int ROOF = 2;
 const int WALL = 3;
+const int BRIDGE = 4;
 const int RIDGE = 5;
 const int STONE = 6;
 const int FURNITURE = 7;
@@ -123,7 +124,7 @@ void light_surface(vec2 st, vec2 p, vec3 src, int surface, float height, out vec
 				bloom *= 0.30;
 			}
 			if (!overworld) {
-				// 只柔化原版暗水与明水的交界。水格和前景图块始终按整数坐标取样。
+				// 水纹只用明水帧，岩壁和桥下的掩码补足透明岸线以外的投影。
 				float bank_mask = smoothstep(0.51, 1.0, texture(map_cells, cell / vec2(size)).r);
 				float shade = max(bank_shadow(st), 0.78 * bank_mask);
 				color *= mix(vec3(1.0), vec3(0.24, 0.35, 0.45), shade);

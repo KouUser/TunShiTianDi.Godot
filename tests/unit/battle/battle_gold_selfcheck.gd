@@ -59,6 +59,7 @@ func _initialize() -> void:
 	_check_battle_speed(db)
 	_check_damage()
 	_check_tactics()
+	_check_physical_buffs(db)
 	_check_soldiers()
 	_check_rewards()
 	_check_defeat()
@@ -77,8 +78,8 @@ func _initialize() -> void:
 			and BR.retreat_threshold(false, 8) == 20,
 			"Original retreat thresholds failed.")
 
-	_ok(BL.strategy_points_after_appointment(255, 10, 3) == 7
-			and BL.strategy_points_after_appointment(128, 10, 7) == 0,
+	_ok(BL.available_strategy_points(BL.restored_strategy_points(255, 10), 3) == 7
+			and BL.available_strategy_points(BL.restored_strategy_points(128, 10), 7) == 0,
 			"Appointing a strategist reset already spent TP.")
 
 	var grass: int = 0
@@ -261,6 +262,75 @@ func _check_tactics() -> void:
 		i += 1
 	_ok(i == 322, "tactic rows: expect 322, got %d" % i)
 	print("TD tactic: %d cases, %d diffs" % [i, _diffs - base])
+
+
+func _buff_action(battle, side: int, index: int, command, seed_value := 1):
+	var turn := ENG.Turn.new()
+	turn.side = side
+	turn.index = index
+	turn.command = command
+	battle.random_state = seed_value
+	var result := Types.BattleRoundResult.new()
+	battle.resolve(result, turn)
+	return result.events[0]
+
+
+func _check_physical_buffs(db) -> void:
+	# 同一组兵力、装备、阵法，随机种子 1 为普通命中，49 为自然会心。
+	var spell_damage := {}
+	for sample in [[false, false, 271, 552], [true, false, 136, 276],
+			[false, true, 541, 1103], [true, true, 271, 551]]:
+		var caster := Types.BattleUnit.new()
+		caster.id = 0xD5
+		caster.soldiers = 1000
+		var attacker := Types.BattleUnit.new()
+		attacker.id = 0xA9
+		attacker.strength = 180
+		attacker.intelligence = 210
+		attacker.soldiers = 1000
+		attacker.weapon_index = 7
+		var target := Types.BattleUnit.new()
+		target.id = 0x88
+		target.soldiers = 50000
+		target.defense = 110
+		target.tactic_ids = SW.enemy_tactics(target.id, 50)
+		var battle := ENG.new([caster, attacker], [target], 1)
+		battle.database = db
+		battle.allied_strategist_id = caster.id
+		battle.allied_tactic_ids = SW.player_tactics(caster.id, 50)
+		battle.allied_sp = 200
+		if sample[0]:
+			var guard = _buff_action(battle, 1, 0, Types.BattleCommand.tactic(SW.GUARD, 0))
+			_ok(not guard.failed and guard.target_side == 1 and battle.effects[1].guard, "击柔保护施计方全军")
+		if sample[1]:
+			var command = Types.BattleCommand.tactic(SW.DOUBLE_STRIKE, 1)
+			battle.queue_command(0, command)
+			_ok(not battle.tactic_target_error(db.tactic(SW.DOUBLE_STRIKE), 1).is_empty(), "同回合防止重复指定倍击")
+			battle.clear_queued_command(0)
+			var boost = _buff_action(battle, 0, 0, command)
+			_ok(not boost.failed and boost.target_index == 1 and battle.effects[0].double_strike == [1]
+					and battle.random_state == 1, "仅选中的友将获得倍击，不掷命中")
+			_ok(_buff_action(battle, 0, 0, command).failed and battle.allied_sp == 190, "倍击不重复消耗")
+		var normal = _buff_action(battle, 0, 1, Types.BattleCommand.attack(0))
+		var crit = _buff_action(battle, 0, 1, Types.BattleCommand.attack(0), 49)
+		attacker.add_item(0x35)
+		var pill = _buff_action(battle, 0, 1, Types.BattleCommand.item(0x35, 0))
+		_ok(not normal.critical and normal.amount == sample[2] and crit.critical and crit.amount == sample[3]
+				and pill.critical and pill.amount == crit.amount, "普攻、会心和会心丹叠加 %s" % [sample])
+		for id in [5, 10, 0x4F, SW.TRAP]:
+			battle.water_nearby = id == 10
+			target.soldiers = 50000
+			var spell = _buff_action(battle, 0, 1, Types.BattleCommand.tactic(id, 0))
+			_ok(not spell.failed and spell.amount > 0 and spell.amount == spell_damage.get(id, spell.amount),
+					"击柔与倍击均不影响 %s" % db.tactic(id).name)
+			spell_damage[id] = spell.amount
+		var spent: int = battle.allied_sp_spent
+		_buff_action(battle, 0, 0, Types.BattleCommand.tactic(SW.GUARD, 0))
+		_ok(battle.effects[0].guard and _buff_action(battle, 0, 0, Types.BattleCommand.tactic(SW.GUARD, 0)).failed
+				and battle.allied_sp_spent == spent + 5, "击柔不重复消耗")
+		_buff_action(battle, 1, 0, Types.BattleCommand.tactic(0x19, 0))
+		_ok(not battle.effects[0].guard and battle.effects[0].double_strike.is_empty()
+				and battle.effects[1].guard == sample[0], "解策清除敌方两计，保留己方击柔")
 
 
 func _check_soldiers() -> void:

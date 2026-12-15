@@ -107,6 +107,14 @@ func _run() -> void:
 	_eq(RecordPanel.duration(-1), "--:--:--", "未记录时长")
 	_eq(RecordPanel.duration(360001), "100:00:01", "允许超过一百小时")
 	Records.cancel_records(app)
+	Records.show_load(app)
+	var field_empty = app.menu
+	_press(app, 0)
+	_press(app, 1)
+	_check(app.menu == field_empty and not app.records_active and app.mode == ScreenMode.MENU,
+			"行军读取空位或未开始记录不会新开游戏")
+	_eq(store.occupied_mask, 2, "行军选档不写文件")
+	Records.cancel_records(app)
 
 	# --- 4. 记录官条件函数（NewGame 基线已知返回）------------------------------
 	_eq(app.state.story_phase, 1, "NewGame 基线 storyPhase=1")
@@ -227,6 +235,20 @@ func _run() -> void:
 	_press(app, 2)
 	_eq(app.active_slot, 3, "手动切换第三档")
 	_eq(store.valid_mask, 6, "第二第三档均有效")
+	Records.show_load(app)
+	_press(app, 1)
+	_eq(_labels(app), ["读取", "取消"], "行军读档提示放弃未保存进度")
+	_eq(app.menu.selection, 1, "行军读档默认取消")
+	var obsolete_load: Callable = app.menu.entries[0].selected
+	app.menu.back.call()
+	_eq(app.menu.selection, 1, "关闭提示后保留读档光标")
+	var before_load: int = app.log.size()
+	obsolete_load.call()
+	_eq(app.log.size(), before_load, "已取消的读档回调失效")
+	_eq(app.active_slot, 3, "取消后保存档位不变")
+	_press(app, 1)
+	_press(app, 0)
+	_eq(app.log.back(), ["load_record", 2], "行军菜单确认后读取第二档")
 	Records.enter_original_records(app)
 	_press(app, 1)
 	_eq(app.menu.slots[2].values[2], "9800", "开局读取同一摘要")

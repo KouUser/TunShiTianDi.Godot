@@ -18,9 +18,14 @@ float occlusion(vec2 point, vec2 extent, float receiver, float distance, inout f
 	vec4 cell = texture(relief, pos / extent);
 	if (cell.a == 0.0) return 0.0;
 	int kind = int(round(cell.r * 255.0));
-	// 殿柱、鼎和卧榻已经烘焙投影，保留高度受光，避免再叠一层偏移的软影。
-	if (kind == PILLAR || kind == HALL_PROP) return 0.0;
 	float h = height_at(cell, pos.y);
+	// 柱、家具和墙脚的近影在灯下仍然可见。沿轮廓向右下延伸，矮件最多四像素。
+	if (kind == PILLAR || kind == HALL_PROP || kind == FURNITURE || kind == STONE) {
+		float reach = kind == PILLAR ? 0.78 : (kind == STONE ? 0.58 : 0.41);
+		float shade = 1.0 - smoothstep(reach - 0.25, reach + 0.09, distance + receiver);
+		contact = max(contact, (kind == STONE ? 0.47 : 0.60) * shade);
+		return shade;
+	}
 	if (kind == CHEST) {
 		// 箱脚离格边 1 像素。按到箱脚的距离渐淡，避免按采样步长留下阶梯状色带。
 		if (receiver > 0.0 || distance > 0.7) return 0.0;
@@ -38,9 +43,7 @@ float occlusion(vec2 point, vec2 extent, float receiver, float distance, inout f
 		float canopy = h * 0.8 - receiver - distance;
 		return smoothstep(-0.19, 0.04, canopy) * (1.0 - smoothstep(0.13, 0.34, canopy));
 	}
-	else if (kind == STONE) h = mood == CAVERN ? 0.28 : 0.08;
 	else if (kind == RAMPART) h = 0.36;
-	else if (kind == FURNITURE) h *= 0.55;
 	else if (kind == ROOF || kind == WALL || kind == CANVAS) h *= 0.8;
 	return smoothstep(-0.10, 0.19, h - receiver - distance);
 }
@@ -60,12 +63,16 @@ void fragment() {
 	light_surface(st, p, map_color(st), kind, h, color, glow);
 
 	float contact = 0.0;
-	float shade = occlusion(cell, extent, h, 0.12, contact);
-	shade = max(shade, occlusion(cell, extent, h, 0.34, contact));
-	shade = max(shade, occlusion(cell, extent, h, 0.67, contact));
-	if (!overworld) {
-		shade = max(shade, occlusion(cell, extent, h, 0.94, contact));
-		shade = max(shade, occlusion(cell, extent, h, 1.34, contact));
+	float shade = 0.0;
+	// 只有地表和桥面接收落地投影。墙面、道具的自身明暗由下方的法线和灯光计算。
+	if (kind == 0 || kind == BRIDGE) {
+		shade = occlusion(cell, extent, h, 0.12, contact);
+		shade = max(shade, occlusion(cell, extent, h, 0.34, contact));
+		shade = max(shade, occlusion(cell, extent, h, 0.67, contact));
+		if (!overworld) {
+			shade = max(shade, occlusion(cell, extent, h, 0.94, contact));
+			shade = max(shade, occlusion(cell, extent, h, 1.34, contact));
+		}
 	}
 	float slope = kind == 0 ? 0.0 : sample_data.b * 8.0 - 4.0;
 	// 还原原来日照方向在南北坡面上的分量，避免垂直墙面和屋顶一样亮。

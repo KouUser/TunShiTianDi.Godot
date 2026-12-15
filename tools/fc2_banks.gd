@@ -6,7 +6,6 @@ const QUARTER := Vector2i(8, 8)
 const EDGES := {1: "42", 2: "45", 4: "43", 8: "44"}
 const BENDS := {9: "48", 3: "49", 12: "4a", 6: "4b"}
 var atlas: Image
-var shadow_water: Image
 var palace_backing: Image
 
 
@@ -97,14 +96,6 @@ static func water_frames(tile: Image) -> Image:
 	return frames
 
 
-# 徐州上岸和邪马台村岸脚各有半格暗纹，合起来与明水同相。
-func build_shadow_water(p) -> Image:
-	var tile := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
-	tile.blit_rect(p.motif(2, "55"), Rect2i(0, 0, 16, 8), Vector2i.ZERO)
-	tile.blit_rect(p.motif(0x28, "64"), Rect2i(0, 0, 16, 8), Vector2i(0, 8))
-	return water_frames(tile)
-
-
 func build(p) -> Image:
 	if atlas != null:
 		return atlas
@@ -124,7 +115,6 @@ func build(p) -> Image:
 		p.Terrain.replace_grass(coast, snow)
 		var dst := WorldVisualRules.shore_coords(WorldVisualRules.WORLD_SNOW_RIM + slot) * 16
 		atlas.blit_rect(coast, Rect2i(Vector2i.ZERO, SIZE), dst)
-	shadow_water = build_shadow_water(p)
 	var shore := {}
 	for key in EDGES:
 		shore[key] = coastline(p, EDGES[key])
@@ -206,7 +196,7 @@ func build_palace_rim(p) -> void:
 			atlas.blend_rect(atlas, crop, dest + Vector2i(3 if j == 1 else 0, 5))
 
 
-# 岸线沿用原版轮廓和水影，露出的陆地只从对应洞窟的地面或一代雪地取样。
+# 岸线沿用原版轮廓，露出的陆地只从对应洞窟的地面或一代雪地取样。
 func build_rims(p) -> void:
 	var snow := (load(RomArt.MAP_ROOT + "maps_5.png") as Texture2D).get_image()
 	var surface := {
@@ -227,12 +217,12 @@ func build_rims(p) -> void:
 					if pixel == grass or pixel == leaf:
 						patch.set_pixel(x, y, ground.get_pixel(x, y))
 			atlas.blit_rect(patch, Rect2i(Vector2i.ZERO, SIZE), Vector2i(bits * 16, rim))
-	_build_wall_rims(WorldVisualRules.CAVE_RIM, WorldVisualRules.CAVE_WALL_RIM, p.motif(4, "1c"))
-	_build_wall_rims(WorldVisualRules.EARTH_RIM, WorldVisualRules.EARTH_WALL_RIM, p.motif(0x51, "44"))
+	_build_wall_rims(WorldVisualRules.CAVE_RIM, WorldVisualRules.CAVE_WALL_RIM)
+	_build_wall_rims(WorldVisualRules.EARTH_RIM, WorldVisualRules.EARTH_WALL_RIM)
 
 
 # 沿墙的一格里把两条直岸接成短弯。原来的整格对角线会让两格宽的河道收成尖头。
-func _build_wall_rims(source: int, target: int, west_shadow: Image) -> void:
+func _build_wall_rims(source: int, target: int) -> void:
 	for bits in range(1, 16):
 		var pos := Vector2i(bits * 16, target)
 		var rim := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
@@ -246,13 +236,6 @@ func _build_wall_rims(source: int, target: int, west_shadow: Image) -> void:
 			corner.resize(10, 10, Image.INTERPOLATE_NEAREST)
 			var start := Vector2i(6 if bend & 2 else 0, 6 if bend & 4 else 0)
 			rim.blend_rect(corner, Rect2i(0, 0, 10, 10), start)
-		if bits & 8:
-			# 西墙脚下的半格暗纹和岸上相连，透明区域仍然露出动态水面。
-			for y in 16:
-				for x in 8:
-					var pixel := rim.get_pixel(x, y)
-					if pixel.a > 0.0 and pixel != Color.BLACK:
-						rim.set_pixel(x, y, west_shadow.get_pixel(x, y))
 		atlas.blit_rect(rim, Rect2i(Vector2i.ZERO, SIZE), pos)
 
 
@@ -295,17 +278,11 @@ func paint(p) -> void:
 			continue
 		var code := WorldVisualRules.shore_mask(cells, (pos.y + 1) * stride + pos.x + 1,
 				stride, p.place if p.category in [5, 6] else -1)
-		# 底图直接取二代明水或暗水原画，运行时由同相位的水纹接替。
-		var shade := WorldVisualRules.water_shadow_mask(code)
-		if p.place == 127:
-			p.stamp(pos.x, pos.y, 0x28, WorldVisualRules.VILLAGE_WATER[shade])
+		# 只铺明水。桥和岸线的形状留给运行时水面材质采样。
+		if p.place == PlaceMap.LOU_SANG_PLACE:
+			p.stamp(pos.x, pos.y, 0x28, "63")
 			if code < WorldVisualRules.VILLAGE_BRIDGE_N or code >= WorldVisualRules.CAVE_RIM:
 				continue
-		elif shade:
-			for q in 4:
-				if shade & (1 << q):
-					var row := WorldVisualRules.shadow_row(p.category, q)
-					p.canvas.blit_rect(shadow_water, Rect2i(0, row * 8, 8, 8), pos * 16 + Vector2i(q & 1, q >> 1) * 8)
 		if code >= WorldVisualRules.PALACE_RIM and code < WorldVisualRules.PALACE_RIM + 9:
 			var x := (code - WorldVisualRules.PALACE_RIM) * 16
 			p.canvas.blend_rect(palace_backing, Rect2i(x, 0, 16, 16), pos * 16)

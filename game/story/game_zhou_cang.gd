@@ -173,26 +173,17 @@ static func update_original_zhou_cang_dialogue(app, delta_time: float) -> void:
 	panel.tick(delta_time)
 	if app.mode != ScreenMode.DIALOGUE or panel != app.dialogue:
 		return
-	if app.field_dialogue_delay_frames > 0:
-		app.field_dialogue_delay_accumulator += minf(maxf(delta_time, 0.0), 0.25) * 60.0
-		var ticks: int = int(app.field_dialogue_delay_accumulator)
-		app.field_dialogue_delay_accumulator -= float(ticks)
-		app.field_dialogue_delay_frames -= ticks
-		if app.field_dialogue_delay_frames <= 0:
-			panel.continue_page()
+	if GameDialogue.tick_page_delay(app, panel, delta_time):
 		return
 	if panel.is_typing or panel.is_last_page:
 		return
 	panel.source_held_confirmation = true
 	panel.source_confirmation_ticks = app.zhou_cang_clock_ticks
-	if (app.zhou_cang_held & 0xC0) != 0:
-		if app.audio_player != null:
-			app.audio_player.effect(DialogueWaitRules.CONFIRMATION_EFFECT)
-		app.field_dialogue_delay_frames = DialogueWaitRules.CONFIRMATION_FRAMES
-		app.field_dialogue_delay_accumulator = 0.0
-		panel.source_held_confirmation = false
+	var buttons: int = app.zhou_cang_fresh if panel.instant_text else app.zhou_cang_held
+	if (buttons & DialogueWaitRules.AB_MASK) != 0:
 		app.zhou_cang_clock_ticks = 0
 		app.zhou_cang_clock_accumulator = 0.0
+		GameDialogue.confirm_page(app, panel)
 
 static func original_zhou_cang_redraw_stages(app, returning: bool) -> Array:
 	var transitions = load(M_TRANSITIONS)
@@ -385,6 +376,7 @@ static func answer_original_zhou_cang(app, generation: int, accepted: bool) -> v
 	if accepted:
 		var recruit: Array = app.state.recruit(0x99, app.database)
 		if recruit[0]:
+			GameProgression.recalculate_strategy_capacity(app)
 			app.state.set_flag(CampaignFlags.npc_consumed(0x17, 1), true)
 			app.zhou_cang_actor.visible = false
 			app.zhou_cang_actor.flags = 0
@@ -412,6 +404,9 @@ static func start_original_zhou_cang_return_redraw(app) -> void:
 		clear_original_zhou_cang_owner(app)
 		app.return_to_world()
 		load(M_DIALOGUE).pump_actions(app)
+	if GameplaySettings.instant_dialogue():
+		completed.call()
+		return
 	begin_original_zhou_cang_transition(app, original_zhou_cang_redraw_stages(app, true),
 		ZhouCangPhase.RETURN_REDRAW, completed)
 

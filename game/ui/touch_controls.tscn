@@ -1,11 +1,16 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/ui/touch_controls.gd" id="touch"]
-[ext_resource type="Texture2D" path="res://assets/ui/touch/compass.svg" id="compass"]
-[ext_resource type="Texture2D" path="res://assets/ui/touch/direction.svg" id="direction"]
-[ext_resource type="Texture2D" path="res://assets/ui/touch/confirm.svg" id="confirm"]
-[ext_resource type="Texture2D" path="res://assets/ui/touch/cancel.svg" id="cancel"]
-[ext_resource type="Texture2D" path="res://assets/ui/touch/flash.svg" id="flash"]
+[ext_resource type="PackedScene" path="res://game/ui/touch_direction.tscn" id="direction"]
+[ext_resource type="Script" path="res://game/ui/touch_ornament.gd" id="ornament"]
+[ext_resource type="FontFile" path="res://assets/resources/Presentation/NostalgicUi/SourceHanSerifSC-Heavy.otf" id="serif"]
+
+[sub_resource type="LabelSettings" id="legend"]
+font = ExtResource("serif")
+font_size = 93
+font_color = Color(1, 0.93, 0.77, 1)
+outline_size = 7
+outline_color = Color(0.08, 0.055, 0.045, 0.86)
 
 [node name="TouchControls" type="CanvasLayer"]
 layer = 32
@@ -13,146 +18,64 @@ visible = false
 process_priority = 1
 script = ExtResource("touch")
 
-[node name="DirectionPad" type="TextureRect" parent="."]
+[node name="DirectionPad" type="Control" parent="."]
 offset_left = 0.0
 offset_top = 539.0
 offset_right = 400.0
 offset_bottom = 939.0
-expand_mode = 1
 mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("compass")
+script = ExtResource("ornament")
+direction_pad = true
 
-[node name="Up" type="TextureRect" parent="DirectionPad"]
-offset_left = 80.0
-offset_top = 40.0
-offset_right = 320.0
-offset_bottom = 160.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("direction")
-pivot_offset = Vector2(120, 160)
-rotation = 0
+[node name="Up" parent="DirectionPad" instance=ExtResource("direction")]
 
-[node name="Light" type="TextureRect" parent="DirectionPad/Up"]
-offset_left = 47.0
-offset_top = -9.0
-offset_right = 193.0
-offset_bottom = 137.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 2
-texture = ExtResource("flash")
-visible = false
-
-[node name="Right" type="TextureRect" parent="DirectionPad"]
-offset_left = 80.0
-offset_top = 40.0
-offset_right = 320.0
-offset_bottom = 160.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("direction")
-pivot_offset = Vector2(120, 160)
+[node name="Right" parent="DirectionPad" instance=ExtResource("direction")]
 rotation = 1.5707963267948966
 
-[node name="Light" type="TextureRect" parent="DirectionPad/Right"]
-offset_left = 47.0
-offset_top = -9.0
-offset_right = 193.0
-offset_bottom = 137.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 2
-texture = ExtResource("flash")
-visible = false
-
-[node name="Down" type="TextureRect" parent="DirectionPad"]
-offset_left = 80.0
-offset_top = 40.0
-offset_right = 320.0
-offset_bottom = 160.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("direction")
-pivot_offset = Vector2(120, 160)
+[node name="Down" parent="DirectionPad" instance=ExtResource("direction")]
 rotation = 3.141592653589793
 
-[node name="Light" type="TextureRect" parent="DirectionPad/Down"]
-offset_left = 47.0
-offset_top = -9.0
-offset_right = 193.0
-offset_bottom = 137.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 2
-texture = ExtResource("flash")
-visible = false
-
-[node name="Left" type="TextureRect" parent="DirectionPad"]
-offset_left = 80.0
-offset_top = 40.0
-offset_right = 320.0
-offset_bottom = 160.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("direction")
-pivot_offset = Vector2(120, 160)
+[node name="Left" parent="DirectionPad" instance=ExtResource("direction")]
 rotation = 4.71238898038469
 
-[node name="Light" type="TextureRect" parent="DirectionPad/Left"]
-offset_left = 47.0
-offset_top = -9.0
-offset_right = 193.0
-offset_bottom = 137.0
-expand_mode = 1
-mouse_filter = 2
-texture_filter = 2
-texture = ExtResource("flash")
-visible = false
-
-[node name="Confirm" type="TextureRect" parent="."]
+[node name="Confirm" type="Control" parent="."]
 offset_left = 2193.0
 offset_top = 566.0
 offset_right = 2385.0
 offset_bottom = 758.0
-expand_mode = 1
 mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("confirm")
+script = ExtResource("ornament")
 
-[node name="Light" type="TextureRect" parent="Confirm"]
-offset_left = -15.0
-offset_top = -15.0
-offset_right = 207.0
-offset_bottom = 207.0
-expand_mode = 1
+[node name="Legend" type="Label" parent="Confirm"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-texture_filter = 2
-texture = ExtResource("flash")
-visible = false
+text = "A"
+label_settings = SubResource("legend")
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Cancel" type="TextureRect" parent="."]
+[node name="Cancel" type="Control" parent="."]
 offset_left = 2015.0
 offset_top = 720.0
 offset_right = 2207.0
 offset_bottom = 912.0
-expand_mode = 1
 mouse_filter = 2
-texture_filter = 4
-texture = ExtResource("cancel")
+script = ExtResource("ornament")
 
-[node name="Light" type="TextureRect" parent="Cancel"]
-offset_left = -15.0
-offset_top = -15.0
-offset_right = 207.0
-offset_bottom = 207.0
-expand_mode = 1
+[node name="Legend" type="Label" parent="Cancel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-texture_filter = 2
-texture = ExtResource("flash")
-visible = false
+text = "B"
+label_settings = SubResource("legend")
+horizontal_alignment = 1
+vertical_alignment = 1

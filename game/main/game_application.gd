@@ -315,20 +315,15 @@ func tick_field_dialogue_input(delta_time: float, held: int, fresh: int) -> void
 	active_dialogue.tick(delta_time)
 	if mode != ScreenMode.DIALOGUE or dialogue != active_dialogue:
 		return
-	if field_dialogue_delay_frames > 0:
-		field_dialogue_delay_accumulator += minf(delta_time, 0.25) * 60.0
-		var ticks: int = floori(field_dialogue_delay_accumulator)
-		field_dialogue_delay_accumulator -= ticks
-		field_dialogue_delay_frames -= ticks
-		if field_dialogue_delay_frames <= 0:
-			active_dialogue.continue_page()
+	if GameDialogue.tick_page_delay(self, active_dialogue, delta_time):
 		return
+	# 瞬间出字时，打开对话的同一次按键不能顺带翻过第一页。
+	if active_dialogue.instant_text:
+		held &= fresh
 	if active_dialogue.is_typing or not DialogueWaitRules.accepts(field_dialogue_wait, active_dialogue.is_last_page, held, fresh):
 		return
 	if DialogueWaitRules.delays(field_dialogue_wait, active_dialogue.is_last_page):
-		audio_player.effect(DialogueWaitRules.CONFIRMATION_EFFECT)
-		field_dialogue_delay_frames = DialogueWaitRules.CONFIRMATION_FRAMES
-		field_dialogue_delay_accumulator = 0.0
+		GameDialogue.confirm_page(self, active_dialogue)
 	else:
 		active_dialogue.continue_page()
 

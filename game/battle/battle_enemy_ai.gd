@@ -396,7 +396,7 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 	if tactic.id == SanguowaiTactics.IDENTIFY_FORMATION:
 		return (14 + (1 - enemy_tactic_pressure(engine)) * 16) if (engine.formation(0) == FormationRules.FormationId.BAGUA \
 			and not engine.formation_gate_known(1) and not plan.reserved_side_tactics.has(SanguowaiTactics.DISPEL_FORMATION)) else 0.0
-	if tactic.id in [0x13, 0x14, 0x5F, 0x72] and plan.protection_planned:
+	if tactic.id in [SanguowaiTactics.GUARD, 0x13, 0x14, 0x5F, 0x72] and plan.protection_planned:
 		return 0.0
 	if tactic.id >= SanguowaiTactics.ID_OFFSET:
 		match tactic.sanguowai_id:
@@ -416,8 +416,8 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 			_:
 				return 0.0
 	match tactic.id:
-		0x10:
-			return (15 + physical * 15) if (not own.guard and not own.feigned_retreat) else 0.0
+		SanguowaiTactics.GUARD:
+			return (15 + physical * 15) if (not own.guard and not own.feigned_retreat and own.physical_immunity == 0) else 0.0
 		0x11:
 			return (magic * 24) if (not own.fire_protection and player_knows_damage(engine, 1, 5)) else 0.0
 		0x12:
@@ -432,6 +432,7 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 			var value: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + own.tactic_immunity * 82
 			value += player.physical_immunity * 65 + player.tactic_reflections.size() * 12
 			value += 32 if player.smoke_shield or player.guard else 0
+			value += player.double_strike.size() * 18
 			value += 26 if own.reduced_tactic_damage or own.feigned_retreat else 0
 			value += 12 * own.taunted_officers.size()
 			for unit in engine.enemies:
@@ -481,7 +482,7 @@ static func score_friendly_tactic(engine, actor_index: int, target_index: int, t
 		return need * player_tactic_pressure(engine)
 	if tactic.id == 0x18:
 		return (10 + target.agility / 22.0) if (not own.haste.has(target_index) and target.agility < 190) else 0.0
-	if tactic.id == 0x1B:
+	if tactic.id == SanguowaiTactics.DOUBLE_STRIKE:
 		return (19 + target.strength / 18.0) if (not own.double_strike.has(target_index) and target.strength >= target.intelligence) else 0.0
 	if tactic.id < 0x0B or tactic.id > 0x0F:
 		return 0.0
@@ -645,7 +646,7 @@ static func reserve_enemy_action(engine, actor_index: int, choice: EnemyOption, 
 		_add_unique(plan.reserved_controls, choice.target)
 	if tactic.category < 3:
 		plan.volley_planned = true
-	if tactic.id in [0x13, 0x14, 0x5F, 0x6E, 0x72]:
+	if tactic.id in [SanguowaiTactics.GUARD, 0x13, 0x14, 0x5F, 0x6E, 0x72]:
 		plan.protection_planned = true
 	if tactic.id == 0x1A:
 		var victim = engine.allies[choice.target]

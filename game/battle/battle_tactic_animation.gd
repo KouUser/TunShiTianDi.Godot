@@ -26,10 +26,20 @@ class Cell extends RefCounted:
 class Pose extends RefCounted:
 	var frames: int = 0
 	var cells: Array = []
+	var texture: ImageTexture
+	var bounds: Rect2i
 
 	func _init(frames: int, cells: Array = []) -> void:
 		self.frames = frames
 		self.cells = cells
+
+
+# 一张动作帧中的小图块有自己的覆盖顺序。按原顺序合成后，所有目标共用一张纹理。
+class PoseCanvas:
+	var image: Image
+
+	func fill(x: int, y: int, w: int, h: int, ink: Color) -> void:
+		image.fill_rect(Rect2i(x, y, w, h), ink)
 
 
 class Clip extends RefCounted:
@@ -369,13 +379,38 @@ static func draw(screen, source_tactic_id: int, center: Vector2i, age: int, mirr
 			age -= pose.frames
 			continue
 
-		# Draw the lowest-numbered OAM sprite last, matching its priority.
-		for i in range(pose.cells.size() - 1, -1, -1):
-			var cell: Cell = pose.cells[i]
-			var projected_x: int = -cell.x - 8 if mirror else cell.x
-			draw_tile(screen, tiles[cell.tile], clip.palette, center.x + projected_x, center.y + cell.y,
-				((cell.flip & 1) != 0) != mirror, (cell.flip & 2) != 0)
+		if pose.cells.is_empty():
+			return
+		if screen is UiScene and screen.battle_scene != null:
+			_draw_pose_sprite(screen, pose, clip.palette, center, mirror)
+		else:
+			_paint_cells(screen, pose, clip.palette, center, mirror)
 		return
+
+
+static func _draw_pose_sprite(screen: UiScene, pose: Pose, palette: Array, center: Vector2i, mirror: bool) -> void:
+	if pose.texture == null:
+		for cell in pose.cells:
+			var rect := Rect2i(cell.x, cell.y, 8, 8)
+			pose.bounds = pose.bounds.merge(rect) if pose.bounds.has_area() else rect
+		var canvas := PoseCanvas.new()
+		canvas.image = Image.create_empty(pose.bounds.size.x, pose.bounds.size.y, false, Image.FORMAT_RGBA8)
+		canvas.image.fill(Color.TRANSPARENT)
+		_paint_cells(canvas, pose, palette, -pose.bounds.position, false)
+		pose.texture = ImageTexture.create_from_image(canvas.image)
+	var offset := pose.bounds.position
+	if mirror:
+		offset.x = -pose.bounds.end.x
+	screen.battle_scene.place_sprite("Battle Effect", pose.texture, Rect2(Vector2.ZERO, pose.bounds.size),
+		center + offset + Vector2i(screen.center_offset_x, 0), mirror, false, Color.WHITE, screen.next_order())
+
+
+static func _paint_cells(screen, pose: Pose, palette: Array, center: Vector2i, mirror: bool) -> void:
+	for i in range(pose.cells.size() - 1, -1, -1):
+		var cell: Cell = pose.cells[i]
+		var projected_x: int = -cell.x - 8 if mirror else cell.x
+		draw_tile(screen, tiles[cell.tile], palette, center.x + projected_x, center.y + cell.y,
+			((cell.flip & 1) != 0) != mirror, (cell.flip & 2) != 0)
 
 
 static func draw_tile(screen, tile: Tile, palette: Array, x: int, y: int,

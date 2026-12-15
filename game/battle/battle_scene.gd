@@ -4,7 +4,6 @@ extends Node2D
 
 const SPRITE_LAYERS := ["Actor", "Battle Effect", "Battle Weapon"]
 const UNIT := preload("res://game/battle/battle_unit.tscn")
-const ACTOR_INK := preload("res://game/rendering/actor_outline.tres")
 
 ## 首次绘制全景时再创建战场视口，标题和行走期间不占用战场显存。
 @export var canvas_scene: PackedScene
@@ -128,7 +127,7 @@ func place_sprite(layer: String, texture: Texture2D, source: Rect2, point: Vecto
 	var node := _pool[used_sprites]
 	used_sprites += 1
 	# 这里的攻击帧已拼成整张小人。节点也会复用来画地形和特效。
-	node.material = ACTOR_INK if layer == "Actor" or layer == "Battle Weapon" else null
+	node.material = FieldActor.outline_material() if layer == "Actor" or layer == "Battle Weapon" else null
 	node.z_index = order
 	if layer == BattleBackdrop.DRAW_LAYER:
 		# 所有分片共用一个变换，避免像素吸附分别取整后留下缝隙。

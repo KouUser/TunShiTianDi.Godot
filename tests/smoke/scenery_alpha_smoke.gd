@@ -46,11 +46,43 @@ func _check_chests() -> void:
 					tag + " missing interior or clasp")
 
 
+## 同一地点可以有多页洞窟。沿已导入的 TileSet 逐页读，检查实际显示的底图和投影轮廓。
+func _check_torches(tiles: TileSet, body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
+	var totals := Vector2i.ZERO
+	var page_index := 0
+	var shift := Vector2i(0, HdField.STATIC_ROW * T)
+	for place in catalog:
+		for page: Dictionary in catalog[place]:
+			var pattern := tiles.get_pattern(page_index)
+			page_index += 1
+			if int(place) != 17 and not String(page.image).begins_with("2_caves/"):
+				continue
+			var size := Vector2i(int(page.width), int(page.height))
+			var ids := blocks.slice(int(page.offset), int(page.offset) + size.x * size.y)
+			for cell in HdLighting.torch_positions(ids, size):
+				totals[int(ids.has(0xd6))] += 1
+				var flame := pattern.get_cell_atlas_coords(cell) * T
+				var stand := pattern.get_cell_atlas_coords(cell + Vector2i.DOWN) * T
+				var floor_pos := pattern.get_cell_atlas_coords(cell + Vector2i.LEFT) * T
+				var tag := "%s %s" % [page.image, cell]
+				# 支架正中的 (8, 7) 本来就有一个黑色地纹点，须与同一走廊的空地对照。
+				for p in [flame, flame + Vector2i(15, 8), stand + Vector2i(8, 7), stand + Vector2i(10, 10)]:
+					var ground := body.get_pixelv(floor_pos + p % T)
+					_expect(atlas.get_pixelv(p + shift).a8 == 0 and body.get_pixelv(p) == ground,
+							"torch backdrop or shadow " + tag)
+				for p in [flame + Vector2i(9, 2), flame + Vector2i(12, 4), flame + Vector2i(1, 10),
+						stand + Vector2i(2, 7), stand + Vector2i(13, 7)]:
+					_expect(atlas.get_pixelv(p + shift).a8 == 255 and body.get_pixelv(p) != Color.BLACK,
+							"torch spark, rim or stand missing " + tag)
+	print("Cave torches: ", totals.x, " rock, ", totals.y, " earth")
+	_expect(totals == Vector2i(85, 20), "missing cave torches")
+
+
 func _check_banks() -> void:
 	var p := preload("res://tools/fc2_map_sections.gd").new()
 	p.place = 127
 	p.category = 5
-	# 邪马台村东岸连续转角。仅给出水陆位置，逐像素对照二代 28 图页的原排列。
+	# 邪马台村东岸连续转角。仅给出水陆位置，逐像素核对岸线和未投影的水面。
 	var river := ["......~~", "......~~", "....~~~~", "...~~~~~", ".~~~~~~~", "..~~~~~~"]
 	p.size = Vector2i(river[0].length(), river.size())
 	p.canvas = Image.create_empty(p.size.x * T, p.size.y * T, false, Image.FORMAT_RGBA8)
@@ -60,8 +92,8 @@ func _check_banks() -> void:
 	p.owned.resize(p.ids.size())
 	p.banks.village_banks(p)
 	p.banks.paint(p)
-	for sample in [[4, 1, "667b97"], [2, 2, "7f7b806481"], [0, 3, "7f667b8081"],
-			[0, 4, "7a806481"], [1, 5, "7d8f63"]]:
+	for sample in [[4, 1, "667b63"], [2, 2, "7f7b636363"], [0, 3, "7f667b6363"],
+			[0, 4, "7a636363"], [1, 5, "7d6363"]]:
 		var piece := p.motif(0x28, sample[2])
 		var rect := Rect2i(Vector2i(sample[0], sample[1]) * T, piece.get_size())
 		_expect(p.canvas.get_region(rect).get_data() == piece.get_data(), "FC2 river " + sample[2])
@@ -96,18 +128,16 @@ func _check_throne(body: Image, pattern: TileMapPattern, cell: Vector2i) -> void
 
 
 func _check_couch(body: Image, pattern: TileMapPattern, cell: Vector2i) -> void:
-	# 床尾、下缘和两格拼缝的影子只落在地毯上，不进床身的前景层。
+	# 床尾、下缘和两格拼缝都应露出完整的红毯。
 	var tail := pattern.get_cell_atlas_coords(cell + Vector2i.RIGHT) * T
 	var shift := Vector2i(0, HdField.STATIC_ROW * T)
 	_expect(atlas.get_pixelv(tail + shift + Vector2i(6, 7)).a8 == 255, "missing bed cover")
 	_expect(atlas.get_pixelv(tail + shift + Vector2i(6, 15)).a8 == 0, "bed shadow in foreground")
-	for p: Vector2i in [Vector2i(22, 15), Vector2i(15, 16), Vector2i(16, 16), Vector2i(33, 9)]:
-		var pos := pattern.get_cell_atlas_coords(cell + p / T) * T + p % T
-		_expect(body.get_pixelv(pos) == Color.BLACK, "missing bed shadow " + str(p))
-	for p: Vector2i in [Vector2i(36, 9), Vector2i(16, 20)]:
+	for p: Vector2i in [Vector2i(22, 15), Vector2i(15, 16), Vector2i(16, 16), Vector2i(33, 9),
+			Vector2i(36, 9), Vector2i(16, 20)]:
 		var pos := pattern.get_cell_atlas_coords(cell + p / T) * T + p % T
 		_expect(body.get_pixelv(pos).to_rgba32() >> 8 in Cutouts.Hall.BASE[Cutouts.Hall.RED],
-				"bed shadow outside contour " + str(p))
+				"baked shadow below bed " + str(p))
 
 
 func _check_halls(tiles: TileSet, body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
@@ -146,10 +176,14 @@ func _check_halls(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pack
 				_expect(metal.g > metal.r and metal.b > metal.r, "bronze body " + str(place))
 				_expect(atlas.get_pixelv(origin + Vector2i(8, 15)).a8 == 255, "center foot of brazier")
 				var right := pattern.get_cell_atlas_coords(foot + Vector2i.RIGHT) * T
-				var shade := body.get_pixelv(right + Vector2i(1, 10))
-				var dais := body.get_pixelv(right + Vector2i(9, 10)).to_rgba32() >> 8 in Cutouts.Hall.BASE[0xffda9a]
-				_expect(shade.to_rgba32() >> 8 == (Cutouts.Hall.DAIS_SHADOW if dais else 0),
-						"baked brazier shadow " + str(foot))
+				var floor_color := body.get_pixelv(right + Vector2i(1, 10)).to_rgba32() >> 8
+				var sample := body.get_pixelv(right + Vector2i(9, 10)).to_rgba32() >> 8
+				var clean := false
+				for base_color in [0xffda9a, Cutouts.Hall.RED, Cutouts.Hall.GROUND, Cutouts.Hall.PATTERN]:
+					var tones: Array = Cutouts.Hall.BASE[base_color]
+					if sample in tones and floor_color in tones:
+						clean = true
+				_expect(clean, "baked brazier shadow %s (%06x, %06x)" % [foot, floor_color, sample])
 				braziers += 1
 			if blocks[start + i] != 0x24 or blocks[start + i - width] != 0x0b:
 				continue
@@ -162,22 +196,15 @@ func _check_halls(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pack
 					var pixel := atlas.get_pixelv(origin + Vector2i(j % T, j / T))
 					if pixel.a8 == 255 and gold.has(pixel.to_rgba32() >> 8):
 						gold_pixels += 1
-			# 柱影沿右下方向跨格，必须保留墙影里的地纹，不能把旧的 8×8 方块整片盖回。
+			# 包括西侧靠墙柱，柱脚下一整格都只能出现地砖的两套色阶。
 			var below := pattern.get_cell_atlas_coords(foot + Vector2i.DOWN) * T
-			var dark := 0
-			var pattern_dots := 0
-			for dy in range(4):
-				for dx in range(10, 16):
-					var c := body.get_pixelv(below + Vector2i(dx, dy))
-					if c == Color.BLACK:
-						dark += 1
-					elif c.to_rgba32() >> 8 in Cutouts.Hall.BASE[Cutouts.Hall.GROUND]:
-						pattern_dots += 1
-			_expect(dark > 0 and pattern_dots > 0, "column shadow without wall pattern " + str(foot))
-			# 靠西墙的一排柱，左下仍然是墙根本身的暗纹。
-			_expect((body.get_pixelv(below + Vector2i(1, 6)) == Color.BLACK) == (foot.x == 1),
-					"column shadow crossed west edge " + str(foot))
-			_expect(body.get_pixelv(below + Vector2i(12, 8)) != Color.BLACK, "column shadow outside contour")
+			var valid := true
+			for j in T * T:
+				var c := body.get_pixelv(below + Vector2i(j % T, j / T)).to_rgba32() >> 8
+				if c not in Cutouts.Hall.BASE[Cutouts.Hall.GROUND] and c not in Cutouts.Hall.BASE[Cutouts.Hall.PATTERN]:
+					valid = false
+					break
+			_expect(valid, "baked column shadow " + str(foot))
 	_expect(columns == 130, "missing palace columns")
 	_expect(gold_pixels == 422 * columns, "column cap, shaft and foot must share gold tones")
 	_expect(thrones == 13 and braziers == 52, "missing throne or brazier")
@@ -339,6 +366,7 @@ func _initialize() -> void:
 	var village: Dictionary = catalog["127"][0]
 	var blocks := FileAccess.get_file_as_bytes("res://assets/maps/blocks.bytes")
 	_check_chests()
+	_check_torches(tiles, body, catalog, blocks)
 	_check_blue_roofs(body, catalog, blocks)
 	_check_town_parts(body, catalog, blocks)
 	_check_halls(tiles, body, catalog, blocks)

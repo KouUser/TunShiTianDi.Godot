@@ -14,7 +14,6 @@ var count := 0
 var cells := 0
 var wet := 0
 var water: Image
-var shade_water: Image
 var banks: Image
 var bank_tiles := 0
 var gates := 0
@@ -23,6 +22,7 @@ var joins := {}
 var min_span := {}
 var entrances := 0
 var rooms := 0
+var stools := Vector2i.ZERO
 var room_swatches := {}
 var halls := 0
 var main_tents := 0
@@ -32,7 +32,10 @@ var cave_pages := 0
 var rock_feet := 0
 var wall_stairs := 0
 var open_shafts := 0
-var shadow_cells := 0
+var trimmed_steps := Vector3i.ZERO
+var cutout_tables := 0
+var screens := 0
+var reserved_cells := 0
 var roofs := 0
 var street_doors := 0
 var wide_decks := 0
@@ -46,11 +49,9 @@ func _initialize() -> void:
 	var blocks := FileAccess.get_file_as_bytes(ROOT + "blocks.bytes")
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
 	banks = image(WorldVisualRules.SHORE_ATLAS)
-	shade_water = image(WorldVisualRules.SHADOW_WATER)
 	water = image(RomArt.MAP_ROOT + "water_animations.png")
 	check_eastward_water(water)
-	check_eastward_water(shade_water)
-	check_shadow_frames()
+	check_unlit_water()
 	var atlases: Array[Image] = []
 	for category in 7:
 		atlases.append(image(RomArt.MAP_ROOT + "maps_%d.png" % category))
@@ -99,8 +100,12 @@ func _initialize() -> void:
 				var painted := raw.duplicate() as Image
 				var dungeon: bool = category == 3 and page != pages[0]
 				Cutouts.paint_page(painted, painter, colors, int(key), category, ids, dungeon)
+				if category == Palette.Scene.CAVE or int(key) == 17 or dungeon:
+					check_step_edges(page.image, raw, painted, ids, dungeon)
 				if category == Palette.Scene.ROOM and int(key) not in [17, 34]:
-					check_room_colors(page.image, raw, painted, painter.interiors.room_parts)
+					check_room_colors(page.image, raw, painted, painter.interiors.room_parts, ids)
+				if category == 5 and int(key) != PlaceMap.LOU_SANG_PLACE:
+					check_clean_river(raw, painted, page.image)
 				check_export(ROOT + page.image, painted)
 				check(page, category, blocks, raw)
 	print("Street roofs: ", roofs, " doors: ", street_doors, " bridge rows: ", wide_decks, " bank tops: ", bank_tops)
@@ -110,7 +115,7 @@ func _initialize() -> void:
 	print("Single camp trees: ", camp_trees)
 	if camp_trees == 0:
 		errors += 1
-	print("Outposts: ", main_tents, " open, ", small_tents, " closed, ", watchtowers, " towers. Cave pages: ", cave_pages, ", cliff edges: ", rock_feet, ", town shadows: ", shadow_cells)
+	print("Outposts: ", main_tents, " open, ", small_tents, " closed, ", watchtowers, " towers. Cave pages: ", cave_pages, ", cliff edges: ", rock_feet, ", reserved town edges: ", reserved_cells)
 	if main_tents != 32 or small_tents != 79 or watchtowers != 17 or cave_pages != 45 or rock_feet == 0:
 		errors += 1
 	print("Cave stairs: ", wall_stairs, " against rock, ", open_shafts, " in open passages")
@@ -120,7 +125,11 @@ func _initialize() -> void:
 	if bank_tiles <= 0 or bridge_parts != 4 or gates != 13:
 		errors += 1
 	print("Interiors: ", rooms, " rooms, ", halls, " complete throne platforms")
-	if rooms != 30 or halls != 13:
+	print("Round stools: ", stools.x, " in houses, ", stools.y, " in shops")
+	print("Cutouts: stairs (stone, earth, dungeon) ", trimmed_steps, ", tables ", cutout_tables, ", screens ", screens)
+	if trimmed_steps != Vector3i(58, 9, 2) or cutout_tables != 14 or screens != 6:
+		errors += 1
+	if rooms != 30 or halls != 13 or stools != Vector2i(34, 28):
 		errors += 1
 	print("Entrances ", entrances, " joins ", joins, " minimum widths ", min_span)
 	print("Scenery: %d places, %d pages, %d cells, %d water quadrants, %d errors" % [
@@ -206,8 +215,8 @@ func check_eastward_water(atlas: Image) -> void:
 						return
 
 
-# 用普通水面的波峰逐像素校验阴影的相位。洞窟水面和城镇水面的起始行不同。
-func check_shadow_frames() -> void:
+# 两种水面图源只含明水帧。岸影由运行时根据岸线和桥面绘制。
+func check_unlit_water() -> void:
 	var source := painter.motif(2, "54")
 	var crest := source.get_pixel(0, 0)
 	var trough := source.get_pixel(1, 0)
@@ -219,17 +228,28 @@ func check_shadow_frames() -> void:
 				printerr("Static water on bank layer: ", Vector2i(x, y))
 				errors += 1
 				return
+	var tiles := load("res://assets/tilesets/world_water.tres") as TileSet
+	if tiles.get_source_count() != 2 or not tiles.has_source(0) or not tiles.has_source(WorldScene.LOUSANG_WATER_SOURCE):
+		printerr("Unexpected source for animated water")
+		errors += 1
 	for category in [1, 2, 5, 6]:
-		for q in 4:
-			var row := WorldVisualRules.shadow_row(category, q)
-			for y in 8:
-				for x in 64:
-					var normal := water.get_pixel(x, (category * 4 + q) * 8 + y)
-					var expected := trough if normal == crest else Color.BLACK
-					if shade_water.get_pixel(x, row * 8 + y) != expected:
-						printerr("Water shadow out of phase: ", [category, q, x, y])
-						errors += 1
-						return
+		for y in 32:
+			for x in 64:
+				if water.get_pixel(x, category * 32 + y) not in [crest, trough]:
+					printerr("Baked shadow in water: ", [category, x, y])
+					errors += 1
+					return
+
+
+# 纯水格即使紧贴桥和宫墙也应保持同一帧，不能因相邻白色石砖改变颜色。
+func check_clean_river(raw: Image, painted: Image, path: String) -> void:
+	var normal := painter.motif(2, "54").get_data()
+	for y in raw.get_height() / 16:
+		for x in raw.get_width() / 16:
+			var tile := Rect2i(x * 16, y * 16, 16, 16)
+			if raw.get_region(tile).get_data() == normal and painted.get_region(tile).get_data() != normal:
+				printerr("Water recolored as wall ", path, " ", Vector2i(x, y))
+				errors += 1
 
 
 func bounds(page: Dictionary) -> Rect2i:
@@ -283,7 +303,7 @@ func check(page: Dictionary, category: int, blocks: PackedByteArray, actual: Ima
 		for start in [Vector2i(14, 0), Vector2i(13, 30)]:
 			check_panel(actual, page.image, start, 2, "043d3f05/0c31350d")
 	if category == 5 and place != 127:
-		shadow_cells += painter.settlements.casts.size()
+		reserved_cells += painter.settlements.reserved_edges.size()
 		if actual.get_height() != (size.y + 3) * 16:
 			printerr("South wall margin ", page.image)
 			errors += 1
@@ -357,13 +377,9 @@ func check(page: Dictionary, category: int, blocks: PackedByteArray, actual: Ima
 			var p := Vector2i(i % size.x, i / size.x) * 16 + Vector2i(q & 1, q >> 1) * 8
 			var src := Rect2i(0, (category * 4 + q) * 8, 8, 8)
 			var animated := water.get_region(src)
-			var shade := WorldVisualRules.water_shadow_mask(shoreline)
 			if place == PlaceMap.LOU_SANG_PLACE:
-				var tile := painter.motif(0x28, WorldVisualRules.VILLAGE_WATER[shade])
+				var tile := painter.motif(0x28, "63")
 				animated = tile.get_region(Rect2i((q & 1) * 8, (q >> 1) * 8, 8, 8))
-			elif shade & (1 << q):
-				var row := WorldVisualRules.shadow_row(category, q)
-				animated = shade_water.get_region(Rect2i(0, row * 8, 8, 8))
 			if shoreline >= WorldVisualRules.PALACE_RIM and shoreline < WorldVisualRules.PALACE_RIM + 9:
 				var origin := Vector2i((shoreline - WorldVisualRules.PALACE_RIM) * 16 + (q & 1) * 8, (q >> 1) * 8)
 				animated.blend_rect(painter.banks.palace_backing, Rect2i(origin, Vector2i(8, 8)), Vector2i.ZERO)
@@ -503,7 +519,7 @@ func check_outpost(actual: Image, path: String, ids: PackedByteArray, width: int
 		var corner := ids.find(0x18)
 		var end := ids.find(0x19, corner)
 		check_panel(actual, path, Vector2i(corner % width + 1, corner / width), 0x0e,
-				"72" + "79".repeat(end - corner - 2))
+				"78".repeat(end - corner - 1))
 		for i in ids.size() - 1:
 			if ids[i] == 0x84 and ids[i + 1] == 0x64:
 				check_panel(actual, path, Vector2i(i % width, i / width), 0x0e, "8082/888a")
@@ -613,7 +629,7 @@ func check_cave(actual: Image, path: String, ids: PackedByteArray, width: int) -
 				errors += 1
 			var base := 0x64 if earth else 0x4a
 			if not shaft:
-				base += 2 if cell.y > 0 and ids[i - width] in Painter.CAVE_STONE else -2
+				base -= 2
 			check_panel(actual, path, cell, 0x51 if earth else 4, "%02x" % (base + int(right)))
 			wall_stairs += 1
 		if ids[i] not in Painter.CAVE_STONE or (i + width < ids.size() and ids[i + width] in Painter.CAVE_STONE):
@@ -627,16 +643,56 @@ func check_cave(actual: Image, path: String, ids: PackedByteArray, width: int) -
 		rock_feet += 1
 
 
-## 罐子底图的土色只占四角。独立按原色检查裁边，再核对墙下木板、地毯和民居地砖。
+## 从原图高端的位置读朝向，独立核对每级的踏面和裸露的地纹。方井不能被抠成斜梯。
+func check_step_edges(path: String, raw: Image, painted: Image, ids: PackedByteArray, dungeon: bool) -> void:
+	var width := raw.get_width() / 16
+	var earth := ids.has(0xd6)
+	var ground := painter.motif(0x11, "78") if dungeon else painter.motif(0x51 if earth else 4, "40" if earth else "18")
+	ground = ground.duplicate()
+	colors.paint(ground, -1, Palette.Scene.CELL if dungeon else Palette.Scene.CAVE, PackedByteArray([0x78 if dungeon else 0xbe]))
+	for i in ids.size():
+		var cell := Vector2i(i % width, i / width + int(dungeon))
+		if dungeon and ids[i] != 0x03:
+			continue
+		if not dungeon and ids[i] not in Palette.CAVERNS.STAIRS:
+			continue
+		var pos := cell * 16
+		if ids[i] in Palette.CAVERNS.SHAFTS:
+			if painted.get_pixelv(pos + Vector2i(7, 3)) != Color.BLACK:
+				printerr("Lost shaft interior ", path, cell)
+				errors += 1
+			continue
+		trimmed_steps[2 if dungeon else int(earth)] += 1
+		var right := raw.get_pixelv(pos) != Color.BLACK
+		var valid := true
+		for x in 16:
+			var column := 15 - x if right else x
+			const TOP := [0,0,0,2, 2,2,2,4, 4,4,4,6, 6,6,6,16]
+			var tread: int = [0, 2, 4, 6][column / 4]
+			var top: int = tread if dungeon else TOP[column]
+			for y in 16:
+				var pixel := painted.get_pixelv(pos + Vector2i(x, y))
+				if y < top or y > tread + (7 if dungeon else 8):
+					valid = valid and pixel == ground.get_pixel(x, y)
+				elif column % 4 == 1 and y == tread + 1:
+					valid = valid and pixel.r8 > 140 and pixel.g8 > 90
+		if not valid:
+			printerr("Stair backdrop or missing tread ", path, cell)
+			errors += 1
+
+
+## 逐像素核对罐口与外沿，去掉罐底右侧超出轮廓的一层投影。
 func check_jar_floor(raw: Image, tile: Image, jar: Image, shop: bool, origin: Vector2i, path: String) -> void:
 	const Room := Palette.Room
-	var floor_id := ("21" if origin.y == 32 else "09") if shop else "11"
+	var floor_id := ("20" if origin.y == 32 else "09") if shop else "11"
 	var ground := painter.motif(7 if shop else 0x13, floor_id).duplicate() as Image
 	var part := Room.Piece.SHOP if shop else Room.Piece.HOME
 	colors.paint(ground, -1, Palette.Scene.ROOM, PackedByteArray([0]), false, PackedByteArray([part]))
 	for y in 16:
 		for x in 16:
 			var bg := (raw.get_pixel(x, y).to_rgba32() >> 8) == Room.EARTH
+			if y >= 9 and x >= [15, 15, 14, 14, 13, 12, 11][y - 9]:
+				bg = true
 			if bg != (jar.get_pixel(x, y).a8 == 0) or (bg and tile.get_pixel(x, y) != ground.get_pixel(x, y)):
 				printerr("Jar edge or floor mismatch ", path, " ", origin + Vector2i(x, y))
 				errors += 1
@@ -644,9 +700,10 @@ func check_jar_floor(raw: Image, tile: Image, jar: Image, shop: bool, origin: Ve
 
 
 ## 同一原件在不同房间、不同邻格下必须使用相同的像素配色。
-func check_room_colors(path: String, raw: Image, painted: Image, parts: PackedByteArray) -> void:
+func check_room_colors(path: String, raw: Image, painted: Image, parts: PackedByteArray, ids: PackedByteArray) -> void:
 	const Room := Palette.Room
 	var width := raw.get_width() / 16
+	var roles := Cutouts.page_roles(Palette.Scene.ROOM, ids, width, path.get_file().left(3).to_int())
 	for i in parts.size():
 		var origin := Vector2i(i % width, i / width) * 16
 		var rect := Rect2i(origin, Vector2i(16, 16))
@@ -655,10 +712,41 @@ func check_room_colors(path: String, raw: Image, painted: Image, parts: PackedBy
 		key.append(parts[i])
 		var tile := painted.get_region(rect)
 		var data := tile.get_data()
+		if parts[i] in [Room.Piece.TEA, Room.Piece.BENCH, Room.Piece.SCREEN]:
+			var role := roles[i - width]
+			var prop := Cutouts.extract(tile, role)
+			var foot := Vector2i(2, 14)
+			var opening := Vector2i(8, 14)
+			var has_foot := role not in [Cutouts.Kind.SCREEN_CENTER, Cutouts.Kind.LONG_CENTER]
+			if role in [Cutouts.Kind.LONG_RIGHT, Cutouts.Kind.SCREEN_RIGHT]:
+				foot.x = 13
+				opening.x = 6
+			if role in [Cutouts.Kind.SMALL_TABLE, Cutouts.Kind.LONG_LEFT]: cutout_tables += 1
+			if role == Cutouts.Kind.SCREEN_CENTER: screens += 1
+			if prop.get_pixelv(opening).a8 != 0 or tile.get_pixelv(opening) == Color.BLACK \
+					or (has_foot and prop.get_pixelv(foot).a8 == 0):
+				printerr("Furniture feet or backing ", path, origin)
+				errors += 1
+			data = prop.get_data()
 		if parts[i] in [Room.Piece.JAR, Room.Piece.SHOP_JAR]:
 			var jar := Cutouts.extract(tile, Cutouts.Kind.JAR)
 			check_jar_floor(source, tile, jar, parts[i] == Room.Piece.SHOP_JAR, origin, path)
 			data = jar.get_data()
+		elif parts[i] in [Room.Piece.STOOL, Room.Piece.SHOP_STOOL]:
+			var shop := parts[i] == Room.Piece.SHOP_STOOL
+			stools[int(shop)] += 1
+			var role := Cutouts.Kind.SHOP_STOOL if shop else Cutouts.Kind.STOOL
+			var seat := Cutouts.extract(tile, role)
+			var side: Array = Room.TIMBER if shop else Room.SEAT_SIDE
+			var edge := 9 if shop else 10
+			var intact := roles[i - width] == role and seat.get_pixel(5, 5).a8 == 255
+			for y in [9, 10]:
+				intact = intact and seat.get_pixel(edge, y).to_rgba32() >> 8 in side
+				intact = intact and seat.get_pixel(edge + 1, y) == Color.BLACK
+			if not intact or seat.get_pixel(14, 11).a8 != 0 or tile.get_pixel(14, 11) == Color.BLACK:
+				printerr("Missing stool side or baked shadow ", path, " ", origin)
+				errors += 1
+			data = seat.get_data()
 		if room_swatches.has(key):
 			if room_swatches[key] != data:
 				printerr("Room part with inconsistent colors ", path, " ", origin)
@@ -698,7 +786,7 @@ func check_room(actual: Image, path: String, ids: PackedByteArray, size: Vector2
 			printerr("Room wall clipping: ", path)
 			errors += 1
 		if int(path.get_file().left(3)) in [5, 7, 8, 20, 30, 49]:
-			check_panel(actual, path, Vector2i(10, 2), 0x13, "1b1c1d/231e23/1e281e/111e11")
+			check_panel(actual, path, Vector2i(10, 2), 0x13, "1b1c1d/111e11/1e281e/111e11")
 			check_panel(actual, path, Vector2i(3, 0), 0x13, "0202020202020202020203/0306040405030604040503")
 			for x in [3, 8, 13]:
 				check_panel(actual, path, Vector2i(x, 2), 0x13, "03/03/03")
@@ -709,9 +797,9 @@ func check_room(actual: Image, path: String, ids: PackedByteArray, size: Vector2
 				if segment.get_data() != short_wall.get_region(Rect2i(0, 8 + band * 16, 32, 8)).get_data():
 					printerr("Broken half-height partition ", path)
 					errors += 1
-			check_panel(actual, path, Vector2i(7, 9), 0x13, "031102/051304")
+			check_panel(actual, path, Vector2i(7, 9), 0x13, "031102/051104")
 		elif path.ends_with("001_112_015.png") or path.ends_with("001_016_015.png"):
-			check_panel(actual, path, Vector2i(7, 4), 7, "18191a/0c0a0a")
+			check_panel(actual, path, Vector2i(7, 4), 7, "18191a/090909")
 			var item := "10" if path.ends_with("001_016_015.png") else "12"
 			var display := painter.motif(8, "18" + item + "1a")
 			var top := actual.get_region(Rect2i(112, 32, 48, 16))
@@ -727,7 +815,7 @@ func check_room(actual: Image, path: String, ids: PackedByteArray, size: Vector2
 		elif path.ends_with("001_016_435.png"):
 			check_panel(actual, path, Vector2i(5, 5), 7, "18191a")
 		elif path.ends_with("001_048_015.png"):
-			check_panel(actual, path, Vector2i(3, 3), 7, "2a2b2d/17172e/2a2b2d/17172e/2a2b2d/17172e")
+			check_panel(actual, path, Vector2i(3, 3), 7, "2a2b09/090909/2a2b09/090909/2a2b09/090909")
 			# 掌柜正前方保留柜台两侧的收边，右侧是货架下方的木地板。
 			var desk := painter.motif(7, "6061")
 			for half in 2:
@@ -735,7 +823,7 @@ func check_room(actual: Image, path: String, ids: PackedByteArray, size: Vector2
 				if actual.get_region(Rect2i(160 + half * 8, 48, 8, 16)).get_data() != edge.get_data():
 					printerr("Inn counter edge mismatch: ", path)
 					errors += 1
-			check_panel(actual, path, Vector2i(11, 3), 7, "21")
+			check_panel(actual, path, Vector2i(11, 3), 7, "20")
 	elif path.begins_with("3_palaces/") and ids.has(0x39):
 		check_panel(actual, path, Vector2i(0, 7), 0x13, "ad")
 		check_panel(actual, path, Vector2i(2, 5), 0x13, "0c0c09")
@@ -764,10 +852,19 @@ func check_room(actual: Image, path: String, ids: PackedByteArray, size: Vector2
 		if size.x == 25:
 			# 原版殿堂保持不变，唯独通往地牢的一格换成下行梯。
 			expected[3] = "036b" + expected[3].substr(4)
+		# 布局和原件校验独立，只有带落影的地砖应替换为对应的净色原件。
+		for y in expected.size():
+			var tiles := expected[y].hex_decode()
+			for x in tiles.size():
+				match tiles[x]:
+					0x35, 0x36, 0x37, 0x3d, 0x3e, 0x3f: tiles[x] = 0x34
+					0x32, 0x33: tiles[x] = 0x31
+					0x43, 0x49, 0x4a, 0x4b: tiles[x] = 0x48
+			expected[y] = tiles.hex_encode()
 		check_panel(actual, path, Vector2i.ZERO, 0x0d, "/".join(expected))
 		check_panel(actual, path, pos, 0x0d, "5d73746c6d6e74755d/5d414831463148305d/" +
 				"5d414831473148305d/5d415831313158305d/5d3c3a3939393a385d/" +
-				"5e3b3a3939393a385e/3f3649333333493636")
+				"5e3b3a3939393a385e/343448313131483434")
 		if size.x == 27:
 			check_panel(actual, path, Vector2i(6, 4), 0x0d, "7071")
 			check_panel(actual, path, Vector2i(11, 6), 0x0d, "34343434")

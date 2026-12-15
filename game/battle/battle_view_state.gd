@@ -30,6 +30,8 @@ var speaker_id: int = -1
 var revealed_characters: int = -1
 var message_side: int = 1
 var action = null  # BattleTypes.BattleEvent
+var group_cast: BattleTacticEffects.GroupCast
+var hit_numbers: Array[HitNumber] = []
 var action_progress: float = 0.0
 var animation_frame: int = 0
 var total_attack: bool = false
@@ -98,3 +100,30 @@ var allied_fallen = null  # Array[bool] | null（internal）
 var enemy_fallen = null  # Array[bool] | null（internal）
 # All formation movements are horizontal. A slot keeps its row throughout the battle.
 var fallen_anchors := FallenAnchorGrid.new()  # readonly 字段 = 只读引用（内部格整体替换）
+
+
+## 受击位置与下一条动作解耦，双击、总攻和归位不会把数字带跑。
+class HitNumber:
+	const LIFETIME := 40
+	var side: int
+	var slot: int
+	var anchor_x: int
+	var close_range: bool
+	var amount := 0
+	var text: String
+	var color: Color
+	var age := 0.0
+
+	func bounce() -> int:
+		var t := age / 16.0
+		if t <= 1.0:
+			return roundi(9.0 * 4.0 * t * (1.0 - t))
+		t = clampf((age - 16.0) / 10.0, 0.0, 1.0)
+		return roundi(3.0 * 4.0 * t * (1.0 - t))
+
+
+func advance_hit_numbers(delta: float) -> void:
+	for i in range(hit_numbers.size() - 1, -1, -1):
+		hit_numbers[i].age += maxf(0.0, delta) * 60.0
+		if hit_numbers[i].age >= HitNumber.LIFETIME:
+			hit_numbers.remove_at(i)

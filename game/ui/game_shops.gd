@@ -365,8 +365,7 @@ static func equip_purchase(app, shop, item, recipient) -> void:
 	elif not recipient.toggle_equipment(OfficerInventory.SPARES + at):
 		show_shop_recipients(app, shop, item, name + "无法装备，请换人或取消。")
 	else:
-		if recipient.id == app.state.strategist_id:
-			app.recalculate_strategy_capacity()
+		app.recalculate_strategy_capacity()
 		show_shop_stock(app, shop, name + "装备了" + item.name + "。")
 
 

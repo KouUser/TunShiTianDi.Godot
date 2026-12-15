@@ -73,6 +73,7 @@ static func continue_original_field_attrition(app, slot: int, returned_y: int, c
 		if not damage.died:
 			current_slot -= 1
 			continue
+		GameProgression.recalculate_strategy_capacity(app)
 		var next_slot: int = current_slot - 1
 		var next_y: int = current_y
 		var defeated: bool = GameMarch.is_party_defeated(app.state)

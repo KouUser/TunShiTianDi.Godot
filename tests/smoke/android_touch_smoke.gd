@@ -2,6 +2,7 @@ extends SceneTree
 ## 在真实窗口中经过 ScreenTouch → Input Map → 游戏逻辑，存档与正式游戏隔离。
 const V := preload("res://tests/smoke/native_smoke_validation.gd")
 const OUTPUT := "res://build/android/preview"
+const EXPECTED_PAD_SCALE := 1.35
 var app: GameApplication
 var pad: TouchControls
 var errors := 0
@@ -21,26 +22,44 @@ func point(node: Control) -> Vector2:
 	return node.get_global_transform_with_canvas() * (node.size * 0.5)
 
 
-func check_transparency(key: TextureRect, has_ink: bool) -> void:
-	var pixels := key.texture.get_image()
-	var clear := 0
-	var ink := 0
-	var detail := 0
-	for y in pixels.get_height():
-		for x in pixels.get_width():
-			var alpha := pixels.get_pixel(x, y).a
-			if alpha < 0.01:
-				clear += 1
-			elif alpha >= 0.28 and alpha <= 0.50:
-				ink += 1
-			elif alpha >= 0.8:
-				detail += 1
-	var area := float(pixels.get_width() * pixels.get_height())
-	check(detail / area > 0.025 and (clear + ink) / area > 0.70, "%s readable markings" % key.name)
-	if has_ink:
-		check(ink / area > 0.35 and clear / area > 0.27, "%s translucent face, clear corners" % key.name)
-	else:
-		check(clear / area > 0.82, "%s clear around arrow" % key.name)
+## 在黑白底上分别采样，同一像素的亮度差就是能透出的背景比例。
+func check_transparency() -> void:
+	var background := ColorRect.new()
+	background.size = Vector2(root.size)
+	background.color = Color.BLACK
+	pad.add_child(background)
+	pad.move_child(background, 0)
+	await RenderingServer.frame_post_draw
+	var dark := root.get_texture().get_image()
+	background.color = Color.WHITE
+	await RenderingServer.frame_post_draw
+	var bright := root.get_texture().get_image()
+	for name: String in ["DirectionPad", "Confirm", "Cancel"]:
+		var button: Control = pad.get_node(name)
+		var rect := Rect2i(button.get_global_rect())
+		var clear := 0
+		var ink := 0
+		var transmission := 0.0
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var color := dark.get_pixel(x, y)
+				var light := bright.get_pixel(x, y).r - color.r
+				transmission += light
+				if light > 0.99:
+					clear += 1
+				elif color.r > 0.44 and color.g > 0.32:
+					ink += 1
+		var area := float(rect.get_area())
+		var is_pad := name == "DirectionPad"
+		check(clear / area > (0.74 if is_pad else 0.60), "%s clear %.1f%%" % [name, clear * 100.0 / area])
+		check(transmission / area > (0.86 if is_pad else 0.80),
+				"%s transmission %.1f%%" % [name, transmission * 100.0 / area])
+		check(ink / area > 0.02, name + " visible markings")
+		if is_pad:
+			check(dark.get_pixelv(rect.get_center()).r < 0.01 and bright.get_pixelv(rect.get_center()).r > 0.99,
+					"no backing under direction pad")
+	background.queue_free()
+	await process_frame
 
 
 func touch(id: int, pos: Vector2, down: bool, canceled := false) -> void:
@@ -89,12 +108,19 @@ func resize(dimensions: Vector2i) -> void:
 	for button in [pad.get_node("DirectionPad"), pad.get_node("Confirm"), pad.get_node("Cancel")]:
 		var rect: Rect2 = button.get_global_rect()
 		check(Rect2(play).encloses(rect), str(button.name) + " inside safe area")
-		check(is_equal_approx(rect.size.x, button.size.x * unit * 0.9), str(button.name) + " visual scale")
-	# 在图案之外、旧触摸范围内按下，防止缩小图案时顺带缩小热区。
-	var edge := point(pad.get_node("DirectionPad")) + Vector2.RIGHT * 195.0 * unit
-	check(pad._hit(edge) == 1, "right edge still active")
+		var scale_factor := EXPECTED_PAD_SCALE if button.name == "DirectionPad" else 1.0
+		check(rect.size.is_equal_approx(button.size * unit * 0.9 * scale_factor), str(button.name) + " visual scale")
+	# 放大后的四个外缘都能起滑，中心仍可松开方向。A、B 沿用原来大小。
+	var center := point(pad.get_node("DirectionPad"))
+	var directions := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+	for i in directions.size():
+		var arrow := pad.get_node("DirectionPad").get_child(i) as Control
+		var pivot := arrow.get_global_transform_with_canvas() * arrow.pivot_offset
+		check(pivot.distance_to(center) < 0.5 and pad._hit(point(arrow)) == i, "direction alignment %d" % i)
+		check(pad._hit(center + directions[i] * 195.0 * unit * EXPECTED_PAD_SCALE) == i, "direction edge %d" % i)
+	check(pad._hit(center) == TouchControls.NONE, "direction pad neutral center")
 	for name in ["Confirm", "Cancel"]:
-		edge = point(pad.get_node(name)) + Vector2.DOWN * 100.0 * unit
+		var edge := point(pad.get_node(name)) + Vector2.DOWN * 100.0 * unit
 		check(pad._hit(edge) == (TouchControls.A if name == "Confirm" else TouchControls.B), name + " edge still active")
 	# 模拟刘海、圆角和手势区，检查图案和整块触摸区，不依赖测试机是否真的有开孔。
 	for safe in [play, Rect2i(90, 22, dimensions.x - 138, dimensions.y - 72)]:
@@ -103,7 +129,7 @@ func resize(dimensions: Vector2i) -> void:
 		var b := point(pad.get_node("Cancel"))
 		var d := point(pad.get_node("DirectionPad"))
 		var radius := TouchControls.KEY_RADIUS * 1.22 * pad._unit
-		var reach := TouchControls.PAD_RADIUS * 1.12 * pad._unit
+		var reach := TouchControls.PAD_RADIUS * 1.12 * pad._unit * EXPECTED_PAD_SCALE
 		check(d.x - reach > safe.position.x and a.x + radius < safe.end.x
 				and d.y + reach < safe.end.y and b.y + radius < safe.end.y, "extra clearance inside safe bounds")
 		check(a.x - b.x > 2 * TouchControls.KEY_RADIUS * pad._unit and b.y > a.y
@@ -133,9 +159,7 @@ func _run() -> void:
 	var a := pad.get_node("Confirm")
 	var b := pad.get_node("Cancel")
 	var dirs := pad.get_node("DirectionPad")
-	for key in [dirs, a, b]:
-		check_transparency(key, true)
-	check_transparency(dirs.get_node("Up"), false)
+	await check_transparency()
 	app.title_clock.frame = app.title_clock.data.title_wait_start_frame + 12
 	for i in 10:
 		await process_frame
@@ -173,12 +197,16 @@ func _run() -> void:
 	check(app.mode == ScreenMode.MENU, "quick B opens commands")
 	for i in 12:
 		await process_frame
+	check(b.get_node("Legend").self_modulate.a < 0.35 and dirs.get_node("Right").self_modulate.a < 0.5,
+			"menu text stays visible through overlapping controls")
 	await capture("menu")
 	var before: int = app.menu.selection if app.menu != null else -1
 	await tap(dirs.get_node("Down"))
 	check(app.menu != null and app.menu.selection != before, "tap down moves cursor")
 	await tap(b)
 	check(app.mode == ScreenMode.WORLD, "quick B closes commands")
+	check(b.get_node("Legend").self_modulate.a == 1.0 and dirs.get_node("Right").self_modulate.a == 1.0,
+			"leaving the menu restores the ornaments")
 	pad.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	for i in 4:
 		await process_frame
@@ -190,12 +218,16 @@ func _run() -> void:
 		check(Input.is_action_pressed("move_" + dir.to_lower()), "slide " + dir)
 	touch(5, point(a), true)
 	check(Input.is_action_pressed("fc_confirm") and Input.is_action_pressed("move_left"), "two fingers")
+	check(a.modulate == TouchControls.HELD_COLOR and dirs.get_node("Left").modulate == TouchControls.HELD_COLOR,
+			"only held inputs turn gold")
 	await capture("pressed")
 	touch(5, point(a), false)
 	await process_frame
 	check(not Input.is_action_pressed("fc_confirm") and Input.is_action_pressed("move_left"), "independent release")
 	drag(3, point(dirs))
 	check(not Input.is_action_pressed("move_left"), "neutral center")
+	check(a.modulate == TouchControls.IDLE_COLOR and dirs.get_node("Left").modulate == TouchControls.IDLE_COLOR,
+			"released controls return to idle")
 	touch(3, east, false)
 	touch(2, point(a), true)
 	touch(2, point(a), false, true)

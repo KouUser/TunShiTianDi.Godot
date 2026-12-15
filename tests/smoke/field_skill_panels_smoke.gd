@@ -105,7 +105,7 @@ func _run() -> void:
 	await _inspect(8)
 	await _press("move_right")
 	await _inspect(4)
-	app.state.spent_sp = 208
+	app.state.spent_sp = app.state.strategy_capacity
 	GameFieldTactics.show_field_tactic_list(app)
 	await _inspect(8, "策略点不足")
 	app.state.spent_sp = 0

@@ -9,6 +9,7 @@ extends Node2D
 @onready var body: FieldActor = $Body
 @onready var readout: HudSection = $Readout
 @onready var bar: TextureProgressBar = $Health
+@onready var hit_number: Label = $HitNumber
 
 
 func _ready() -> void:
@@ -24,6 +25,26 @@ func reset() -> void:
 	body.hide()
 	readout.hide()
 	bar.hide()
+	hit_number.hide()
+
+
+func show_hit(text: String, ink: Color, point: Vector2i, align: HorizontalAlignment,
+		ratio: float, order: int) -> void:
+	var pixel := GameplaySettings.pixel_font()
+	var dot := PixelUiFont.dot_size(ratio) if pixel else 1.0
+	var size := 12 if pixel else roundi(13.0 * ratio)
+	UiSkin.apply_label_font(hit_number, PixelUiFont.LARGE if pixel else UiSkin.FONT, size)
+	var outline := 2 if pixel else maxi(2, roundi(ratio * 1.6))
+	if hit_number.get_theme_constant(&"outline_size") != outline:
+		hit_number.add_theme_constant_override(&"outline_size", outline)
+	hit_number.text = text
+	hit_number.horizontal_alignment = align
+	hit_number.scale = Vector2.ONE * (dot / ratio)
+	hit_number.size = Vector2(48, 16) * (ratio / dot)
+	hit_number.position = point
+	hit_number.modulate = ink
+	hit_number.z_index = order
+	hit_number.show()
 
 
 func pose(entry, point: Vector2i, direction: int, gait: int, tint: Color, order: int) -> void:

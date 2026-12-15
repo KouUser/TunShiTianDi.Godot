@@ -9,6 +9,7 @@ var portrait: bool = false
 var automatic_completion: bool = false
 var formatter: RomTextFormatter = null
 var text_speed_raw: int = 0
+var instant_text := false
 var newline_frames: int = 8
 var completed: bool = false
 var speaker: int = 0
@@ -144,6 +145,11 @@ func _init(text, speaker: int, completion_: Callable, formatter_: RomTextFormatt
 		parts.append("……")
 	current = parts.pop_front()
 
+func show_instantly() -> void:
+	instant_text = true
+	reveal_source_prefix(0)
+
+
 func tick(delta_time: float) -> void:
 	elapsed += delta_time
 	while is_typing:
@@ -167,7 +173,8 @@ func complete_typing_for_validation() -> void:
 
 # Source append callers retain printed rows and reveal only new text.
 func reveal_source_prefix(count: int) -> void:
-	revealed = maxi(0, mini(count, current.length()))
+	# 商店和剧情会在构造面板后补设上一页保留的字数。
+	revealed = current.length() if instant_text else clampi(count, 0, current.length())
 	elapsed = 0.0
 
 func continue_page() -> void:
@@ -183,11 +190,10 @@ func continue_page() -> void:
 			current = prefix + "\n" + next
 			# The joining newline is already revealed. The source
 			# renderer holds old rows until the first new glyph.
-			revealed = prefix.length() + 1
+			reveal_source_prefix(prefix.length() + 1)
 		else:
 			current = next
-			revealed = 0
-		elapsed = 0.0
+			reveal_source_prefix(0)
 	else:
 		completed = true
 		if completion.is_valid():
