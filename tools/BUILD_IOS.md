@@ -92,9 +92,10 @@ bash tools/build_ios.sh --signed --method ad-hoc --godot /Applications/Godot.app
 
 ## GitHub Actions 打包
 
-`.github/workflows/build-ios.yml` 在 `macos-15` 运行器上安装 Godot 4.7.2 和 iOS 导出模板并调用同一个脚本，缓存的 Godot 与模板在后续构建中直接复用。
+`.github/workflows/build-ios.yml` 在 macOS 运行器上安装 Godot 4.7.2 和 iOS 导出模板并调用同一个脚本，缓存的 Godot 与模板在后续构建中直接复用。
 
 - 在 Actions 页面选择 **Build iOS IPA** → **Run workflow**，保持 `signed` 关闭即可得到未签名 IPA。运行结束后在该次运行的 Artifacts 中下载 `TunShiTianDi-iOS-<运行编号>`，压缩包里包含 IPA 和 SHA-256 文件。
+- `runner` 默认选 `macos-15-intel`（x64），产出的仍是 arm64 真机 IPA；GitHub 的 arm64 托管运行器排队紧张时可避开拥堵。需要原生 arm64 运行器时改为 `macos-15`。
 - 推送 `v` 开头的标签（如 `v1.0`）会自动执行一次未签名构建，不会自动创建 Release。
 
 ### 在 Actions 中签名
