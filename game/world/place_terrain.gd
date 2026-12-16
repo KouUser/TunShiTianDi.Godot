@@ -8,10 +8,18 @@ extends TileMapLayer
 @export var origin_cell: Vector2i
 @export var pages: Array[TerrainPage] = []
 
+## 城镇立面由整页的图块决定。快照与实时画面可读同一份，编辑时整份失效。
+var building_heights: Dictionary[Vector2i, Image] = {}
+
 
 func _init() -> void:
 	# 通行和出入口由格子行为判定。精简版引擎未包含 NavigationServer2D 后端。
 	navigation_enabled = false
+	changed.connect(_invalidate_heights)
+
+
+func _invalidate_heights() -> void:
+	building_heights = {}
 
 
 static func scene_path(place: int) -> String:

@@ -27,6 +27,7 @@ func _initialize() -> void:
 	classic.setup(app.world_view)
 	_check_walk(app, stitched)
 	_check_scroll(app, stitched)
+	_check_return(app, stitched)
 	var destinations := {}
 	for warp in app.database.data.warps:
 		var dest := Vector3i(warp.destination_x, warp.destination_y, warp.place)
@@ -132,6 +133,52 @@ func _check_scroll(app: GameApplication, world: WorldScene) -> void:
 			_check_layer(start, world.soil_layer, fresh.soil_layer)
 			fresh.free()
 			tick += 8
+
+
+func _visit(app: GameApplication, dest: Vector3i, tick: int) -> void:
+	app.state.place = dest.z
+	app.state.x = dest.x
+	app.state.y = ViewportRules.continuous_tile_y_to_encoded_tile_y(dest.y)
+	app.world_scene.render(app.state, dest.x * 16, dest.y * 16, (tick + 0.1) / 60.0, 1.0, false, WIDTH, false)
+
+
+# 在洞内开箱后立刻离开，再从另一边折返，不能取回关着的箱子。
+func _check_return(app: GameApplication, world: WorldScene) -> void:
+	var field := Vector3i(298, 116, 0)
+	var chest = ChestMapRules.data().places[4].slots[0]
+	var cave := Vector3i(chest.x, ViewportRules.encoded_tile_y_to_continuous_tile_y(chest.y), 4)
+	var cell := Vector2i(cave.x, cave.y)
+	var flag := ChestMapRules.flag_key(cave.z, 0)
+	var saved: bool = app.state.flag(flag)
+	app.state.set_flag(flag, false)
+	_visit(app, cave, 0)
+	if world.map_layer.get_cell_atlas_coords(cell) != Vector2i(1, 0):
+		_fail(cave, "missing closed chest")
+	app.state.set_flag(flag, true)
+	_visit(app, field, 8)
+	_visit(app, cave, 16)
+	if world.map_layer.get_cell_atlas_coords(cell) != Vector2i(2, 0):
+		_fail(cave, "chest closed after re-entry")
+	var builds := world.map_rebuilds
+	_visit(app, field, 24)
+	var next := cave + Vector3i(1, 1, 0)
+	_visit(app, next, 32)
+	if world.map_rebuilds != builds:
+		_fail(next, "recent map rebuilt")
+	var fresh: WorldScene = WORLD.instantiate()
+	fresh.setup(app.world_view, world.backdrop)
+	fresh.render(app.state, next.x * 16, next.y * 16, 32.1 / 60.0, 1.0, false, WIDTH, false)
+	_check_layer(next, world.map_layer, fresh.map_layer)
+	_check_layer(next, world.water_layer, fresh.water_layer)
+	_check_layer(next, world._bank_water, fresh._bank_water)
+	_check_layer(next, world.shore_layer, fresh.shore_layer)
+	_check_layer(next, world.soil_layer, fresh.soil_layer)
+	fresh.free()
+	app.state.set_flag(flag, saved)
+	world.backdrop.show_area(-1, world._map_area)
+	if world.backdrop.has_visible_pages() or world.backdrop.block_at(cell) >= 0:
+		_fail(next, "missing map kept previous pages")
+	world.backdrop.show_area(cave.z, world._map_area)
 
 
 func _check_ground(dest: Vector3i, stitched: WorldScene, classic: WorldScene) -> void:

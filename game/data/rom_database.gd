@@ -393,6 +393,13 @@ func block_at(global_x: int, global_y: int, category: int, map_variant_flags = n
 		var painted := terrain.edited_block(place, global_x, global_y)
 		if painted >= 0:
 			return resolve_chest(painted, place, global_x, global_y, opened_chest_mask)
+	var raw := rom_block_at(global_x, global_y, category, map_variant_flags)
+	return field_block(raw, global_x, global_y, category, map_variant_flags, place, opened_chest_mask)
+
+
+## 碰撞与地图绘制共用剧情覆盖。绘制已为补景取过原始编号，不必再做一次查表。
+func field_block(raw: int, global_x: int, global_y: int, category: int, map_variant_flags,
+		place: int, opened_chest_mask: int) -> int:
 	# 韩忠洞开启时在洞顶接一排山脊。与洞门读取同一剧情变体，通行和画面共用山格。
 	if global_y == 97 and global_x >= 295 and global_x <= 297 and category == 0 and place <= 0 \
 			and rom_block_at(297, 98, 0, map_variant_flags) == 0x07:
@@ -400,7 +407,7 @@ func block_at(global_x: int, global_y: int, category: int, map_variant_flags = n
 	# 汜水关内寨的北门与南门同宽。编辑器烘焙与运行时碰撞共用这个开口。
 	if place == WorldTransitionRules.SI_SHUI_CAMP and global_y == WorldTransitionRules.CAMP_NORTH_Y and global_x in [387, 388]:
 		return 0x90
-	return rom_block_at(global_x, global_y, category, map_variant_flags, place, opened_chest_mask)
+	return resolve_chest(raw, place, global_x, global_y, opened_chest_mask)
 
 
 static func resolve_chest(block: int, place: int, global_x: int, global_y: int, opened_chest_mask: int) -> int:

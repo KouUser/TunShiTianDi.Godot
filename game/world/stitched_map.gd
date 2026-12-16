@@ -135,7 +135,6 @@ func restore_palace_position(state: GameState) -> void:
 
 func show_area(place: int, area: Rect2i) -> void:
 	var layout := layout_for(place)
-	var pages := layout.pages if layout != null else []
 	var changed := _place != place
 	_place = place
 	# 转场有自己的视口，只需在快照中铺可见格，不移动或复制主场景的整张地图。
@@ -148,10 +147,15 @@ func show_area(place: int, area: Rect2i) -> void:
 		_local.visibility_layer = 0 if world else 1
 		_local.clear()
 	_active.clear()
-	_wall_margin = TerrainPage.wall_margin(place, layout.category) if layout != null else 0
-	_foot_margin = TerrainPage.foot_margin(place, layout.category) if layout != null else 0
-	_margin_block = TerrainPage.margin_block(place, layout.category) if layout != null else 0
-	for page: TerrainPage in pages:
+	if layout == null:
+		_wall_margin = 0
+		_foot_margin = 0
+		_margin_block = 0
+		return
+	_wall_margin = TerrainPage.wall_margin(place, layout.category)
+	_foot_margin = TerrainPage.foot_margin(place, layout.category)
+	_margin_block = TerrainPage.margin_block(place, layout.category)
+	for page in layout.pages:
 		var visual := page.bounds.grow_individual(0, _wall_margin, 0, _foot_margin)
 		if not world and (changed or snapshot):
 			_place_page(_local, page, visual, area if snapshot else Rect2i())

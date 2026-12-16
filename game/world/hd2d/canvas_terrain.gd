@@ -42,8 +42,8 @@ func size_ground(dimensions: Vector2i, moving_camera: bool) -> void:
 
 ## 建筑会跨格延伸。换地点或编辑后一次性生成每格的高度，实际轮廓仍由当帧图块裁切。
 func prepare_town(layout: PlaceTerrain) -> void:
-	_town.clear()
-	if layout.category == 5:
+	_town = layout.building_heights
+	if layout.category == 5 and _town.is_empty():
 		_base = layout.pages[0].bounds.position
 		HdVillage.paint_town(layout, _paint_strip.bind(true))
 

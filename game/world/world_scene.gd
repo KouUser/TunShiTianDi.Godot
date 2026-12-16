@@ -5,6 +5,18 @@ class_name WorldScene
 ## TileMapLayer 分别处理可编辑地块、动态水面、岸线和帐篷外土地。
 ## 使用左上角锚点的相机，避免像素移动时出现半格偏移。
 
+## 往返城门时只保留上次看见的格子。相机、人物、粒子和动态光照仍按当前帧更新。
+class TileWindow:
+	var key: Array
+	var area: Rect2i
+	var phase: int
+	var layers: Array[PackedByteArray] = []
+	var blocks: Dictionary[Vector2i, int]
+	var resolved: Dictionary[Vector2i, Vector2i]
+	var water: Dictionary[Vector2i, Vector3i]
+
+
+const MAX_WINDOWS := 4
 const TILE_PIXELS: int = 16
 const WATER_PIXELS: int = 8
 const VIEW_HEIGHT: int = 240
@@ -52,6 +64,7 @@ var soil_tileset: TileSet = null
 const ACTOR_SCENE := preload("res://game/world/field_actor.tscn")
 var actor_pool: Array[FieldActor] = []
 var _actor_draws: Array = []  # WorldActorDraw（collect_actors 复用缓冲）
+var _windows: Dictionary[int, TileWindow] = {}
 var _map_key: Array = []
 var _map_area := Rect2i()
 var _water_phase := -1
@@ -229,6 +242,9 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 	var key: Array = [state.place, category, region, state.map_variants.hash(), opened, fill_uncovered,
 			backdrop.revision if backdrop != null else 0,
 			scenery_map.get_instance_id() if scenery_map != null else -1]
+	var switched := not _map_key.is_empty() and int(_map_key[0]) != int(state.place)
+	if switched and backdrop != null and database.terrain == backdrop:
+		_switch_window(key, area)
 	var changed := key != _map_key
 	var shared := Rect2i() if changed else _map_area.intersection(area)
 	var rebuild := not shared.has_area()
@@ -251,7 +267,7 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 			for y in range(strip.position.y, strip.end.y):
 				for x in range(strip.position.x, strip.end.x):
 					_resolved.erase(Vector2i(x, y))
-	if phase_changed or rebuild:
+	if phase_changed or rebuild or (switched and _water_material != null):
 		water_rebuilds += 1
 		if _water_material != null:
 			_water_material.set_shader_parameter("frame_offset", phase / 8.0)
@@ -260,7 +276,7 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 				var entry := _water_cells[cell]
 				var layer := _bank_water if entry.z == UNDER_BANK else water_layer
 				layer.set_cell(cell, entry.x, Vector2i(phase, entry.y))
-	if not rebuild and area == _map_area:
+	if not switched and not rebuild and area == _map_area:
 		return
 	_map_key = key
 	_map_area = area
@@ -270,6 +286,40 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 		backdrop.show_area(state.place, area.grow(int(ridges)))
 	for strip in _outside_strips(area, shared):
 		_paint_strip(state, category, lousang, scenery_map, opened, strip, fill_uncovered, ridges)
+
+
+## 缓存只在主地图上使用，转场快照不会挤掉地点。按完整的地图键验证
+## 剧情变体、宝箱状态和编辑版本，返回点变化时沿用滚动逻辑补齐新露出的边缘。
+func _switch_window(key: Array, area: Rect2i) -> void:
+	var next: TileWindow = _windows.get(key[0])
+	_windows.erase(key[0])
+	var previous := TileWindow.new()
+	previous.key = _map_key
+	previous.area = _map_area
+	previous.phase = _water_phase
+	previous.blocks = _blocks
+	previous.resolved = _resolved
+	previous.water = _water_cells
+	var layers: Array[TileMapLayer] = [map_layer, water_layer, _bank_water, shore_layer, soil_layer]
+	for layer in layers:
+		previous.layers.append(layer.tile_map_data)
+	if _windows.size() >= MAX_WINDOWS:
+		_windows.erase(_windows.keys().front())
+	_windows[_map_key[0]] = previous
+
+	if next == null or next.key != key or not next.area.intersects(area):
+		_blocks = {}
+		_resolved = {}
+		_water_cells = {}
+		return
+	_map_key = next.key
+	_map_area = next.area
+	_water_phase = next.phase
+	_blocks = next.blocks
+	_resolved = next.resolved
+	_water_cells = next.water
+	for i in layers.size():
+		layers[i].tile_map_data = next.layers[i]
 
 
 ## 左右两列包含四角，上下两行只取中段，斜向换格时每格也只处理一次。
@@ -310,21 +360,31 @@ func _set_water(cell: Vector2i, source: int, row: int, under_bank := false) -> v
 	layer.set_cell(cell, source, Vector2i(0 if _water_material != null else _water_phase, row))
 
 
-func _resolve_tile(state, x: int, y: int, category: int, scenery: PlaceMap, opened: int,
-		fill_uncovered: bool) -> Vector2i:
+## y 是当前行的存储坐标。原始图块只查一次，再按编辑、补景和剧情的顺序处理。
+func _resolve_tile(state, tile: Vector2i, y: int, category: int, scenery: PlaceMap, opened: int,
+		fill_uncovered: bool, layout: PlaceTerrain) -> Vector2i:
+	var place: int = state.place
+	var flags = state.map_variants
 	if fill_uncovered:
-		return Vector2i(database.rom_block_at(x, y, category, state.map_variants, state.place, opened), -1)
-	var soil := -1
-	if scenery != null:
-		var cell := world_view._scenery_cell(scenery, x, y, state, opened)
-		soil = cell[1]
-		if cell[0] != -1:
-			return Vector2i(cell[0], soil)
-	return Vector2i(database.block_at(x, y, category, state.map_variants, state.place, opened), soil)
+		return Vector2i(database.rom_block_at(tile.x, y, category, flags, place, opened), -1)
+	if scenery == null:
+		return Vector2i(database.block_at(tile.x, y, category, flags, place, opened), -1)
+	if layout != null:
+		var edited := layout.edited_block(tile)
+		if edited >= 0:
+			return Vector2i(RomDatabase.resolve_chest(edited, place, tile.x, y, opened), -1)
+	var raw := database.rom_block_at(tile.x, y, category, flags)
+	var rules := world_view._scenery_rules
+	var result := rules.try_get_block(place, category, tile.x, tile.y, flags, raw, state.x, state.y)
+	if result[0]:
+		return Vector2i(RomDatabase.resolve_chest(result[1], place, tile.x, y, opened), -1)
+	return Vector2i(database.field_block(raw, tile.x, y, category, flags, place, opened),
+			rules.tent_soil_offset(place, raw))
 
 
 func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 		opened: int, area: Rect2i, fill_uncovered: bool, ridges: bool) -> void:
+	var terrain_map := database.terrain.layout_for(state.place) if is_instance_valid(database.terrain) else null
 	var first_x := area.position.x
 	var first_y := area.position.y
 	var columns := area.size.x
@@ -344,7 +404,7 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 	var island := Rect2i()
 	# 独立视图和主视图从同一份地形判断宫苑占地。
 	if town_banks and is_instance_valid(database.terrain):
-		var layout := database.terrain.layout_for(state.place)
+		var layout := terrain_map
 		if layout != null and not layout.pages.is_empty():
 			var page: TerrainPage = layout.pages[0]
 			island = WorldVisualRules.palace_island(page.baked, page.bounds.size.x)
@@ -360,7 +420,7 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 			var x: int = first_x + column
 			var tile := Vector2i(x, continuous_y)
 			if not _resolved.has(tile):
-				_resolved[tile] = _resolve_tile(state, x, encoded_y, category, scenery_map, opened, fill_uncovered)
+				_resolved[tile] = _resolve_tile(state, tile, encoded_y, category, scenery_map, opened, fill_uncovered, terrain_map)
 			var resolved := _resolved[tile]
 			var block := resolved.x
 			# 城外墙脚的雪地属于原始地图，补山只改变绘制，不写回烘焙地块。
