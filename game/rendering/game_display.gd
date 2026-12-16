@@ -8,8 +8,8 @@ const LOGICAL_HEIGHT := 240
 const WINDOWED_WIDTH: int = 1024
 const WINDOWED_HEIGHT: int = 960
 
-## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。
-static var touch_enabled := OS.has_feature("android") or "--touch-controls" in OS.get_cmdline_user_args()
+## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。iOS 和 Android 共用触控布局。
+static var touch_enabled := OS.has_feature("mobile") or "--touch-controls" in OS.get_cmdline_user_args()
 ## 手机连接手柄后仍要保留系统安全区和移动端帧率限制。
 static var gamepad_connected := false
 static var safe_margin := Vector2i.ZERO
