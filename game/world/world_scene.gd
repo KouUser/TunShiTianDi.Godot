@@ -231,17 +231,17 @@ func render(state, visual_x: float, visual_y: float, clock: float,
 func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, frame: int, fill_uncovered: bool) -> void:
 	var category: int = world_view.navigation.category(state.place)
 	var lousang := art.uses_lousang_art(state.place, category)
-	var scenery_map: PlaceMap = world_view.get_scenery_map(state.place, category)
+	var scenery := world_view.scenery_for(state.place, category)
 	var opened: int = ChestMapRules.opened_mask(state, state.place)
 	var phase := WorldVisualRules.water_phase(frame)
 	var area := Rect2i(first_x, first_y, columns, rows)
 	if hd_field != null and backdrop != null:
 		# 保留画外仍能投影的物件。城镇殿顶的影子最远约两格，其余场景一格。
 		area = area.grow(2 if category == 5 else 1)
-	var region := world_view.scenery_region(state, category) if scenery_map != null and not fill_uncovered else 0
+	var region := scenery.visibility_region(state, category) if scenery != null and not fill_uncovered else 0
 	var key: Array = [state.place, category, region, state.map_variants.hash(), opened, fill_uncovered,
 			backdrop.revision if backdrop != null else 0,
-			scenery_map.get_instance_id() if scenery_map != null else -1]
+			scenery.get_instance_id() if scenery != null else -1]
 	var switched := not _map_key.is_empty() and int(_map_key[0]) != int(state.place)
 	if switched and backdrop != null and database.terrain == backdrop:
 		_switch_window(key, area)
@@ -285,7 +285,7 @@ func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, f
 	if backdrop != null:
 		backdrop.show_area(state.place, area.grow(int(ridges)))
 	for strip in _outside_strips(area, shared):
-		_paint_strip(state, category, lousang, scenery_map, opened, strip, fill_uncovered, ridges)
+		_paint_strip(state, category, lousang, scenery, opened, strip, fill_uncovered, ridges)
 
 
 ## 缓存只在主地图上使用，转场快照不会挤掉地点。按完整的地图键验证
@@ -361,7 +361,7 @@ func _set_water(cell: Vector2i, source: int, row: int, under_bank := false) -> v
 
 
 ## y 是当前行的存储坐标。原始图块只查一次，再按编辑、补景和剧情的顺序处理。
-func _resolve_tile(state, tile: Vector2i, y: int, category: int, scenery: PlaceMap, opened: int,
+func _resolve_tile(state, tile: Vector2i, y: int, category: int, scenery: MapSceneryRules, opened: int,
 		fill_uncovered: bool, layout: PlaceTerrain) -> Vector2i:
 	var place: int = state.place
 	var flags = state.map_variants
@@ -374,15 +374,14 @@ func _resolve_tile(state, tile: Vector2i, y: int, category: int, scenery: PlaceM
 		if edited >= 0:
 			return Vector2i(RomDatabase.resolve_chest(edited, place, tile.x, y, opened), -1)
 	var raw := database.rom_block_at(tile.x, y, category, flags)
-	var rules := world_view._scenery_rules
-	var result := rules.try_get_block(place, category, tile.x, tile.y, flags, raw, state.x, state.y)
+	var result := scenery.try_get_block(place, category, tile.x, tile.y, flags, raw, state.x, state.y)
 	if result[0]:
 		return Vector2i(RomDatabase.resolve_chest(result[1], place, tile.x, y, opened), -1)
 	return Vector2i(database.field_block(raw, tile.x, y, category, flags, place, opened),
-			rules.tent_soil_offset(place, raw))
+			scenery.tent_soil_offset(place, raw))
 
 
-func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
+func _paint_strip(state, category: int, lousang: bool, scenery: MapSceneryRules,
 		opened: int, area: Rect2i, fill_uncovered: bool, ridges: bool) -> void:
 	var terrain_map := database.terrain.layout_for(state.place) if is_instance_valid(database.terrain) else null
 	var first_x := area.position.x
@@ -420,12 +419,12 @@ func _paint_strip(state, category: int, lousang: bool, scenery_map: PlaceMap,
 			var x: int = first_x + column
 			var tile := Vector2i(x, continuous_y)
 			if not _resolved.has(tile):
-				_resolved[tile] = _resolve_tile(state, tile, encoded_y, category, scenery_map, opened, fill_uncovered, terrain_map)
+				_resolved[tile] = _resolve_tile(state, tile, encoded_y, category, scenery, opened, fill_uncovered, terrain_map)
 			var resolved := _resolved[tile]
 			var block := resolved.x
 			# 城外墙脚的雪地属于原始地图，补山只改变绘制，不写回烘焙地块。
-			if state.place == 103 and block == MapSceneryRules.TOWN_SNOW and scenery_map != null \
-					and world_view._scenery_rules.guangzong_hills(tile):
+			if state.place == 103 and block == MapSceneryRules.TOWN_SNOW and scenery != null \
+					and scenery.guangzong_hills(tile):
 				block = MapSceneryRules.TOWN_MOUNTAIN
 			var soil_offset := resolved.y
 			var base := backdrop.block_at(tile) if backdrop != null else -1

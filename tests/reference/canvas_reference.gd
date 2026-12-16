@@ -1,5 +1,7 @@
 class_name CanvasReference
 extends RefCounted
+
+const MapReference := preload("res://tests/reference/map_reference.gd")
 ## 仅供测试使用。保留固定分辨率的对照图，以检测相机偏移、图块和站位回归。
 ## 游戏和导出包均不依赖这个模块。
 
@@ -89,7 +91,11 @@ static func draw_world(view: WorldView, screen: PixelScreen, state, visual_x: fl
 	# routine skips storage row fifteen. Draw in continuous 15-row space.
 	var first_x: int = floori(camera_x / 16.0)
 	var first_y: int = floori(camera_y / 16.0)
-	var scenery_map := view._scenery_map(state.place, category)
+	var reference = view.get_meta(&"map_reference", null) if view.has_meta(&"map_reference") else null
+	if reference == null:
+		reference = MapReference.new(view.database)
+		view.set_meta(&"map_reference", reference)
+	var scenery_map: PlaceMap = reference.map_for(state.place, category)
 	var frame: int = int(clock * 60.0)
 	if draw_map:
 		for row in range(0, 17):
@@ -105,7 +111,7 @@ static func draw_world(view: WorldView, screen: PixelScreen, state, visual_x: fl
 					view.database.block_at(x, y, category, state.map_variants, state.place, opened_chests)
 				var soil_offset: int = -1
 				if scenery_map != null and not fill_uncovered:
-					var resolved: Array = view._scenery_cell(scenery_map, x, y, state, opened_chests)
+					var resolved: Array = reference.cell(scenery_map, x, y, state, opened_chests)
 					if resolved[0] != -1:
 						block = resolved[0]
 					soil_offset = resolved[1]
@@ -114,7 +120,7 @@ static func draw_world(view: WorldView, screen: PixelScreen, state, visual_x: fl
 					shore = view.shore_edges(state, x, continuous_y, category, opened_chests)
 				view.art.map_block(screen, block, category, draw_x, draw_y, frame, state.place, shore)
 				if soil_offset >= 0:
-					_blit_tent_soil(view, screen, soil_offset, draw_x + soil_offset, draw_y)
+					_blit_tent_soil(view, reference.catalog, screen, soil_offset, draw_x + soil_offset, draw_y)
 	if not draw_actors:
 		return
 	view.collect_actors(screen.canvas_width, state, visual_x, visual_y, step_progress, view.actor_draws)
@@ -127,8 +133,8 @@ static func draw_world(view: WorldView, screen: PixelScreen, state, visual_x: fl
 
 
 
-static func _blit_tent_soil(view: WorldView, screen: PixelScreen, soil_offset: int, draw_x: int, draw_y: int) -> void:
-	var strip: Dictionary = view._scenery_catalog.tent_soil_strip(soil_offset)
+static func _blit_tent_soil(view: WorldView, catalog: MapCatalog, screen: PixelScreen, soil_offset: int, draw_x: int, draw_y: int) -> void:
+	var strip: Dictionary = catalog.tent_soil_strip(soil_offset)
 	var block: int = int(strip["block"])
 	var image: PixelImage = view.art.maps[int(strip["category"])]
 	if image == null:

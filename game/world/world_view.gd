@@ -2,10 +2,6 @@ class_name WorldView
 extends RefCounted
 ## 将队伍和 NPC 的世界位置换算成画布坐标。WorldScene 和转场角色层共享遮挡与排序规则。
 
-const MapCatalogScript := preload("res://game/world/map_catalog.gd")
-const MapSceneryRulesScript := preload("res://game/world/map_scenery_rules.gd")
-const PlaceMapScript := preload("res://game/world/place_map.gd")
-
 var database: RomDatabase = null
 var navigation: WorldNavigation = null
 var art: RomArt = null
@@ -20,10 +16,7 @@ var additional_actor_window_bounds = null  # Rect2i | null
 var third_actor_window_bounds = null  # Rect2i | null
 var extra_actor_window_bounds = null
 var actor_screen_offset_y: int = 0
-var _scenery_catalog: MapCatalog = null
-var _scenery_rules: MapSceneryRules = null
-var _scenery_maps: Dictionary = {}
-var _scenery_tried: bool = false
+var _scenery: MapSceneryRules
 
 
 func _init(database_: RomDatabase, navigation_: WorldNavigation, art_: RomArt,
@@ -35,49 +28,16 @@ func _init(database_: RomDatabase, navigation_: WorldNavigation, art_: RomArt,
 	party_trail = party_trail_
 
 
-func get_scenery_map(place: int, category: int) -> PlaceMap:
-	return _scenery_map(place, category)
-
-
-func scenery_region(state, category: int) -> int:
-	return _scenery_rules.visibility_region(state, category) if _scenery_rules != null else 0
-
-
-## 原生替身：MapOverride 为 null 时按 place 取（并缓存）该图，category 不符即
-func _scenery_map(place: int, category: int) -> PlaceMap:
-	if place < 0:
+## 可见图块由地形规则直接解析。进入地点时无须再为全图生成 NPC、传送点和图层。
+func scenery_for(place: int, category: int) -> MapSceneryRules:
+	if place < 0 or place >= 128:
 		return null
-	if not _scenery_tried:
-		_scenery_tried = true
-		_scenery_catalog = MapCatalogScript.load_data(database)
-		if _scenery_catalog != null:
-			_scenery_rules = MapSceneryRulesScript.new(database)
-	if _scenery_catalog == null:
+	var entry = database.place(place)
+	if entry == null or entry.category != category:
 		return null
-	if not _scenery_maps.has(place):
-		_scenery_maps[place] = _scenery_catalog.load_place(place)
-	var map: PlaceMap = _scenery_maps[place]
-	return map if map != null and map.category == category else null
-
-
-## 返回 [呈现块 id | -1（沿用本格原块）, 帐墙外侧土地条偏移]。
-## PlaceMap.ShowScenery L205-211 的 region 对齐只作用于 Tilemap 建层路径）。
-func _scenery_cell(map: PlaceMap, x: int, encoded_y: int, state, opened_chests: int) -> Array:
-	if is_instance_valid(database.terrain):
-		var painted := database.terrain.edited_block(state.place, x, encoded_y)
-		if painted >= 0:
-			return [RomDatabase.resolve_chest(painted, state.place, x, encoded_y, opened_chests), -1]
-	var result: Array = map.scenery_tile(database, _scenery_catalog, _scenery_rules,
-			PlaceMapScript.cell(x, encoded_y), state.map_variants, state.x, state.y)
-	var tile: RomBlockTile = result[0]
-	if tile == null:
-		return [-1, result[1]]
-	var block: int = tile.block
-	# RomDatabase.BlockAt 内部完成，此处只补 scenery 替换出的块）。
-	if block == 1 and state.place >= 0 and opened_chests != 0 \
-			and ChestMapRules.resolve_block(1, state.place, x, encoded_y, opened_chests) == 2:
-		block = 2
-	return [block, result[1]]
+	if _scenery == null:
+		_scenery = MapSceneryRules.new(database)
+	return _scenery
 
 
 func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,

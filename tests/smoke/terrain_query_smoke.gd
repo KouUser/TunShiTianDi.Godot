@@ -2,6 +2,10 @@
 ## Godot --headless --path . -s res://tests/smoke/terrain_query_smoke.gd
 extends SceneTree
 
+const MapReference := preload("res://tests/reference/map_reference.gd")
+
+var reference: MapReference
+
 var checked := 0
 var failures := 0
 
@@ -13,6 +17,7 @@ func _initialize() -> void:
 	app.set_process(false)
 	app.begin_new_game()
 	app.return_to_world()
+	reference = MapReference.new(app.database)
 	var world := app.world_scene
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps/index.json"))
 	for key in catalog:
@@ -27,7 +32,7 @@ func _initialize() -> void:
 			var center := page.bounds.get_center()
 			app.state.x = center.x
 			app.state.y = ViewportRules.continuous_tile_y_to_encoded_tile_y(center.y)
-			var scenery := app.world_view.get_scenery_map(place, layout.category)
+			var scenery := reference.map_for(place, layout.category)
 			for flag in 2:
 				app.state.map_variants.fill(flag)
 				var opened := 0 if flag == 0 else 0xffff
@@ -42,17 +47,21 @@ func _compare(app: GameApplication, layout: PlaceTerrain, scenery: PlaceMap, ope
 	var state := app.state
 	var world := app.world_scene
 	var category := layout.category
+	var rules := app.world_view.scenery_for(state.place, category)
+	if (rules == null) != (scenery == null):
+		push_error("Scenery availability mismatch %d" % state.place)
+		failures += 1
 	for y in range(area.position.y, area.end.y):
 		var encoded := ViewportRules.continuous_tile_y_to_encoded_tile_y(y)
 		for x in range(area.position.x, area.end.x):
 			var tile := Vector2i(x, y)
 			var expected := Vector2i(-1, -1)
 			if scenery != null:
-				var old := app.world_view._scenery_cell(scenery, x, encoded, state, opened)
+				var old := reference.cell(scenery, x, encoded, state, opened)
 				expected = Vector2i(old[0], old[1])
 			if expected.x < 0:
 				expected.x = app.database.block_at(x, encoded, category, state.map_variants, state.place, opened)
-			var value := world._resolve_tile(state, tile, encoded, category, scenery, opened, false, layout)
+			var value := world._resolve_tile(state, tile, encoded, category, rules, opened, false, layout)
 			checked += 1
 			if value != expected:
 				if failures < 10:
