@@ -28,6 +28,7 @@ window/size/mode=3
 window/size/window_width_override=768
 window/size/window_height_override=720
 window/stretch/aspect="expand"
+window/handheld/orientation=4
 window/handheld/orientation.android=4
 
 [input]

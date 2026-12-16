@@ -1,0 +1,147 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: "Build a signed IPA (requires the iOS signing secrets)"
+        type: boolean
+        default: false
+      export_method:
+        description: "Distribution method for signed builds"
+        type: choice
+        options:
+          - development
+          - ad-hoc
+          - app-store
+          - enterprise
+        default: development
+      runner:
+        description: "macOS runner label (macos-15-intel avoids arm64 queue congestion)"
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-15
+        default: macos-15-intel
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_CHANNEL: "stable"
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          LATEST="$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          sudo xcode-select -s "$LATEST/Contents/Developer"
+          xcodebuild -version
+
+      - name: Cache Godot and iOS export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci-tools/Godot.app
+            ~/Library/Application Support/Godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}-macos-ios-v1
+
+      - name: Install Godot and iOS export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          TEMPLATES="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p .ci-tools "$TEMPLATES"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_macos.universal.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d .ci-tools
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$TEMPLATES"
+          rm -f "$RUNNER_TEMP/godot.zip" "$RUNNER_TEMP/templates.tpz"
+          ls -la .ci-tools "$TEMPLATES"
+
+      - name: Import signing certificate and provisioning profile
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed }}
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_SIGNING_CERT_P12_BASE64: ${{ secrets.IOS_SIGNING_CERT_P12_BASE64 }}
+          IOS_SIGNING_CERT_PASSWORD: ${{ secrets.IOS_SIGNING_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_PROVISIONING_PROFILE_SPECIFIER: ${{ secrets.IOS_PROVISIONING_PROFILE_SPECIFIER }}
+          IOS_CODE_SIGN_IDENTITY: ${{ secrets.IOS_CODE_SIGN_IDENTITY }}
+        run: |
+          set -euo pipefail
+          for name in IOS_TEAM_ID IOS_SIGNING_CERT_P12_BASE64 IOS_SIGNING_CERT_PASSWORD IOS_PROVISIONING_PROFILE_BASE64; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret $name. Configure the iOS signing secrets or run the workflow with signed=false."
+              exit 1
+            fi
+          done
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          decode() { python3 -c "import base64,sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))"; }
+          printf '%s' "$IOS_SIGNING_CERT_P12_BASE64" | decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$IOS_SIGNING_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security -A
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/cert.p12"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
+          PROFILE_NAME="${IOS_PROVISIONING_PROFILE_SPECIFIER:-$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")}"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          {
+            echo "IOS_TEAM_ID=$IOS_TEAM_ID"
+            echo "IOS_SIGNING_STYLE=manual"
+            echo "IOS_PROVISIONING_PROFILE_SPECIFIER=$PROFILE_NAME"
+            echo "IOS_PROVISIONING_PROFILE_UUID=$PROFILE_UUID"
+            echo "IOS_CODE_SIGN_IDENTITY=${IOS_CODE_SIGN_IDENTITY:-Apple Distribution}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build IPA
+        env:
+          SIGNED: ${{ github.event_name == 'workflow_dispatch' && inputs.signed }}
+          EXPORT_METHOD: ${{ inputs.export_method || 'development' }}
+        run: |
+          set -euo pipefail
+          GODOT="$GITHUB_WORKSPACE/.ci-tools/Godot.app"
+          if [ "$SIGNED" = "true" ]; then
+            bash tools/build_ios.sh --signed --method "$EXPORT_METHOD" --godot "$GODOT"
+          else
+            bash tools/build_ios.sh --godot "$GODOT"
+          fi
+
+      - name: Remove temporary keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TunShiTianDi-iOS-${{ github.run_number }}
+          path: |
+            build/ios/*.ipa
+            build/ios/*.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14

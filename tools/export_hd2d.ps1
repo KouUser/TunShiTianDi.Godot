@@ -29,7 +29,7 @@ Set-Content -LiteralPath $launcher -Encoding Ascii -Value @(
 $relativeFiles = @('README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY.md',
     'licenses/Godot-LICENSE.txt', 'licenses/Godot-COPYRIGHT.txt', 'licenses/SourceHanSerif-OFL.txt',
     'docs/screens/village.png', 'docs/screens/world.png', 'docs/screens/battle.png',
-    'tools/BUILD_ANDROID.md')
+    'tools/BUILD_ANDROID.md', 'tools/BUILD_IOS.md')
 $relativeFiles += 'docs/战利品掉率.md'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
