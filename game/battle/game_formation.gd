@@ -9,7 +9,7 @@ const FIELD_EFFECTS := {
 	FormationRules.FormationId.CRANE: [
 		"全军普攻增强，中军的伤害最高。", "中军受到的普攻伤害也增加约三成。"],
 	FormationRules.FormationId.WHITE_HORSE: [
-		"全军提速，对冲方阵可连续攻击两次。", "我方水计的威力和命中判定减半。"],
+		"全军提速，对冲方阵可连续攻击两次。", "受到的所有计策伤害增加五成。"],
 	FormationRules.FormationId.SQUARE: [
 		"全军攻防提高，行动变慢。", "第1、3、5位进攻时，敌方城防减伤减半。"],
 	FormationRules.FormationId.FISH: [
@@ -19,7 +19,7 @@ const FIELD_EFFECTS := {
 	FormationRules.FormationId.LINE: [
 		"全军速度提高10点，抢先出手。", "平地上普攻增强五成，所受普攻伤害增加四成。"],
 	FormationRules.FormationId.BACKWATER: [
-		"全军普攻伤害翻倍，持续3至5回合。", "无法撤退，受到的水计伤害翻倍。"],
+		"全军普攻伤害翻倍，持续3至5回合。", "无法撤退，受到的所有计策伤害翻倍。"],
 	FormationRules.FormationId.SILENCE: [
 		"提高闪避，所受普攻伤害减半。", "持续2至7回合，期间部分计策无法使用。"],
 	FormationRules.FormationId.BAGUA: [

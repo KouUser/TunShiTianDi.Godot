@@ -86,7 +86,7 @@ static func reinforce_garrison(database, unit, battle_id: int, chapter: int, lea
 				if gear[part] != 0 and (current == 0 or database.item(gear[part]).defense > database.item(current).defense):
 					unit.set(field, gear[part])
 			apply_equipment(database, unit)
-	# 经验结算和存档沿用 16 位兵力。
+	# 守军兵力仍按 16 位结算经验。
 	unit.max_soldiers = mini(65535, unit.max_soldiers * (100 + bonus) / 100)
 	unit.soldiers = unit.max_soldiers
 
@@ -206,7 +206,7 @@ static func from_character(database: RomDatabase, id: int, level: int = 1, enemy
 				and (source.initial_encounter != 0 or source.recruit_enabled != 0)
 		equip_enemy(database, unit, source.weapon_id, source.defense_index, battle_id)
 		unit.accessory = OfficerLoot.enemy_accessory(id, battle_id)
-		unit.max_soldiers = troop_limit(soldiers, unit.accessory)
+		unit.max_soldiers = troop_limit(soldiers, unit.accessory, true)
 		unit.soldiers = unit.max_soldiers
 		unit.intelligence = intellect(unit.intelligence, unit.accessory)
 	else:
@@ -240,18 +240,25 @@ static func from_party(database: RomDatabase, state, member):
 	return unit
 
 
-static func troop_limit(base: int, item: int) -> int:
-	return mini(65535, base * 120 / 100) if item == OfficerLoot.TIGER_TALLY else base
+static func troop_limit(base: int, item: int, enemy: bool = false) -> int:
+	if item != OfficerLoot.TIGER_TALLY:
+		return base
+	# 我方历练成长可超过 65535，只有敌方沿用原来的虎符上限。
+	var boosted := base * 120 / 100
+	return mini(65535, boosted) if enemy else boosted
 
 
 static func intellect(base: int, item: int) -> int:
 	return accessory_stat(base, item, OfficerLoot.MENGDE_BOOK)
 
 
-static func tactic_damage(base: int, actor, target, terrain_percent: int = 100) -> int:
+static func tactic_damage(base: int, actor, target, terrain_percent: int = 100,
+		target_formation: int = FormationRules.FormationId.SCATTER) -> int:
 	var attack: int = 100 + OfficerLoot.TACTIC_DAMAGE_BONUSES.get(actor.accessory, 0)
 	var defense := 90 if target.accessory == OfficerLoot.JADE_GUI else 100
-	return roundi(base * attack * defense * terrain_percent / 1000000.0)
+	# 阵法、地形和饰品一起取整，群攻分摊和陷井的基础上限已在此前结算。
+	var incoming := FormationRules.incoming_tactic_multiplier(target_formation)
+	return roundi(base * attack * defense * terrain_percent * incoming / (1000000.0 * 256))
 
 
 static func accessory_stat(base: int, equipped: int, required: int) -> int:

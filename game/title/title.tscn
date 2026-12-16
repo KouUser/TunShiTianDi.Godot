@@ -53,18 +53,6 @@ offset_bottom = 240.0
 theme = ExtResource("3_theme")
 script = ExtResource("4_panel")
 
-[node name="StartPrompt" type="Label" parent="Headings"]
-custom_minimum_size = Vector2(0, 20)
-layout_mode = 0
-offset_left = 8.0
-offset_top = 124.0
-offset_right = 248.0
-offset_bottom = 144.0
-theme_override_font_sizes/font_size = 13
-text = "按 J 开始"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="Copyright" type="Label" parent="Headings"]
 custom_minimum_size = Vector2(0, 15)
 layout_mode = 0

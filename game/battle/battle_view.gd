@@ -611,11 +611,12 @@ func draw_action_effect(screen, battle, state, layout: ArmyLayout) -> void:
 	if action.kind != BattleTypes.BattleActionKind.ATTACK and action.kind != BattleTypes.BattleActionKind.TACTIC:
 		return
 
-	var actors = battle.allies if action.side == 0 else battle.enemies
-	if action.actor_index < 0 or action.actor_index >= actors.size():
-		return
+	# 左慈的全体计策来自场外，无需占用武将栏。
 	if state.group_cast != null:
 		_draw_group_effects(screen, state, layout, state.group_cast)
+		return
+	var actors = battle.allies if action.side == 0 else battle.enemies
+	if action.actor_index < 0 or action.actor_index >= actors.size():
 		return
 	var targets = battle.allies if action.target_side == 0 else battle.enemies
 	var has_target: bool = action.has_target_life and not action.failed \

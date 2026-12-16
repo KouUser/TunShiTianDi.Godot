@@ -41,12 +41,13 @@ func _run_in_tree() -> void:
 	_ok(app.audio_player != null, "audioPlayer (GameAudio, add_child 树外)")
 	_ok(app.ui_scene is UiScene and app.world_scene is WorldScene, "主场景挂载世界和界面")
 	_ok(app.state == null, "Awake 不建 state（C# 一致）")
-	_ok(app.mode == ScreenMode.TITLE, "mode 默认 Title（C# enum 0，全局 ScreenMode 常量表）")
+	_ok(app.mode == ScreenMode.MENU and app.records_active and app.menu is RecordPanel
+			and app.menu.entries[0].menu_label == "新的游戏", "启动直接显示新游戏和读取存档")
 	_ok(app.active_slot == 1 and app.speaker_id == -1, "activeSlot=1 / speakerId=-1 初值")
 
 	# ── RT 波面代表字段缺省（须在任何流程触发前验）──
 	_ok(not app.transition_scene.is_presenting() and app.visual_stages == null and app.visual_completed == null
-			and not app.records_active and app.active_slot == 1
+			and app.records_active and app.active_slot == 1
 			and app.field_item_command == 3 and app.ending_stage_index == -1,
 			"波面代表字段缺省（frozenTextFrame/visualStages/visualCompleted(RTF1=null)/-1/Items=3/StageIndex=-1）")
 	_ok(app.bohai_bridge_phase == 0 and app.field_talk_pending == 0 and app.flood_frames == 0
@@ -69,6 +70,7 @@ func _run_in_tree() -> void:
 		_ok(GameLuoGate.sample_field_buttons(app) == 0, action + " 松开")
 
 	# 标题、待机旁白和武将介绍都只应绘制一次。背景层不参与这些画面。
+	GameOpening.validation_restart_original_title(app, true)
 	for frame in [300, 2970, 4590, 10620]:
 		app.title_clock.frame = frame
 		app.render_frame()

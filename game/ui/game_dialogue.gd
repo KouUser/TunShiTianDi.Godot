@@ -190,7 +190,7 @@ static func pump_actions(app) -> void:
 		var kind: int = action.kind
 		if kind == CampaignActionKind.SHOW_DIALOGUE:
 			if action.text != null:
-				say(app, action.text, -1, pump)
+				say(app, action.text, action.dialogue_speaker_id, pump)
 			else:
 				show_rom_dialogue_using_wait(app, action.id,
 					action.value if action.value > 0 else night_dialogue_wait(action.id), action.dialogue_speaker_id)

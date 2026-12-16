@@ -20,16 +20,28 @@ var section: HudSection
 var _time := 0.0
 var _previous := {}
 var _windows := {}
-var _window_layers: Array = []
-var _sections: Array[HudSection] = []
+var _window_layers: Array[WindowLayer] = []
+var _window_count := 0
+var _fading := false
+var _sections: Dictionary[StringName, HudSection] = {}
+var _used: Array[HudSection] = []
+var _last_used: Array[HudSection] = []
 var _regions: Dictionary = {}
 var _order := 0
+
+
+## 同一窗口中的文字、图像和边框共用一份淡入进度。
+class WindowLayer extends RefCounted:
+	var bounds: Rect2i
+	var content: Rect2i
+	var layer: String
+	var opacity: float
 
 
 func _ready() -> void:
 	for page in get_children():
 		if page is HudSection:
-			_sections.append(page)
+			_sections[page.name] = page
 			page.hide()
 	if get_tree().current_scene == self:
 		(get_node(preview_page) as HudSection).preview()
@@ -51,23 +63,35 @@ func begin(width: int, page: StringName, battle: BattleScene = null) -> void:
 	if battle != null:
 		battle.begin(position, ratio, width)
 	_time = Time.get_ticks_msec() / 1000.0
+	var spare := _previous
 	_previous = _windows
-	_windows = {}
-	_window_layers.clear()
+	_windows = spare
+	_windows.clear()
+	_window_count = 0
+	_fading = false
 	_order = 0
 	draw_layer = "Menu"
-	for item in _sections:
-		item.begin(ratio)
 	use_section(page)
 
 
 func use_section(page: StringName) -> void:
-	section = get_node(NodePath(page)) as HudSection
+	section = _sections[page]
+	# 同一帧可能从菜单切到对话框再切回来，不能重置已经使用的控件。
+	if section not in _used:
+		_used.append(section)
+		section.begin(ratio)
 
 
 func finish() -> void:
-	for item in _sections:
+	for item in _last_used:
+		if item not in _used:
+			item.hide()
+	for item in _used:
 		item.finish()
+	var spare := _last_used
+	_last_used = _used
+	_used = spare
+	_used.clear()
 	if battle_scene != null:
 		battle_scene.finish()
 
@@ -83,8 +107,16 @@ func clear(_ink: Color) -> void:
 
 
 func _register_window(bounds: Rect2i) -> void:
-	_window_layers.append([bounds, draw_layer])
+	if _window_count == _window_layers.size():
+		_window_layers.append(WindowLayer.new())
+	var window := _window_layers[_window_count]
+	_window_count += 1
 	_windows[bounds] = _previous.get(bounds, _time)
+	window.bounds = bounds
+	window.content = bounds.grow_side(SIDE_TOP, 4)
+	window.layer = draw_layer
+	window.opacity = _opacity(bounds)
+	_fading = _fading or window.opacity < 1.0
 
 
 func last_window_appearance(window: Rect2i) -> float:
@@ -98,11 +130,12 @@ func _opacity(bounds: Rect2i) -> float:
 
 
 func _tint(color: Color, box: Rect2i) -> Color:
-	for i in range(_window_layers.size() - 1, -1, -1):
-		var info: Array = _window_layers[i]
-		var bounds: Rect2i = info[0]
-		if info[1] == draw_layer and bounds.grow_side(SIDE_TOP, 4).encloses(box):
-			color.a8 = roundi(color.a8 * _opacity(bounds))
+	if not _fading:
+		return color
+	for i in range(_window_count - 1, -1, -1):
+		var window := _window_layers[i]
+		if window.layer == draw_layer and window.content.encloses(box):
+			color.a8 = roundi(color.a8 * window.opacity)
 			break
 	return color
 
@@ -112,8 +145,8 @@ func window_backdrop(x: int, y: int, width: int, height: int, surface = null) ->
 	var rect := Rect2i(x + center_offset_x, y, width, height)
 	_register_window(rect)
 	fill(x, y, width, height, ink)
-	for i in _window_layers.size() - 1:
-		var overlap := rect.intersection(_window_layers[i][0])
+	for i in _window_count - 1:
+		var overlap := rect.intersection(_window_layers[i].bounds)
 		if overlap.has_area():
 			section.bind_fill(overlap, Color8(ink.r8, ink.g8, ink.b8), next_order())
 

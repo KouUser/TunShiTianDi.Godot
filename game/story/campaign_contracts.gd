@@ -83,9 +83,26 @@ class CampaignFlags extends RefCounted:
 	const TAO_QIAN_SUCCESSION: int = 0xA279
 	const XUZHOU_ENVOY_PRESENTED: int = 0xA300
 	const YUAN_SHU_COMMISSION: int = 0xA569
+	# 南阳四次拒绝求饶后写入的武将状态 $631B = 00。放走或未拦截时没有这个标记。
+	const YUAN_SHU_EXECUTED: int = 0x631B00
+	# 兵变后刘备引见关索，必须区分实际写入的 $63A4 和武将表缺省的 80。
+	const GUAN_SUO_INTRODUCED: int = 0x63A480
 	const KONG_MING_FIRST_VISIT: int = 0xAABB
 	const KONG_MING_SECOND_VISIT: int = 0xAAD7
 	const KONG_MING_JOINED: int = 0xAA39
+	# 独立于原版的城内对话位、隐藏物品表和武将掉落。
+	const DUNJIA_CLUE: int = 0x50000
+	const DUNJIA_FOUND: int = 0x50001
+	const FAQIU_SEAL_FOUND: int = 0x50002
+	# 关羽寻医独立于长沙府的对话位，收齐盟书重置城内对白时也要保留。
+	const GUAN_YU_SEEKS_DOCTOR := 0x50003
+	const HUA_TUO_CLUE := 0x50004
+	const HUA_TUO_LOST_BAG := 0x50005
+	const HUA_TUO_BAG_FOUND := 0x50006
+	const HUA_TUO_INVITED := 0x50007
+	const GUAN_YU_HEALED := 0x50008
+	const IMPERIAL_SEAL_RECEIVED := 0x50009
+	const TAVERN_FAN_RECEIVED := 0x5000A
 
 	static func place_changed(place: int) -> int:
 		return 0x6700 + (place & 127)

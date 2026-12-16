@@ -17,6 +17,23 @@ const CONFIRMATION_FRAMES := 10
 const CONFIRMATION_EFFECT := 0x0A
 
 
+## 只在同一段对白还有下一页时计时。翻页后重新计时，松开立即取消。
+class PageHold:
+	const INTERVAL := 0.35
+	const BUTTON_A := 0x80
+	var elapsed := 0.0
+
+	func repeat_button(delta: float, held: int) -> int:
+		if (held & BUTTON_A) == 0:
+			elapsed = 0.0
+			return 0
+		elapsed += clampf(delta, 0.0, 0.25)
+		if elapsed < INTERVAL:
+			return 0
+		elapsed = 0.0
+		return BUTTON_A
+
+
 static func accepts(wait: int, last_page: bool, held: int, fresh: int) -> bool:
 	if wait == DialogueWait.LEGACY:
 		return (held & AB_MASK) != 0

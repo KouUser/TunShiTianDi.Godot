@@ -31,8 +31,8 @@ static func show_source_aftermath_message(app, text: String, completed: Callable
 		completed.call()
 	var layout = null
 	if dialogue_id in [0x3D, 0x3E]:
-		# 两类战果统一为三行，保留原来的逐字显示和自动结束时机。
-		layout = FieldTextLayout.new(text, [])
+		# 战果和掉落来自同一场结算，分页由战斗窗口统一处理。
+		layout = FieldTextLayout.from_revised(text, false)
 	elif dialogue_id >= 0:
 		layout = app.database.reference_field_layout(dialogue_id, text)
 	if layout != null:
@@ -156,7 +156,8 @@ static func set_released_surrender_state(app) -> void:
 
 
 static func receive_surrender_candidate(app) -> void:
-	var advanced: Array = SurrenderRules.advance_response(app.state.random_seed)
+	var seal: bool = app.battle_id == -1 and OfficerLoot.has_imperial_seal(app.battle.units(0))
+	var advanced: Array = SurrenderRules.advance_response(app.state.random_seed, seal)
 	app.surrender_demand = int(advanced[0])
 	app.state.random_seed = int(advanced[1])
 	if app.surrender_demand == SurrenderRules.SurrenderDemand.REFUSES:
@@ -351,7 +352,8 @@ static func update_battle_surrender(app, delta_time: float) -> bool:
 				app.audio_player.effect(DialogueWaitRulesScript.CONFIRMATION_EFFECT)
 			app.battle_controller.continue_message()
 			return true
-		app.battle_controller.tick_with_source_buttons(delta_time, -1, false, false, false, 0)
+		app.battle_controller.tick_with_source_buttons(delta_time, -1, false, false, false, 0,
+				app.held_dialogue_buttons if instant else 0)
 		var presentation = app.battle_controller.presentation
 		if app.source_aftermath_message and app.battle_controller.has_more_message_pages \
 				and presentation.message != "" \

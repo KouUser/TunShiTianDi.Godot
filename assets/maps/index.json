@@ -1243,6 +1243,114 @@
 			"y": 15
 		}
 	],
+	"74": [
+		{
+			"height": 75,
+			"image": "2_caves/074_yuan_shu_128_270.png",
+			"offset": 227357,
+			"width": 32,
+			"x": 128,
+			"y": 270
+		}
+	],
+	"75": [
+		{
+			"height": 120,
+			"image": "0_world/075_rift_000_000.png",
+			"offset": 229757,
+			"width": 128,
+			"x": 0,
+			"y": 0
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_128_000.png",
+			"offset": 245117,
+			"width": 128,
+			"x": 128,
+			"y": 0
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_256_000.png",
+			"offset": 260477,
+			"width": 128,
+			"x": 256,
+			"y": 0
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_384_000.png",
+			"offset": 275837,
+			"width": 128,
+			"x": 384,
+			"y": 0
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_000_120.png",
+			"offset": 291197,
+			"width": 128,
+			"x": 0,
+			"y": 120
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_128_120.png",
+			"offset": 306557,
+			"width": 128,
+			"x": 128,
+			"y": 120
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_256_120.png",
+			"offset": 321917,
+			"width": 128,
+			"x": 256,
+			"y": 120
+		},
+		{
+			"height": 120,
+			"image": "0_world/075_rift_384_120.png",
+			"offset": 337277,
+			"width": 128,
+			"x": 384,
+			"y": 120
+		},
+		{
+			"height": 105,
+			"image": "0_world/075_rift_000_240.png",
+			"offset": 352637,
+			"width": 128,
+			"x": 0,
+			"y": 240
+		},
+		{
+			"height": 105,
+			"image": "0_world/075_rift_128_240.png",
+			"offset": 366077,
+			"width": 128,
+			"x": 128,
+			"y": 240
+		},
+		{
+			"height": 105,
+			"image": "0_world/075_rift_256_240.png",
+			"offset": 379517,
+			"width": 128,
+			"x": 256,
+			"y": 240
+		},
+		{
+			"height": 105,
+			"image": "0_world/075_rift_384_240.png",
+			"offset": 392957,
+			"width": 128,
+			"x": 384,
+			"y": 240
+		}
+	],
 	"76": [
 		{
 			"height": 15,

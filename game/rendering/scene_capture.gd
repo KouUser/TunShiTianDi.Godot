@@ -87,8 +87,17 @@ func render_world(app: GameApplication, include_party: bool) -> void:
 
 func render_actors(app: GameApplication) -> void:
 	var poses := []
+	var pad := GameDisplay.art_padding(width, ratio)
+	var projection := HdProjection.new()
+	var field := app.world_scene.hd_field
+	var origin := HdProjection.camera_origin(Vector2(app.visual_x, app.visual_y), width, pad, StitchedMap.DETAIL)
+	var ink: ShaderMaterial
+	if field != null and app.world_scene.backdrop != null:
+		projection.configure(app.state.place, app.navigation.category(app.state.place), Vector2i(width, 240) + pad * 2)
+		origin.y -= projection.lift
+		ink = field.actor_snapshot(app.state.place, projection, origin, app.clock)
 	app.world_view.collect_actors(width, app.state, app.visual_x, app.visual_y,
-			clampf(app.movement, 0.0, 1.0) if app.moving else 1.0, poses, ratio)
+			clampf(app.movement, 0.0, 1.0) if app.moving else 1.0, poses, ratio, projection)
 	var root := Node2D.new()
 	root.name = "Actors"
 	viewport.add_child(root)
@@ -97,8 +106,14 @@ func render_actors(app: GameApplication) -> void:
 		var actor := WorldScene.ACTOR_SCENE.instantiate() as FieldActor
 		root.add_child(actor)
 		var id := clampi(pose.id, 0, BattleCharacterArt.CHARACTER_COUNT - 1)
+		actor.field_material = ink if not pose.bed else null
 		actor.set_world_actor(app.art.characters.entries[id], pose)
-		actor.position = Vector2(pose.x + 8, pose.y + 8)
+		if projection.extent == Vector2.ZERO:
+			actor.position = Vector2(pose.x + 8, pose.y + 8)
+		else:
+			var point: Vector2 = pose.world_position.snappedf(1.0 / StitchedMap.DETAIL)
+			projection.pose(actor, point + Vector2(8, 8), origin, root.scale.x)
+			actor.position -= origin + Vector2(pad)
 
 
 ## 野战淡入只用两军读数，剧情与通用快照仍保留完整窗口。

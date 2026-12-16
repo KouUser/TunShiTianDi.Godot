@@ -465,7 +465,8 @@ func check_west_bed() -> void:
 	if field != null and "projection" in field and app.world_scene.backdrop != null:
 		var origin: Vector2 = app.world_scene.camera.position
 		var point: Vector2 = field.projection.ground(pillow - origin)
-		pillow = origin + point.snappedf(1.0 / StitchedMap.DETAIL)
+		var output_scale: float = app.world_scene.scale.x
+		pillow = origin + (point * output_scale).round() / output_scale
 	var covered := false
 	for actor: FieldActor in app.world_scene.actor_pool:
 		if actor.visible and actor.position == pillow:

@@ -31,15 +31,21 @@ func _capture(tag: String) -> Image:
 	return image
 
 
-func _check_dots(frame: Image, label: Label) -> void:
+func _check_dots(frame: Image, filtered: Image, label: Label) -> void:
 	var dot := roundi(app.world_scene.scale.x)
+	check(frame.get_size() == filtered.get_size(), "CRT keeps viewport size")
 	check(label.scale.is_equal_approx(app.world_scene.scale), "text and world scale")
 	var point := Vector2i(label.global_position.round())
+	if root.snap_2d_transforms_to_pixel:
+		# 触屏 1080p 下菜单原点和文字都可能落在半像素上。渲染时父子变换分别取整。
+		point = Vector2i(label.get_parent().global_position.round() + label.position.round())
 	var grid := label.get_theme_font_size(&"font_size")
 	var font := label.get_theme_font(&"font")
 	var width := roundi(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x)
 	var colors := {}
 	var mixed := 0
+	var changed := 0
+	var shifted := 0
 	for y in grid:
 		for x in width:
 			var at := point + Vector2i(x, y) * dot
@@ -47,17 +53,34 @@ func _check_dots(frame: Image, label: Label) -> void:
 			colors[color] = true
 			for j in dot:
 				for i in dot:
-					if frame.get_pixelv(at + Vector2i(i, j)) != color:
+					var pixel := at + Vector2i(i, j)
+					if frame.get_pixelv(pixel) != color:
 						mixed += 1
+					# CRT 使同一点阵格内的亮度有变化，但每个像素仍应属于原来的笔画或底色。
+					var after := filtered.get_pixelv(pixel)
+					if (after.get_luminance() > 0.5) != (color.get_luminance() > 0.5):
+						shifted += 1
+					if color.get_luminance() > 0.5 and after.get_luminance() < 0.95:
+						changed += 1
 	print("grid ", frame.get_size(), " dot=", dot, " cells=", width * grid,
 			" colors=", colors.size(), " mixed=", mixed)
 	check(colors.size() == 2 and mixed == 0, "opaque text, nearest sampling")
+	check(changed > 0 and shifted == 0, "CRT scanlines visible without moving text pixels")
+
+
+func _open_display() -> void:
+	app.show_field_command_menu(GameMenus.FieldCommand.SETTINGS)
+	GameMenus.show_field_settings(app)
+	var menu: MenuPanel = app.menu
+	menu.selection = menu.entries.find_custom(func(item): return item.menu_label == "画面设置")
+	check(menu.selection >= 0, "display submenu present")
+	if menu.selection >= 0:
+		menu.entries[menu.selection].selected.call()
 
 
 func _font_option(enabled: bool) -> void:
-	app.show_field_command_menu(GameMenus.FieldCommand.SETTINGS)
-	GameMenus.show_field_settings(app)
-	var row: int = app.menu.entries.find_custom(func(item): return item is GameMenus.FieldSetting and item.caption == "像素字体")
+	_open_display()
+	var row: int = app.menu.entries.find_custom(func(item): return item is FieldSettings.Option and item.caption == "像素字体")
 	check(row >= 0, "pixel font option present")
 	if row < 0:
 		return
@@ -81,7 +104,9 @@ func _run() -> void:
 	GameplaySettings.settings_path = output.path_join("settings.json")
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	check(GameplaySettings.pixel_font(), "pixel font is the default")
-	GameplaySettings.settings.pixel_font = false
+	# 调整字体会重读独立配置，不能沿用上次截图时留下的滤镜开关。
+	GameplaySettings.set_crt_filter(false)
+	GameplaySettings.set_pixel_font(false)
 	app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -96,15 +121,26 @@ func _run() -> void:
 			await process_frame
 		check(root.size == size, "window size " + str(size))
 		var prefix := str(size.x) + "-"
-		app.show_field_command_menu(GameMenus.FieldCommand.SETTINGS)
-		GameMenus.show_field_settings(app)
+		_open_display()
 		await _capture(prefix + "normal")
 		_font_option(true)
+		var crt_row: int = app.menu.entries.find_custom(func(item):
+			return item is FieldSettings.Option and item.caption == "CRT滤镜")
+		check(crt_row >= 0, "CRT menu")
+		if crt_row < 0:
+			quit(1)
+			return
+		var crt: FieldSettings.Option = app.menu.entries[crt_row]
 		var shot := await _capture(prefix + "settings")
+		check(not app.crt_layer.visible and crt.value_text == "关闭", "unfiltered image")
+		crt.adjust(1)
+		var filtered := await _capture(prefix + "settings-crt")
+		check(app.crt_layer.visible and crt.value_text == "开启", "filtered image")
+		crt.adjust(-1)
 		var label := _label(app.ui_scene, "像素字体")
 		check(label != null, "pixel font menu")
 		if label != null:
-			_check_dots(shot, label)
+			_check_dots(shot, filtered, label)
 		GameMenus.show_commands(app)
 		await _capture(prefix + "menu")
 		app.return_to_world()

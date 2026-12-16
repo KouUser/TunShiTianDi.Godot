@@ -3,7 +3,7 @@ class_name LevelUpSequence
 
 const RandomRulesScript := preload("res://game/state/random_rules.gd")
 
-enum LevelUpStepKind { HELD_AB_WAIT = 0, MUSIC = 1, MESSAGE = 2, COMPLETE = 3 }
+enum LevelUpStepKind { HELD_AB_WAIT = 0, MUSIC = 1, MESSAGE = 2, COMPLETE = 3, LEVEL_END = 4 }
 
 
 class LevelUpStep extends RefCounted:
@@ -57,10 +57,13 @@ func step(kind: int, pc: int, dialogue: int = -1, actor: int = -1, amount = null
 	return step
 
 
-func next():
+## 汇总本级时停在下次升级判定之前，避免提前改变下一等级的数值和乱数。
+func next(stop_at_level_end := false):
 	while true:
 		match stage:
 			0:
+				if stop_at_level_end:
+					return step(LevelUpStepKind.LEVEL_END, 0xB5BE)
 				if not LevelUpRules.can_advance(state.level, state.experience):
 					finished = true
 					return step(LevelUpStepKind.COMPLETE, 0xB5BE)

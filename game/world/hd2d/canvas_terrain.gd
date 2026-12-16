@@ -6,6 +6,12 @@ const FOCUS := preload("res://game/world/hd2d/canvas_focus.tres")
 const ATLAS := preload("res://assets/tilesets/scenery_cutouts.png")
 const DETAIL := StitchedMap.DETAIL
 const TILE := 16
+const LENS_SHADER := preload("res://game/world/hd2d/canvas_projection.gdshader")
+const ACTOR_SHADER := preload("res://game/world/hd2d/canvas_actor.gdshader")
+var surface_material := ShaderMaterial.new()
+var actor_material := ShaderMaterial.new()
+var _projection_key := Vector4i.ZERO
+var _last_lens := Vector4.ZERO
 static var _cutouts: Image
 static var _masks: Dictionary[Vector2i, Image] = {}
 
@@ -27,6 +33,8 @@ var _stamp := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 
 
 func _ready() -> void:
+	surface_material.shader = LENS_SHADER
+	actor_material.shader = ACTOR_SHADER
 	lit_surface.texture = light_map.get_texture()
 	lit_surface.scale = Vector2.ONE * DETAIL
 
@@ -38,6 +46,24 @@ func size_ground(dimensions: Vector2i, moving_camera: bool) -> void:
 		pixels += Vector2i.ONE
 	light_map.size = pixels
 	ground.size = Vector2(pixels)
+
+
+## 光照图保留原分辨率。只给地图的底图、角色和脚影绑定同一套投影参数。
+func prepare_lens(projection: HdProjection, place: int, category: int,
+		focus: ShaderMaterial, particles: ShaderMaterial) -> void:
+	var key := Vector4i(place, category, int(projection.extent.x), int(projection.extent.y))
+	if key == _projection_key and _last_lens == projection.lens:
+		return
+	_projection_key = key
+	_last_lens = projection.lens
+	var rows := 4 if category == 5 else (1 if category == 2 or place == 17 else 2)
+	lit_surface.material = null if projection.lens == HdProjection.FLAT else surface_material
+	for material: ShaderMaterial in [surface_material, actor_material, contact_material, petals.material, particles]:
+		projection.apply_to(material)
+	for material: ShaderMaterial in [surface_material, actor_material, contact_material]:
+		material.set_shader_parameter("card_rows", 0 if lit_surface.material == null else rows)
+	petals.material.set_shader_parameter("detail", float(DETAIL))
+	focus.set_shader_parameter("perspective", projection.lens.z / HdProjection.TOWN.z)
 
 
 ## 建筑会跨格延伸。换地点或编辑后一次性生成每格的高度，实际轮廓仍由当帧图块裁切。
@@ -82,7 +108,7 @@ func build_relief(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], base:
 				var dest := (cell - _area.position) * TILE
 				_relief.blit_rect_mask(_town[cell], _mask(_tiles[cell]), Rect2i(0, 0, TILE, TILE), dest)
 	else:
-		HdTerrain.build(2 if layout.place_id == 17 else layout.category, blocks, _tiles, base, _paint_strip)
+		HdTerrain.build(layout, blocks, _tiles, base, _paint_strip)
 		if layout.category == 2 or layout.place_id == 17:
 			# 与火光共用缓存坐标。只让盆沿和铁架投影，火星和两脚之间仍透光。
 			for page in layout.pages:
@@ -97,6 +123,8 @@ func build_relief(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], base:
 		_height_map = ImageTexture.create_from_image(_relief)
 		material.set_shader_parameter("relief", _height_map)
 		focus.set_shader_parameter("relief", _height_map)
+		surface_material.set_shader_parameter("relief", _height_map)
+		actor_material.set_shader_parameter("relief", _height_map)
 		contact_material.set_shader_parameter("relief", _height_map)
 		contact_material.set_shader_parameter("detail", float(DETAIL))
 		contact_material.set_shader_parameter("clip_to_ground", true)
@@ -110,20 +138,24 @@ func _mask(uv: Vector2i) -> Image:
 	return _masks[uv]
 
 
-func _paint_strip(kind: int, bounds: Rect2, north: float, south: float, bake_town := false) -> void:
+func _paint_strip(kind: int, bounds: Rect2, north: float, south: float,
+		foot_y := -1.0, bake_town := false) -> void:
 	var start := Vector2i((bounds.position * TILE).round()) + _base * TILE
 	var end := Vector2i((bounds.end * TILE).round()) + _base * TILE
 	var part := Rect2i(start, end - start)
 	if not part.has_area():
 		return
-	# R 保存表面类型，GB 是条带起始高度和斜率，A 是条带起点在格内的行号。
+	# R 保存表面类型，GB 是条带起始高度和斜率。
 	var slope := (south - north) / bounds.size.y
 	var first := Vector2i((Vector2(part.position) / TILE).floor())
 	var last := Vector2i((Vector2(part.end) / TILE).ceil())
 	for y in range(first.y, last.y):
 		var row := maxi(y * TILE, start.y)
 		var height := north + float(row - start.y) * slope / TILE
-		var ink := Color(kind / 255.0, height * 0.25, 0.5 + slope / 8.0, (row - y * TILE + 1) / 255.0)
+		# A 减一后，低四位是条带起点，高四位是从格顶到立面底部的格数。零仍为空地。
+		var rows := roundi(foot_y + _base.y - y) if foot_y >= 0.0 else 0
+		var stamp := (rows << 4) + row - y * TILE + 1
+		var ink := Color(kind / 255.0, height * 0.25, 0.5 + slope / 8.0, stamp / 255.0)
 		if not bake_town:
 			_stamp.fill(ink)
 		for x in range(first.x, last.x):
@@ -151,9 +183,22 @@ func scatter(points: PackedVector2Array) -> void:
 	petals.multimesh = batch
 
 
+func bind_actors(ink: ShaderMaterial, origin: Vector2, base: Vector2, clock: float) -> void:
+	ink.set_shader_parameter("ground_origin", origin - Vector2(_area.position * TILE))
+	ink.set_shader_parameter("scene_origin", origin - base * TILE)
+	ink.set_shader_parameter("seconds", clock)
+	ink.set_shader_parameter("outline", GameplaySettings.actor_outline())
+
+
 func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: float) -> void:
-	lit_surface.position = (origin.floor() - origin) * DETAIL
-	contact_material.set_shader_parameter("ground_origin", origin - Vector2(_area.position * TILE))
+	var sample_origin := origin - Vector2(_area.position * TILE)
+	contact_material.set_shader_parameter("ground_origin", sample_origin)
+	if lit_surface.material != null:
+		lit_surface.position = Vector2.ZERO
+		surface_material.set_shader_parameter("ground_origin", sample_origin)
+		bind_actors(actor_material, origin, base, clock)
+	else:
+		lit_surface.position = (origin.floor() - origin) * DETAIL
 	var root: Node2D = $Actors
 	root.scale = Vector2.ONE * DETAIL
 	root.position = -origin * DETAIL
@@ -164,20 +209,20 @@ func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: f
 	var count := 0
 	for actor in actors:
 		if actor.visible and actor.casts_ground_shadow:
-			contact(count, actor.position - origin + Vector2(0, 7.5), false)
+			contact(count, actor.position - origin + HdProjection.FOOT * actor.scale.y, false, actor.scale.y)
 			count += 1
 	hide_unused(count)
 
 
-func contact(index: int, point: Vector2, fallen: bool) -> void:
+func contact(index: int, point: Vector2, fallen: bool, factor := 1.0) -> void:
 	if index == _shadows.size():
 		var shadow := contact_template.duplicate() as ColorRect
 		shadow.material = contact_material
 		add_child(shadow)
 		_shadows.append(shadow)
 	var node := _shadows[index]
-	node.size = (Vector2(26, 8) if fallen else Vector2(22, 10)) * DETAIL
-	node.position = ((point + Vector2(2.5, 0)) * DETAIL - node.size * 0.5).round()
+	node.size = (Vector2(26, 8) if fallen else Vector2(22, 10)) * DETAIL * factor
+	node.position = ((point + Vector2(2.5 * factor, 0)) * DETAIL - node.size * 0.5).round()
 	node.show()
 
 

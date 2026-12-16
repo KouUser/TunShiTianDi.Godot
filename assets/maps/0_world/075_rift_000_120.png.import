@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1qhyc302pjdr"
-path="res://.godot/imported/transparent.png-d71c14e8ea1d98f7348d2b72daa725c0.ctex"
+uid="uid://d3snrvsn74ru"
+path="res://.godot/imported/075_rift_000_120.png-b5bb777bd8ccb0640099d1771a146f78.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/launcher/transparent.png"
-dest_files=["res://.godot/imported/transparent.png-d71c14e8ea1d98f7348d2b72daa725c0.ctex"]
+source_file="res://assets/maps/0_world/075_rift_000_120.png"
+dest_files=["res://.godot/imported/075_rift_000_120.png-b5bb777bd8ccb0640099d1771a146f78.ctex"]
 
 [params]
 

@@ -11,9 +11,11 @@ const CRITICAL_SPEAR_CHANCE := 16 # 颜良的会心枪占 16/256，独立于其�
 const YELLOW_TURBAN_SHIELD_CHANCE := 48
 const PILL_FIRST_CHAPTER := 4
 const PILL_CHANCE := 8
-# 命中区间扩大到 6 倍，取值范围扩大到 5 倍，精确保留 20% 的相对加成。
-const SEAL_WEIGHT := 6
-const SEAL_RANGE := 5
+# 32000 同时整除为 256 份和 1000 份，可精确合并装备与饰品的概率。
+const SEAL_RANGE := 32000
+const SEAL_BONUS_PER_MILLE := 200
+const SEAL_PER_POINT := SEAL_RANGE / 256
+const SEAL_PER_MILLE := SEAL_RANGE / 1000
 # 每个 1/256 可均分给 1～5 名武将，再均分给每人 1～4 个装备部位，且能精确换算到千分率。
 const PARTS_PER_POINT := 18000
 const PARTS_PER_MILLE := PARTS_PER_POINT * 256 / 1000
@@ -64,11 +66,17 @@ static func veteran_weight(chapter: int, unit, party_level: int) -> int:
 	return mini(4, parts + maxi(0, party_level - start))
 
 
-static func accessory_rate(chapter: int, item: int) -> int:
+static func accessory_rate(chapter: int, item: int, boosted := false) -> int:
 	var rate: int = ACCESSORY_RATES.get(item, 0)
-	if item == OfficerLoot.TAIPING_ART or item == OfficerLoot.BENHU_TALLY:
-		return rate
-	return roundi(rate * ACCESSORY_PERCENT[clampi(chapter, 1, 8)] / 100.0)
+	if item != OfficerLoot.TAIPING_ART and item != OfficerLoot.BENHU_TALLY:
+		rate = roundi(rate * ACCESSORY_PERCENT[clampi(chapter, 1, 8)] / 100.0)
+	return mini(1000, rate + SEAL_BONUS_PER_MILLE) if boosted and rate > 0 else rate
+
+
+static func _seal_points(points: int) -> int:
+	if points <= 0:
+		return 0
+	return mini(SEAL_RANGE, points * SEAL_PER_POINT + SEAL_BONUS_PER_MILLE * SEAL_PER_MILLE)
 
 
 static func _has_faqiu_seal(engine) -> bool:
@@ -103,11 +111,15 @@ static func _reserve_chance(reserved: Dictionary, unit, points: int, choices: in
 		reserved[unit] = reserved.get(unit, 0) + points * PARTS_PER_POINT / choices
 
 
+static func _slot_points(chapter: int, unit, slot: int, base: int) -> int:
+	return base * weapon_weight(chapter, unit) / 4 if slot == OfficerInventory.WORN else base
+
+
 # 先等概率选持有者和部位，再按该部位的实际掉率判定。饰品互斥需要计入所有候选人的份额。
 static func _equipment_drop(engine, candidates: Dictionary, base: int, roll: int,
-		weight: int, reserved: Dictionary) -> Array:
+		reserved: Dictionary) -> Array:
 	var selected = null
-	if not candidates.is_empty() and roll >= 0 and roll < base * weight:
+	if not candidates.is_empty() and roll >= 0 and roll < base:
 		selected = candidates.keys()[engine.next(candidates.size())]
 	var result := [0, null]
 	for unit in candidates:
@@ -117,41 +129,89 @@ static func _equipment_drop(engine, candidates: Dictionary, base: int, roll: int
 		var pick: int = engine.next(slots.size()) if unit == selected else -1
 		var points := 0
 		for i in slots.size():
-			var rate := base
-			if slots[i] == OfficerInventory.WORN:
-				rate = base * weapon_weight(engine.chapter, unit) / 4
+			var rate := _slot_points(engine.chapter, unit, slots[i], base)
 			points += rate
-			if i == pick and roll < rate * weight:
+			if i == pick and roll < rate:
 				result = [unit.entry_id(slots[i]), unit]
 		_reserve_chance(reserved, unit, points, candidates.size() * slots.size())
 	return result
 
 
+static func _pick_equipment(engine, pool: Array, candidates: Dictionary, base: int) -> void:
+	if candidates.is_empty():
+		return
+	var unit = candidates.keys()[engine.next(candidates.size())]
+	var slots: Array = candidates[unit]
+	var slot: int = slots[engine.next(slots.size())]
+	pool.append([unit.entry_id(slot), unit, _slot_points(engine.chapter, unit, slot, base)])
+
+
+## 佩印时只给实际存在的类别分配区间，先选持有者和部位，再给折减后的概率加 20 个百分点。
+## 同一人最多一件，先留足他的饰品概率。主掉落合计超出一件时，先缩减普通装备，再缩减智复丹。
+static func _roll_with_seal(engine, roll: int, gear: Dictionary, trophies: Dictionary,
+		pill_owner, spear_owner, shield_owner, reserved: Dictionary) -> Array:
+	var pool := []
+	_pick_equipment(engine, pool, trophies, TROPHY_POINTS[clampi(engine.chapter, 1, 8)])
+	if spear_owner != null:
+		pool.append([spear_owner.weapon, spear_owner, CRITICAL_SPEAR_CHANCE])
+	if shield_owner != null:
+		pool.append([shield_owner.shield, shield_owner, YELLOW_TURBAN_SHIELD_CHANCE])
+	if pill_owner != null:
+		pool.append([SupplementalItems.TACTICS_PILL, pill_owner, PILL_CHANCE])
+	_pick_equipment(engine, pool, gear, OfficerLoot.DROP_THRESHOLD)
+	var result := [0, null]
+	var start := 0
+	for drop in pool:
+		var owner = drop[1]
+		var points := mini(_seal_points(drop[2]), SEAL_RANGE - start)
+		if owner.accessory != 0:
+			var accessory := accessory_rate(engine.chapter, owner.accessory, true) * SEAL_PER_MILLE
+			var used: int = reserved.get(owner, 0) * SEAL_PER_POINT / PARTS_PER_POINT
+			points = mini(points, SEAL_RANGE - accessory - used)
+			_reserve_chance(reserved, owner, points, SEAL_PER_POINT)
+		if roll >= start and roll < start + points:
+			result = [drop[0], owner]
+		# 即使已抽中，也要记录后续候选人各自的份额，供饰品互斥结算使用。
+		start += points
+	return result
+
+
+## 只有胜场可掉落。野战不一定有战役编号，落凤坡的装备仅用于出战。
+static func _can_drop(engine) -> bool:
+	return engine.outcome == BattleTypes.BattleOutcome.VICTORY \
+			and engine.get(&"fixed_battle_id") != LuofengBattle.BATTLE_ID
+
+
 static func roll_accessories(engine, main_owner = null, reserved: Dictionary = {}) -> Array:
 	var rewards := []
-	if engine.outcome != BattleTypes.BattleOutcome.VICTORY:
+	if not _can_drop(engine):
 		return rewards
 	var boosted := _has_faqiu_seal(engine)
-	var total := 1000 * (SEAL_RANGE if boosted else 1)
-	var weight := SEAL_WEIGHT if boosted else 1
 	var battle_id: int = engine.fixed_battle_id if engine.is_fixed_battle else -1
 	for index in engine.enemies.size():
 		var unit = engine.enemies[index]
 		var item: int = unit.accessory
 		if item == 0 or item != OfficerLoot.enemy_accessory(unit.id, battle_id) or unit.has_fled:
 			continue
-		if unit == main_owner or (not unit.can_reappear_in_field and OfficerLoot.boss_weapon(battle_id, unit.id) != 0):
+		if unit == main_owner:
+			continue
+		if battle_id == OfficerLoot.HAN_XUAN_SIEGE and unit.id == 0x40 and item == OfficerLoot.TIGER_TALLY:
+			# 攻城时击溃或制伏韩玄都必得虎符，不受发丘印和章节折减影响。
+			if not engine.can_command_officer(1, index):
+				rewards.append([item, unit])
+			continue
+		if not unit.can_reappear_in_field and OfficerLoot.boss_weapon(battle_id, unit.id) != 0:
 			continue
 		if item == OfficerLoot.JADE_GUI and OfficerLoot.JADE_GARRISONS.get(battle_id) != unit.id:
 			continue
 		# 张角首战和复战都只交出太平要术，用计策制伏他也可以取得。
 		if unit.is_alive and (item != OfficerLoot.TAIPING_ART or engine.can_command_officer(1, index)):
 			continue
-		var chance := accessory_rate(engine.chapter, item) * weight
-		var available := total
+		var chance := accessory_rate(engine.chapter, item, boosted)
+		var available := 1000
 		if reserved.has(unit):
 			# 只在本人未出其他物品时抽饰品，补回互斥占用的概率。
-			available = total * PARTS_PER_MILLE - reserved[unit] * weight
+			available = 1000 * PARTS_PER_MILLE - reserved[unit]
 			chance *= PARTS_PER_MILLE
 		if chance >= available or engine.next(available) < chance:
 			rewards.append([item, unit])
@@ -159,13 +219,15 @@ static func roll_accessories(engine, main_owner = null, reserved: Dictionary = {
 
 
 static func roll_officer_loot(engine, reserved: Dictionary = {}) -> Array:
-	if engine.outcome != BattleTypes.BattleOutcome.VICTORY:
+	if not _can_drop(engine):
 		return [0, null]
 	if engine.is_fixed_battle and engine.fixed_battle_id == 0x47:
 		return engine.previous_wave_loot
+	if engine.is_fixed_battle and engine.fixed_battle_id == OfficerLoot.HAN_XUAN_SIEGE:
+		# 本战的单件奖励由饰品结算发放，胜邪剑仍可在野战中取得。
+		return [0, null]
 	var boosted := _has_faqiu_seal(engine)
-	var total := 256 * (SEAL_RANGE if boosted else 1)
-	var weight := SEAL_WEIGHT if boosted else 1
+	var total := SEAL_RANGE if boosted else 256
 	# 可反复遇到的主将只抽一次名器，未命中也不再从普通装备中重抽。
 	if engine.is_fixed_battle and OfficerLoot.BOSS_DROPS.has(engine.fixed_battle_id):
 		for i in engine.enemies.size():
@@ -174,8 +236,10 @@ static func roll_officer_loot(engine, reserved: Dictionary = {}) -> Array:
 			if weapon != 0 and boss.weapon == weapon and not boss.has_fled and not engine.can_command_officer(1, i):
 				if boss.can_reappear_in_field:
 					var points := trophy_points(engine.chapter, boss)
-					_reserve_chance(reserved, boss, points)
-					if engine.next(total) >= points * weight:
+					if boosted:
+						points = _seal_points(points)
+					_reserve_chance(reserved, boss, points, SEAL_PER_POINT if boosted else 1)
+					if engine.next(total) >= points:
 						return [0, null]
 				return [weapon, boss]
 		return [0, null]
@@ -191,10 +255,14 @@ static func roll_officer_loot(engine, reserved: Dictionary = {}) -> Array:
 			return [unit.weapon if weapon else unit.shield, unit]
 	var roll: int = engine.next(total)
 	# 黄巾野外额外留出 48/256 给阵亡杂兵的皮盾，名将和攻城掉率不变。
-	if not engine.is_fixed_battle and engine.chapter == 1 and roll >= total - YELLOW_TURBAN_SHIELD_CHANCE * weight:
+	var shield_owner = null
+	if not engine.is_fixed_battle and engine.chapter == 1 and (boosted or roll >= total - YELLOW_TURBAN_SHIELD_CHANCE):
 		for unit in engine.enemies:
 			if unit.id <= 4 and unit.shield != 0 and not unit.is_alive and not unit.has_fled:
-				return [unit.shield, unit]
+				if not boosted:
+					return [unit.shield, unit]
+				shield_owner = unit
+				break
 	# 同一名武将可能参与多个区间。先按实际候选人数算出各自占用的概率。
 	var gear := {}
 	var trophies := {}
@@ -224,12 +292,14 @@ static func roll_officer_loot(engine, reserved: Dictionary = {}) -> Array:
 				gear[enemy] = [OfficerInventory.WORN]
 		elif not slots.is_empty():
 			gear[enemy] = slots
-	var trophy_start := OfficerLoot.DROP_THRESHOLD * weight
-	var pill_start := trophy_start + TROPHY_RANGE * weight
-	var spear_start := pill_start + PILL_CHANCE * weight
-	var ordinary := _equipment_drop(engine, gear, OfficerLoot.DROP_THRESHOLD, roll, weight, reserved)
+	if boosted:
+		return _roll_with_seal(engine, roll, gear, trophies, pill_owner, spear_owner, shield_owner, reserved)
+	var trophy_start := OfficerLoot.DROP_THRESHOLD
+	var pill_start := trophy_start + TROPHY_RANGE
+	var spear_start := pill_start + PILL_CHANCE
+	var ordinary := _equipment_drop(engine, gear, OfficerLoot.DROP_THRESHOLD, roll, reserved)
 	var named := _equipment_drop(engine, trophies, TROPHY_POINTS[clampi(engine.chapter, 1, 8)],
-			roll - trophy_start, weight, reserved)
+			roll - trophy_start, reserved)
 	if pill_owner != null:
 		_reserve_chance(reserved, pill_owner, PILL_CHANCE)
 	if spear_owner != null:
@@ -237,7 +307,7 @@ static func roll_officer_loot(engine, reserved: Dictionary = {}) -> Array:
 	if roll >= pill_start:
 		if roll < spear_start and pill_owner != null:
 			return [SupplementalItems.TACTICS_PILL, pill_owner]
-		if roll >= spear_start and roll < spear_start + CRITICAL_SPEAR_CHANCE * weight and spear_owner != null:
+		if roll >= spear_start and roll < spear_start + CRITICAL_SPEAR_CHANCE and spear_owner != null:
 			return [spear_owner.weapon, spear_owner]
 		return [0, null]
 	return named if roll >= trophy_start else ordinary
@@ -260,9 +330,9 @@ static func use_loot_book(engine, result, turn, actor, id: int) -> void:
 				continue
 			var damage := SanguowaiTactics.elemental_damage(
 				SanguowaiTactics.rows()[5], actor.intelligence, engine.next(16), 1,
-				engine.effects[turn.side].reduced_tactic_damage,
-				BattleFormations.formation(engine, turn.side), BattleFormations.formation(engine, side))
-			var loss := mini(targets[i].soldiers, BattleLoadout.tactic_damage(damage, actor, targets[i]))
+				engine.effects[turn.side].reduced_tactic_damage)
+			var loss := mini(targets[i].soldiers, BattleLoadout.tactic_damage(
+				damage, actor, targets[i], 100, engine.formation(side)))
 			targets[i].soldiers -= loss
 			targets[i].zero_soldier_alive = false
 			engine.clear_damage_death_status(turn.side, i, targets[i])

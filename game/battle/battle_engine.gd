@@ -30,6 +30,9 @@ var use_enhanced_enemy_ai: bool = false
 var database = null  # RomDatabase
 var outcome: int = 0
 var round_number: int = 0
+var zuo_ci_stage := 0
+var unlimited_enemy_sp: bool:
+	get: return zuo_ci_stage > 0
 # 只记录已经出手的敌方行动，预览选招不写状态。
 var last_enemy_control_round := -10
 var last_enemy_heal_round := -10
@@ -46,8 +49,15 @@ const FIELD_XP_PERCENT := [100, 250, 275, 425, 450, 525, 375, 250, 225]
 const SIEGE_XP_PERCENT := [300, 80, 140, 200, 340, 300, 220, 100, 70]
 
 
-## 敌将施计和布阵不耗点。各自的谋略只受心乱计影响，不参与全队的行动预扣。
+## 敌将施计和布阵不耗点。普通敌将的个人谋略可被心乱计削减。
 func initialize_enemy_tactics() -> void:
+	if unlimited_enemy_sp:
+		# 幻影沿用我军装备后的属性，各自按敌将规则习得计策，费用判定始终按满点。
+		enemy_sp = 255
+		enemy_officer_sp = null
+		for unit in enemies:
+			unit.tactic_ids = SanguowaiTactics.enemy_tactics(unit.id, unit.level, unit.intelligence, unit.strength)
+		return
 	enemy_sp = 0
 	enemy_officer_sp = []
 	for i in range(enemies.size()):
@@ -64,6 +74,8 @@ func enemy_points(slot: int) -> int:
 
 
 func _drain_enemy_points(slot: int) -> int:
+	if unlimited_enemy_sp:
+		return 0
 	var amount := mini(enemy_points(slot), 20)
 	if enemy_officer_sp != null:
 		enemy_officer_sp[slot] -= amount
@@ -281,7 +293,7 @@ func advance_round(skip_allied_actions: bool = false):
 		ev.text = declaration
 		result.events.append(ev)
 		var retreat_available: bool = allow_retreat and not FormationRules.blocks_retreat(formation(0))
-		if retreat_available and next(32) < BattleRules.retreat_threshold(is_fixed_battle, enemies[0].id):
+		if zuo_ci_stage > 0 or (retreat_available and next(32) < BattleRules.retreat_threshold(is_fixed_battle, enemies[0].id)):
 			outcome = BattleTypes.BattleOutcome.ESCAPED
 			result.outcome = outcome
 			pending.clear()
@@ -383,6 +395,9 @@ func continue_round(result):
 			return result
 		resolve_ambush_follow_up(result, t)
 		refresh_allied_strategist()
+		update_outcome()
+	if outcome == BattleTypes.BattleOutcome.ONGOING and zuo_ci_stage == ZuoCiTrial.STORM:
+		ZuoCiTrial.cast_storm(self, result)
 		update_outcome()
 	# A1A6 branches straight to the outcome before A2B0 when an
 	# army is gone. Only a completed ongoing round expires effects.
@@ -544,6 +559,9 @@ func resolve(result, turn) -> void:
 func attack(result, turn, target_side: int, target_index: int, force_critical: bool, ambush: bool = false,
 		single_strike: bool = false, ignore_physical_immunity: bool = false,
 		declaration_dialogue_id: int = -1) -> void:
+	if turn.side == 0 and zuo_ci_stage == ZuoCiTrial.NO_ATTACK:
+		log_message(result, turn, ZuoCiTrial.ATTACK_BAN, true)
+		return
 	var actor = units(turn.side)[turn.index]
 	var targets = units(target_side)
 	turn.resolved_target_side = target_side
@@ -638,6 +656,10 @@ func attack(result, turn, target_side: int, target_index: int, force_critical: b
 
 ## 下令和结算共用条件。先检查再扣点，防止禁退、封策和地形不符仍消耗策略值。
 func tactic_cast_error(side: int, tactic, points: int) -> String:
+	if side == 0 and zuo_ci_stage == ZuoCiTrial.NO_TACTICS:
+		return ZuoCiTrial.TACTIC_BAN
+	if side == 0 and zuo_ci_stage == ZuoCiTrial.NO_ATTACK and tactic.id == 0x1C:
+		return ZuoCiTrial.ATTACK_BAN
 	var error = tactic_formation_error(side, tactic.id)
 	if error != null:
 		return error
@@ -668,6 +690,8 @@ func tactic_cast_error(side: int, tactic, points: int) -> String:
 ## FC2 的 $3C:B797 按 $BC3A 战役表拦截缚杀。本作战役编号不同，按实际守将身份判定。
 ## 首位取开战编队，不因主将败退而令下一位副将获得免疫。
 func enemy_bind_immune(unit) -> bool:
+	if zuo_ci_stage > 0:
+		return false
 	if unit.id <= 4 or unit.id == 0xB4:  # 兵士和海贼
 		return false
 	if is_fixed_battle and (unit == enemies[0] or fixed_battle_id in [
@@ -684,6 +708,8 @@ func enemy_bind_immune(unit) -> bool:
 
 
 func _innate_immunity_reason(target, tactic_id: int) -> String:
+	if tactic_id == 0x6C and unlimited_enemy_sp and target in enemies:
+		return "幻影谋略无限，心乱计无效。"
 	if tactic_id == 0x1A and SanguowaiTactics.assassination_immune(target.id):
 		return "此将免疫暗杀"
 	if tactic_id == 0x67 and target in enemies and enemy_bind_immune(target):
@@ -848,7 +874,7 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 				log_message(result, turn, tactic.name + " 未能奏效。", true)
 				continue
 			var amount: int = SanguowaiTactics.elemental_damage(tactic, actor.intelligence, next(16), group_divisor,
-				effects[turn.side].reduced_tactic_damage, formation(turn.side), formation(resolved_side))
+				effects[turn.side].reduced_tactic_damage)
 			apply_tactic_damage(result, turn, tactic, actor, target, resolved_side, resolved_index, amount)
 		elif tactic.category == 3:
 			var heal: int = SanguowaiTactics.healing(tactic, actor.strength, actor.intelligence, group_divisor)
@@ -985,7 +1011,7 @@ func adjusted_tactic_damage(tactic, actor, target, target_side: int, damage: int
 	var forest_fire: bool = tactic.category == 0 and battle_terrain == BattleBackdrop.BackdropTerrain.FOREST
 	# 反弹后按实际受击方判定。城池加成只对守军生效。
 	var boosted: bool = forest_fire or (target_side == 1 and siege_stone(tactic.sanguowai_id, 0))
-	return BattleLoadout.tactic_damage(damage, actor, target, 130 if boosted else 100)
+	return BattleLoadout.tactic_damage(damage, actor, target, 130 if boosted else 100, formation(target_side))
 
 
 func apply_tactic_damage(result, turn, tactic, actor,
@@ -1065,6 +1091,11 @@ func side_tactic(result, turn, tactic) -> void:
 func use_item(result, turn) -> void:
 	var actor = units(turn.side)[turn.index]
 	var id: int = turn.command.data_id
+	if turn.side == 0 and zuo_ci_stage > 0:
+		var reason := ZuoCiTrial.item_error(zuo_ci_stage, id)
+		if not reason.is_empty():
+			log_message(result, turn, reason, true)
+			return
 	if not actor.inventory.has(id):
 		log_message(result, turn, "未持有该道具。", id == 0x30)
 		return
@@ -1220,8 +1251,9 @@ func refresh_allied_strategist(apply_loss: bool = true) -> void:
 func initiative(unit, side: int, index: int) -> int:
 	# CPU $A95B: original ally/enemy Q8 tables indexed through a
 	# 16-entry selector. Exact factors; native RNG sequence differs.
-	var selector = [0, 1, 2, 3, 4, 0, 1, 2, 0, 1, 2, 0, 0, 0, 0, 0] if side == 0 else [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 0, 0, 0]
-	var factors = [256, 307, 204, 358, 153] if side == 0 else [256, 281, 230, 332, 179]
+	var use_party_speed := side == 0 or zuo_ci_stage > 0
+	var selector = [0, 1, 2, 3, 4, 0, 1, 2, 0, 1, 2, 0, 0, 0, 0, 0] if use_party_speed else [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 0, 0, 0]
+	var factors = [256, 307, 204, 358, 153] if use_party_speed else [256, 281, 230, 332, 179]
 	var agility: int = unit.agility
 	if formation(side) != FormationRules.FormationId.SCATTER:
 		agility = FormationRules.speed(formation(side), index, agility, formation_flat_terrain)
@@ -1386,9 +1418,13 @@ static func castle_factor(battle_id: int) -> int:
 func experience_reward() -> int:
 	var rank = [214, 5, 8, 10, 15, 17, 20, 25, 30]
 	var sum: int = 0
-	# Original sums separately truncated enemy contributions.
+	# 落凤坡按同历练的蜀地杂兵逐队取整，不能按每队 65535 兵计经验。
+	var luofeng := fixed_battle_id == LuofengBattle.BATTLE_ID
 	for u in enemies:
-		sum += BattleRules.multiply_q8(u.max_soldiers & 65535, rank[maxi(0, mini(8, chapter))])
+		var soldiers: int = NostalgicOfficer.common_troops(u.level) if luofeng else u.max_soldiers
+		sum += BattleRules.multiply_q8(soldiers & 65535, rank[clampi(chapter, 0, 8)])
+	if luofeng:
+		return (sum * FIELD_XP_PERCENT[chapter] / 100) * 10
 	if use_enhanced_enemy_ai:
 		var weights := SIEGE_XP_PERCENT if is_fixed_battle else FIELD_XP_PERCENT
 		return sum * weights[clampi(chapter, 0, 8)] / 100
@@ -1397,8 +1433,13 @@ func experience_reward() -> int:
 
 func gold_reward() -> int:
 	var rank = [43616, 20, 40, 61, 122, 204, 409, 716, 1024]
-	var value: int = BattleRules.multiply_q8(initial_enemy_ability, rank[maxi(0, mini(8, chapter))])
+	# 以普通蜀地兵士的基础武力计算赏金，彩蛋山贼的武智都是 7。
+	var luofeng := fixed_battle_id == LuofengBattle.BATTLE_ID
+	var ability: int = enemies.size() * EncounterRules.REBEL_STATS[LuofengBattle.SHU][0] if luofeng else initial_enemy_ability
+	var value: int = BattleRules.multiply_q8(ability, rank[clampi(chapter, 0, 8)])
 	var base := BattleRules.multiply_q8(value & 65535, (4 if is_fixed_battle else 2) << 8)
+	if luofeng:
+		return (base * 2 / 3) * 5
 	# 前两章保留购买第一轮装备的收入。中后期减少野外刷钱，攻城赏金不变。
 	return base * 2 / 3 if use_enhanced_enemy_ai and not is_fixed_battle and chapter >= 3 else base
 

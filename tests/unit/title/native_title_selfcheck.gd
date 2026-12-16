@@ -42,6 +42,8 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 	app.set_process(false)
+	_ok(app.records_active and app.menu is RecordPanel, "启动直接进入主界面")
+	GameOpening.validation_restart_original_title(app, true)
 	var view: TitleView = app.title_view
 	_check_font(app)
 	var source := PixelScreen.new()

@@ -81,6 +81,8 @@ static func formation_error(engine, side: int, actor_index: int, formation, gate
 
 static func formation_error_resolving(engine, side: int, actor_index: int, formation, gate: int, resolving: bool):
 	var allied: bool = side == 0
+	if allied and engine.zuo_ci_stage == ZuoCiTrial.NO_TACTICS:
+		return ZuoCiTrial.TACTIC_BAN
 	if not FormationRules.is_known(formation):
 		return "此阵无法使用。"
 	if formation == BattleFormations.formation(engine, side) and not (allied and formation == FormationRules.FormationId.BAGUA):
@@ -242,17 +244,16 @@ static func tactic_threshold(engine, side: int, intelligence: int, target_intell
 	# 解阵仍比智力，但不受待解除阵势的抗计惩罚。
 	if tactic_id == FormationRules.BREAK_TACTIC_ID and opponent in [FormationRules.FormationId.FISH, FormationRules.FormationId.BAGUA]:
 		opponent = FormationRules.FormationId.SCATTER
-	threshold = FormationRules.hit_threshold(own, opponent, threshold, tactic_id >= 6 and tactic_id <= 0x0A)
+	threshold = FormationRules.hit_threshold(own, opponent, threshold)
 	if tactic_id == SanguowaiTactics.ESCAPE:
 		return maxi(12, threshold) if engine.is_fixed_battle else 16
 	return threshold
 
 
 static func tactic_power_multiplier(engine, side: int, tactic_id: int) -> int:
-	if tactic_id < 6 or tactic_id > 0x0A:
+	if not SanguowaiTactics.is_damage_tactic(tactic_id):
 		return 256
-	var multiplier: int = 128 if formation(engine, side) == FormationRules.FormationId.WHITE_HORSE else 256
-	return multiplier * 2 if formation(engine, side ^ 1) == FormationRules.FormationId.BACKWATER else multiplier
+	return FormationRules.incoming_tactic_multiplier(formation(engine, side ^ 1))
 
 
 static func _tactic_succeeds(engine, turn, intelligence: int, target_intelligence: int, tactic_id: int) -> bool:

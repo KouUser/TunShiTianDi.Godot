@@ -75,6 +75,15 @@ static func update_ending(app, delta_time: float) -> void:
 		app.ending_frame += 1
 		app.ending_stage_frame += 1
 		if ending_stage(app).frames == 0:
+			# 最后一张卡面停留四秒，或按确认键提前进入选档。
+			var confirm: bool = (app.fresh_dialogue_buttons & (GameApplication.CONFIRM_BUTTON | GameApplication.START_BUTTON)) != 0
+			if app.ending_stage_frame >= 240 or (app.ending_stage_frame >= 120 and confirm):
+				cancel_ending(app)
+				app.state.campaign_cleared = true
+				TimeRift.home(app.state)
+				app.party_trail.reset(app.state)
+				GameRecords.open_clear_save(app)
+				return
 			continue
 		if app.ending_stage_frame < ending_stage(app).frames:
 			continue

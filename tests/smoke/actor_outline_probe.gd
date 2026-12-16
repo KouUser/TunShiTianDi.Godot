@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var sheet := Image.create_empty(48, 16, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color.WHITE)
 	sheet.fill_rect(Rect2i(16, 3, 5, 7), Color.TRANSPARENT)
@@ -38,6 +39,8 @@ func _run() -> void:
 	field.transparent_bg = true
 	field.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	field.canvas.ground.hide()
+	# 隐藏光照图的显示精灵，保留角色外侧的透明像素。
+	field.canvas.lit_surface.hide()
 	field.frame_ground(SIZE)
 	var actors := Node2D.new()
 	actors.name = "Actors"
@@ -69,7 +72,97 @@ func _run() -> void:
 						errors += 1
 			print(view.name, " flip=", flip, " mismatches=", errors)
 			failures += errors
+	failures += await _check_pillow(canvas, actor, pose, sheet)
+	canvas.queue_free()
+	failures += await _check_motion(field, figure)
+	print("Actor outline failures=", failures)
 	quit(0 if failures == 0 else 1)
+
+
+## 卧床帧的透明留白随翻转换边，直接核对上屏像素，防止节点存在却看不到人。
+func _check_pillow(canvas: SubViewport, actor: FieldActor, pose: AtlasTexture, sheet: Image) -> int:
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"down")
+	frames.add_frame(&"down", pose)
+	actor.sprite_frames = FieldActor._pillow_pose(frames)
+	actor.rotation = PI * 0.5
+	actor.flip_v = true
+	actor.set_pose(2, 0, false)
+	await RenderingServer.frame_post_draw
+	var image := canvas.get_texture().get_image()
+	var head := sheet.duplicate() as Image
+	head.fill_rect(Rect2i(16, 8, 16, 8), Color.TRANSPARENT)
+	var errors := 0
+	for y in SIZE.y:
+		for x in SIZE.x:
+			var expected := _expected(head, Vector2i(y, x) / 4 - Vector2i(2, 2))
+			var color := image.get_pixel(x, y)
+			if color.a8 != expected.a8 or (expected.a8 > 0 and not color.is_equal_approx(expected)):
+				errors += 1
+	print("Pillow mismatches=", errors)
+	return errors
+
+
+## 固定同一帧，仅移动相机或武将。裁去平移造成的透明留边后，逐字节比较轮廓和填色。
+func _check_motion(field: HdField, figure: FieldActor) -> int:
+	var logical := Vector2i(96, GameDisplay.LOGICAL_HEIGHT)
+	field.aim(127, 5, logical)
+	figure.field_material = field.canvas.actor_material
+	figure.flip_v = false
+	figure.set_pose(2, 0, false)
+	var target := Vector2(6048, 6220 + field.projection.lift - 1)
+	var view := SubViewport.new()
+	view.disable_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.snap_2d_transforms_to_pixel = true
+	view.snap_2d_vertices_to_pixel = true
+	root.add_child(view)
+	var battle: BattleScene = load("res://game/battle/battle.tscn").instantiate()
+	view.add_child(battle)
+	battle.setup()
+	battle.set_native_active(true)
+	var unit := battle.unit(0, 0)
+	var entry := {"id": 166, "walking": "walk_01", "field_walking": ""}
+	var frame: AtlasTexture = load("res://assets/characters/walk_01.tres").get_frame_texture("down", 0)
+	var failures := 0
+	for height: int in [540, 720, 900, 960, 1000, 1016, 1024, 1032, 1056, 1080, 1200, 1440]:
+		var ratio := float(height) / GameDisplay.LOGICAL_HEIGHT
+		var scale := GameDisplay.art_scale(ratio)
+		var half := Vector2i(roundi(48 * ratio), roundi(32 * ratio))
+		view.size = Vector2i(half.x * 2, half.y)
+		var reference: Array[Image] = []
+		for i in 16:
+			var origin := Vector2(6000 + i * 0.5, 6100)
+			field.projection.pose(figure, target, origin, scale)
+			field.present(logical * StitchedMap.DETAIL, origin, [figure], 0.0, scale)
+			field.canvas.hide_unused(0)
+			# 同一张行走图分别走战斗站姿、攻击帧的两种定位方式。
+			battle.begin(Vector2(-0.4, 0), ratio, logical.x)
+			unit.body.scale = Vector2.ONE * battle.art_factor
+			unit.pose(entry, Vector2i(12 + i, 8), 2, 0, Color.WHITE, 1)
+			battle.place_sprite("Actor", frame.atlas, frame.region, Vector2i(60 + i, 8),
+				false, false, Color.WHITE, 2)
+			battle.finish()
+			await RenderingServer.frame_post_draw
+			if i == 0:
+				await RenderingServer.frame_post_draw
+				if field.size != Vector2i((Vector2(logical) * scale).round()):
+					failures += 1
+			var shot := view.get_texture().get_image()
+			var areas: Array[Image] = [field.get_texture().get_image(),
+				shot.get_region(Rect2i(Vector2i.ZERO, half)),
+				shot.get_region(Rect2i(Vector2i(half.x, 0), half))]
+			for j in areas.size():
+				var bounds := areas[j].get_used_rect()
+				var image := areas[j].get_region(bounds) if bounds.has_area() else Image.new()
+				if i == 0:
+					reference.append(image)
+				if image.is_empty() or image.get_size() != reference[j].get_size() \
+						or image.get_data() != reference[j].get_data():
+					printerr("Outline changed ", ["field", "stance", "attack"][j], " height=", height, " step=", i)
+					failures += 1
+	return failures
 
 
 func _inside(sheet: Image, p: Vector2i) -> bool:

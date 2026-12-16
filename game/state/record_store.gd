@@ -2,9 +2,6 @@
 class_name RecordStore
 extends RefCounted
 
-const SaveStoreScript := preload("res://game/state/save_store.gd")
-const RulesScript := preload("res://game/state/record_rules.gd")
-
 const MARKER_FORMAT := "TSTD.RecordSlot"
 const TRANSACTION_FOLDER := ".record-transactions"
 const MAX_DOT_NET_TICKS: int = 3155378975999999999
@@ -69,6 +66,9 @@ class Journal extends RefCounted:
 	var slots = null
 	var snapshots = null
 
+	func is_closed() -> bool:
+		return status == "Committed" or status == "RolledBack"
+
 	func to_dict() -> Dictionary:
 		var entries: Array = []
 		if snapshots != null:
@@ -104,13 +104,42 @@ class Journal extends RefCounted:
 
 class Transaction extends RefCounted:
 	var folder: String = ""
-	var journal = null
+	var journal: Journal
 
 
-var _legacy = null
+## 一次打开菜单使用同一份档位信息，写入前仍会在锁内重新检查。
+class SlotList extends RefCounted:
+	var slots: Array[RecordRules.RecordSlotInfo] = []
+	var valid_mask := 0
+	var occupied_mask := 0
+
+	func add(info: RecordRules.RecordSlotInfo) -> void:
+		slots.append(info)
+		var bit := 1 << (info.slot - 1)
+		if info.can_start:
+			valid_mask |= bit
+		if info.is_occupied:
+			occupied_mask |= bit
+
+	func free_slots() -> Array:
+		return RecordRules.ui_slots(RecordRules.ALL_SLOTS ^ occupied_mask)
+
+
+class RecoveryScan extends RefCounted:
+	var folders := PackedStringArray()
+	var pending_mask := 0
+	var error := ""
+
+	func slot_error(slot: int) -> String:
+		if pending_mask & (1 << (slot - 1)):
+			return "存档事务尚未恢复，原数据与恢复副本已保留。"
+		if not error.is_empty():
+			return "存档恢复日志无法读取，原数据已保留。"
+		return ""
+
+
+var _legacy: SaveStore
 var _directory: String = ""
-
-static var _crypto = null
 
 
 var directory_path: String:
@@ -122,52 +151,52 @@ func _init(legacy_store) -> void:
 	if legacy_store == null:
 		push_error("ArgumentNullException: legacyStore")
 		return
-	_directory = _dir_name(_full_path(legacy_store.path_for(1)))
-	_legacy = SaveStoreScript.new(_directory) # Freeze a relative caller path once.
+	_directory = _full_path(legacy_store.path_for(1)).get_base_dir()
+	_legacy = SaveStore.new(_directory) # Freeze a relative caller path once.
 
 
 func metadata_path_for(slot: int) -> String:
 	if not _require_legacy_slot(slot):
 		return ""
-	return _combine(_directory, "journey-" + str(slot) + ".record-meta.json")
+	return _directory.path_join("journey-" + str(slot) + ".record-meta.json")
 
 
-func get_slot(slot: int):
+func get_slot(slot: int) -> RecordRules.RecordSlotInfo:
 	if not _require_legacy_slot(slot):
 		return _bad(slot, "存档位置无效。")
-	var pending := pending_recovery(slot)
-	if pending[0]:
-		return _bad(slot, str(pending[1]))
-	return read_slot(slot)
+	return _checked_slot(slot, _scan_journals())
+
+
+func _checked_slot(slot: int, scan: RecoveryScan) -> RecordRules.RecordSlotInfo:
+	var error := scan.slot_error(slot)
+	return read_slot(slot) if error.is_empty() else _bad(slot, error)
+
+
+func list_slots() -> SlotList:
+	var scan := _scan_journals()
+	var result := SlotList.new()
+	for slot in range(1, RecordRules.UI_SLOT_COUNT + 1):
+		result.add(_checked_slot(slot, scan))
+	return result
 
 
 var valid_mask: int:
 	get:
-		var mask := 0
-		for slot in range(1, RulesScript.UI_SLOT_COUNT + 1):
-			if get_slot(slot).can_start:
-				mask |= 1 << (slot - 1)
-		return mask
+		return list_slots().valid_mask
 
 
 var occupied_mask: int:
 	get:
-		var mask := 0
-		for slot in range(1, RulesScript.UI_SLOT_COUNT + 1):
-			if get_slot(slot).is_occupied:
-				mask |= 1 << (slot - 1)
-		return mask
+		return list_slots().occupied_mask
 
 
-## 源: public bool TryLoad(int slot, out GameState state, out string error)
-## → [ok, state, error]。
 func try_load(slot: int) -> Array:
 	var info = get_slot(slot)
-	if info.kind == RulesScript.RecordSlotKind.STARTED:
+	if info.kind == RecordRules.RecordSlotKind.STARTED:
 		return [true, info.state, ""]
 	var error: String = info.error
 	if error.is_empty():
-		if info.kind == RulesScript.RecordSlotKind.ESTABLISHED_UNSTARTED:
+		if info.kind == RecordRules.RecordSlotKind.ESTABLISHED_UNSTARTED:
 			error = "该存档尚未开始游戏。"
 		else:
 			error = "没有找到记录。"
@@ -175,26 +204,27 @@ func try_load(slot: int) -> Array:
 
 
 func try_create(slot: int) -> Array:
-	if not RulesScript.is_ui_slot(slot):
+	if not RecordRules.is_ui_slot(slot):
 		return [false, "存档位置无效。"]
 	var check := func() -> String:
-		if get_slot(slot).kind == RulesScript.RecordSlotKind.EMPTY:
+		if get_slot(slot).kind == RecordRules.RecordSlotKind.EMPTY:
 			return ""
 		return "目标存档不是空位，原数据已保留。"
 	var action := func(tx) -> bool:
 		return _write_marker(slot, tx)
 	var verify := func() -> bool:
-		return read_slot(slot).kind == RulesScript.RecordSlotKind.ESTABLISHED_UNSTARTED
+		return read_slot(slot).kind == RecordRules.RecordSlotKind.ESTABLISHED_UNSTARTED
 	return mutate("create", [slot], check, action, verify)
 
 
 func try_delete_confirmed(slot: int) -> Array:
-	if not RulesScript.is_ui_slot(slot):
+	if not RecordRules.is_ui_slot(slot):
 		return [false, "存档位置无效。"]
 	var check := func() -> String:
-		if get_slot(slot).kind == RulesScript.RecordSlotKind.EMPTY:
-			return "目标存档是空位。"
-		return pending_error(slot)
+		var error := _scan_journals().slot_error(slot)
+		if not error.is_empty():
+			return error
+		return "目标存档是空位。" if read_slot(slot).kind == RecordRules.RecordSlotKind.EMPTY else ""
 	var action := func(tx) -> bool:
 		for path in slot_paths(slot):
 			if FileAccess.file_exists(str(path)):
@@ -202,28 +232,27 @@ func try_delete_confirmed(slot: int) -> Array:
 					return false
 		return true
 	var verify := func() -> bool:
-		return read_slot(slot).kind == RulesScript.RecordSlotKind.EMPTY
+		return read_slot(slot).kind == RecordRules.RecordSlotKind.EMPTY
 	return mutate("delete-confirmed", [slot], check, action, verify)
 
 
-## 源: public bool TryCopy(int sourceSlot, int destinationSlot, out string error)
-## → [ok, error]。
 func try_copy(source_slot: int, destination_slot: int) -> Array:
-	if not RulesScript.is_ui_slot(source_slot) or not RulesScript.is_ui_slot(destination_slot) \
+	if not RecordRules.is_ui_slot(source_slot) or not RecordRules.is_ui_slot(destination_slot) \
 			or source_slot == destination_slot:
 		return [false, "请选择另一个空位。"]
 	var check := func() -> String:
-		var from = get_slot(source_slot)
-		var to = get_slot(destination_slot)
+		var scan := _scan_journals()
+		var from := _checked_slot(source_slot, scan)
+		var to := _checked_slot(destination_slot, scan)
 		if not from.can_start:
 			var from_error: String = from.error
 			return from_error if not from_error.is_empty() else "来源存档不能读取。"
-		if to.kind == RulesScript.RecordSlotKind.EMPTY:
+		if to.kind == RecordRules.RecordSlotKind.EMPTY:
 			return ""
 		return "目标存档不是空位，原数据已保留。"
 	var action := func(tx) -> bool:
 		var from = read_slot(source_slot)
-		if from.kind == RulesScript.RecordSlotKind.ESTABLISHED_UNSTARTED:
+		if from.kind == RecordRules.RecordSlotKind.ESTABLISHED_UNSTARTED:
 			return _write_marker(destination_slot, tx)
 		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(_legacy.path_for(source_slot))
 		return _write_live(_legacy.path_for(destination_slot), bytes, tx)
@@ -233,15 +262,15 @@ func try_copy(source_slot: int, destination_slot: int) -> Array:
 
 
 func try_save(state, slot: int, allow_overwrite: bool = true) -> Array:
-	if not RulesScript.is_legacy_slot(slot):
+	if not RecordRules.is_legacy_slot(slot):
 		return [false, "存档位置无效。"]
 	if state == null:
 		return [false, "没有可以保存的游戏。"]
 	var check := func() -> String:
 		var current = get_slot(slot)
-		if current.kind == RulesScript.RecordSlotKind.UNREADABLE:
+		if current.kind == RecordRules.RecordSlotKind.UNREADABLE:
 			return current.error
-		if not allow_overwrite and current.kind == RulesScript.RecordSlotKind.STARTED:
+		if not allow_overwrite and current.kind == RecordRules.RecordSlotKind.STARTED:
 			return "该位置已有存档，请重新选择。"
 		return ""
 	var action := func(tx) -> bool:
@@ -251,58 +280,61 @@ func try_save(state, slot: int, allow_overwrite: bool = true) -> Array:
 			return _archive(metadata_path_for(slot), tx, "removed")
 		return true
 	var verify := func() -> bool:
-		return read_slot(slot).kind == RulesScript.RecordSlotKind.STARTED
+		return read_slot(slot).kind == RecordRules.RecordSlotKind.STARTED
 	return mutate("save-started", [slot], check, action, verify)
 
 
-func try_recover() -> Array:
-	var home := _combine(_directory, TRANSACTION_FOLDER)
+func _scan_journals() -> RecoveryScan:
+	var scan := RecoveryScan.new()
+	var home := _directory.path_join(TRANSACTION_FOLDER)
 	if not DirAccess.dir_exists_absolute(home):
-		return [true, ""]
-	var pending: Array = []
-	var gate = null
-	var thrown := ""
-	for folder in _directories(home):
-		var first_path := _combine(_combine(home, str(folder)), "journal.json")
-		if not FileAccess.file_exists(first_path):
-			continue # preparation never reached a live write
-		var first_read := _read_journal(first_path)
-		if not first_read[0]:
-			thrown = str(first_read[2])
+		return scan
+	for folder in DirAccess.get_directories_at(home):
+		var directory := home.path_join(folder)
+		var path := directory.path_join("journal.json")
+		if not FileAccess.file_exists(path):
+			continue # 准备阶段尚未修改正式存档。
+		var read := _read_journal(path)
+		if not read[0]:
+			scan.error = str(read[2])
+			push_warning("Record recovery journal read failed: " + scan.error)
 			break
-		var first_journal = first_read[1]
-		if first_journal.status != "Committed" and first_journal.status != "RolledBack":
-			pending.append([folder, first_journal])
-	if thrown.is_empty() and pending.is_empty():
-		return [true, ""]
-	if thrown.is_empty():
-		var lock := _acquire_lock()
-		if lock[0]:
-			gate = lock[1]
-		else:
-			thrown = "Could not acquire the record store lock."
-	if thrown.is_empty():
-		for entry in pending:
-			# A different writer may have committed after the scan.
-			# Never undo a closed transaction observed under this lock.
-			var journal_path := _combine(_combine(home, str(entry[0])), "journal.json")
-			var read := _read_journal(journal_path)
+		var journal: Journal = read[1]
+		if not journal.is_closed():
+			scan.folders.append(directory)
+			for slot in journal.slots:
+				scan.pending_mask |= 1 << (int(slot) - 1)
+	return scan
+
+
+func try_recover() -> Array:
+	var scan := _scan_journals()
+	var failure := scan.error
+	var gate: FileAccess
+	if failure.is_empty() and not scan.folders.is_empty():
+		gate = _acquire_lock()
+		if gate == null:
+			failure = "Could not acquire the record store lock."
+	if gate != null:
+		for folder in scan.folders:
+			# 取得锁之前，另一个写入者可能已经提交或回滚。
+			var read := _read_journal(folder.path_join("journal.json"))
 			if not read[0]:
-				thrown = str(read[2])
+				failure = str(read[2])
 				break
-			var journal = read[1]
-			if journal.status == "Committed" or journal.status == "RolledBack":
+			var journal: Journal = read[1]
+			if journal.is_closed():
 				continue
-			var tx = Transaction.new()
-			tx.folder = _combine(home, str(entry[0]))
+			var tx := Transaction.new()
+			tx.folder = folder
 			tx.journal = journal
 			var rollback := _rollback(tx)
 			if not rollback[0]:
-				thrown = str(rollback[1])
+				failure = str(rollback[1])
 				break
-	gate = null # finally: gate.Dispose()
-	if not thrown.is_empty():
-		push_warning("Record recovery failed: " + thrown)
+		gate.close()
+	if not failure.is_empty():
+		push_warning("Record recovery failed: " + failure)
 		return [false, "存档恢复未完成，恢复副本已保留。"]
 	return [true, ""]
 
@@ -315,9 +347,9 @@ func read_slot(slot: int):
 	if FileAccess.file_exists(path):
 		var loaded: Array = _legacy.try_load(slot)
 		if loaded[0]:
-			var started = RulesScript.RecordSlotInfo.new()
+			var started = RecordRules.RecordSlotInfo.new()
 			started.slot = slot
-			started.kind = RulesScript.RecordSlotKind.STARTED
+			started.kind = RecordRules.RecordSlotKind.STARTED
 			started.state = loaded[1]
 			# 旧档没有保存时间，浏览时仅回读文件日期，不改写存档。
 			started.saved_at = started.state.saved_at_unix
@@ -334,7 +366,7 @@ func read_slot(slot: int):
 				or DirAccess.dir_exists_absolute(artifact_path)):
 			return _bad(slot, "发现存档残留或恢复副本，不能当作空位覆盖。")
 	if FileAccess.file_exists(metadata):
-		var read := _read_all_text(metadata)
+		var read := SaveFiles.read_text(metadata)
 		if not read[0]:
 			push_warning("Record directory read failed: " + str(read[2]))
 			return _bad(slot, "存档无法读取，原文件已保留。")
@@ -344,153 +376,102 @@ func read_slot(slot: int):
 				or marker.logic_rom_sha256 != GameState.new_game().rom_sha256 \
 				or not _is_guid_n(marker.record_id):
 			return _bad(slot, "存档目录标记无效，原文件已保留。")
-		var unstarted = RulesScript.RecordSlotInfo.new()
+		var unstarted = RecordRules.RecordSlotInfo.new()
 		unstarted.slot = slot
-		unstarted.kind = RulesScript.RecordSlotKind.ESTABLISHED_UNSTARTED
+		unstarted.kind = RecordRules.RecordSlotKind.ESTABLISHED_UNSTARTED
 		return unstarted
 	if DirAccess.dir_exists_absolute(metadata):
 		return _bad(slot, "存档目录路径异常，原数据已保留。")
-	var empty = RulesScript.RecordSlotInfo.new()
+	var empty = RecordRules.RecordSlotInfo.new()
 	empty.slot = slot
-	empty.kind = RulesScript.RecordSlotKind.EMPTY
+	empty.kind = RecordRules.RecordSlotKind.EMPTY
 	return empty
 
 
 static func _bad(slot: int, message: String):
-	var info = RulesScript.RecordSlotInfo.new()
+	var info = RecordRules.RecordSlotInfo.new()
 	info.slot = slot
-	info.kind = RulesScript.RecordSlotKind.UNREADABLE
+	info.kind = RecordRules.RecordSlotKind.UNREADABLE
 	info.error = message
 	return info
 
 
-func pending_error(slot: int) -> String:
-	var pending := pending_recovery(slot)
-	return "" if not pending[0] else str(pending[1])
-
-
-func pending_recovery(slot: int) -> Array:
-	var home := _combine(_directory, TRANSACTION_FOLDER)
-	if not DirAccess.dir_exists_absolute(home):
-		return [false, ""]
-	for folder in _directories(home):
-		var journal_path := _combine(_combine(home, str(folder)), "journal.json")
-		if not FileAccess.file_exists(journal_path):
-			continue
-		var read := _read_journal(journal_path)
-		if not read[0]:
-			push_warning("Record recovery journal read failed: " + str(read[2]))
-			return [true, "存档恢复日志无法读取，原数据已保留。"]
-		var journal = read[1]
-		if journal.status == "Committed" or journal.status == "RolledBack":
-			continue
-		for affected in journal.slots:
-			if int(affected) == slot:
-				return [true, "存档事务尚未恢复，原数据与恢复副本已保留。"]
-	return [false, ""]
-
-
-## 源: bool Mutate(string operation, int[] slots, Func<string> precondition,
-##      Action<Transaction> action, Func<bool> verify, out string error) → [ok, error]。
+## 锁内再次检查前置条件，校验新文件无误后才提交事务。
 func mutate(operation: String, slots: Array, precondition: Callable, action: Callable,
 		verify: Callable) -> Array:
 	var error: String = precondition.call()
 	if not error.is_empty():
 		return [false, error]
-	var tx = null
-	var gate = null
-	var thrown := ""
-	var result: Array = []
-	if thrown.is_empty():
-		if not _create_directory(_directory):
-			thrown = "Could not create the record directory."
-	if thrown.is_empty():
-		var lock := _acquire_lock()
-		if lock[0]:
-			gate = lock[1]
-		else:
-			thrown = "Could not acquire the record store lock."
-	if thrown.is_empty():
-		error = precondition.call()
-		if not error.is_empty():
-			result = [false, error]
-	if thrown.is_empty() and result.is_empty():
-		var prepared := _prepare(operation, slots)
-		if prepared[0]:
-			tx = prepared[1]
-		else:
-			thrown = str(prepared[2])
-	if thrown.is_empty() and result.is_empty():
-		tx.journal.status = "Mutating"
-		if not _write_journal(tx):
-			thrown = "Could not write the transaction journal."
-		elif not action.call(tx):
-			thrown = "The record mutation failed."
-		elif not verify.call():
-			thrown = "Stored record failed post-write verification."
-		else:
-			tx.journal.status = "Committed"
-			if _write_journal(tx):
-				result = [true, ""]
-			else:
-				thrown = "Could not commit the transaction journal."
-	if thrown.is_empty() and result.is_empty():
-		# 走到这里说明前置检查通过但既未成功也未抛出？（防御分支，正常不可达）
-		result = [false, "存档操作未完成，原数据已保留。"]
-	if not thrown.is_empty():
-		# catch (Exception exception)
-		var recovery := ""
-		if tx != null:
-			var rollback := _rollback(tx)
-			if not rollback[0]:
-				recovery = str(rollback[1])
-		push_warning("Record transaction failed: " + thrown
-			+ ("" if recovery.is_empty() else " / rollback: " + recovery))
-		result = [false, "存档操作未完成，原数据已保留。"]
-		if not recovery.is_empty():
-			result = [false, "存档操作未完成，恢复副本已保留。"]
-	gate = null # finally: gate.Dispose()
+	var gate := _acquire_lock()
+	if gate == null:
+		return _transaction_error("Could not acquire the record store lock.")
+	error = precondition.call()
+	var result := [false, error]
+	if error.is_empty():
+		result = _write_transaction(operation, slots, action, verify)
+	gate.close()
 	return result
 
 
-func _acquire_lock() -> Array:
-	var path := _combine(_directory, ".record-store.lock")
-	if not FileAccess.file_exists(path):
-		if not _create_directory(_directory):
-			return [false, null]
-		var creator := FileAccess.open(path, FileAccess.WRITE)
-		if creator == null:
-			return [false, null]
-		creator = null
-	var handle := FileAccess.open(path, FileAccess.READ_WRITE)
-	if handle == null:
-		return [false, null]
-	return [true, handle]
+func _write_transaction(operation: String, slots: Array, action: Callable, verify: Callable) -> Array:
+	var prepared := _prepare(operation, slots)
+	if not prepared[0]:
+		return _transaction_error(str(prepared[2]))
+	var tx: Transaction = prepared[1]
+	tx.journal.status = "Mutating"
+	if not _write_journal(tx):
+		return _transaction_error("Could not write the transaction journal.", tx)
+	if not action.call(tx):
+		return _transaction_error("The record mutation failed.", tx)
+	if not verify.call():
+		return _transaction_error("Stored record failed post-write verification.", tx)
+	tx.journal.status = "Committed"
+	if not _write_journal(tx):
+		return _transaction_error("Could not commit the transaction journal.", tx)
+	return [true, ""]
+
+
+func _transaction_error(reason: String, tx: Transaction = null) -> Array:
+	if tx != null:
+		var rollback := _rollback(tx)
+		if not rollback[0]:
+			push_warning("Record transaction failed: %s / rollback: %s" % [reason, rollback[1]])
+			return [false, "存档操作未完成，恢复副本已保留。"]
+	push_warning("Record transaction failed: " + reason)
+	return [false, "存档操作未完成，原数据已保留。"]
+
+
+func _acquire_lock() -> FileAccess:
+	var path := _directory.path_join(".record-store.lock")
+	if FileAccess.file_exists(path):
+		return FileAccess.open(path, FileAccess.READ_WRITE)
+	if not SaveFiles.ensure_directory(_directory):
+		return null
+	return FileAccess.open(path, FileAccess.WRITE_READ)
 
 
 func _prepare(operation: String, slots: Array) -> Array:
-	var id := _new_guid_n()
-	var folder := _combine(_combine(_directory, TRANSACTION_FOLDER), id)
-	if not _create_directory(_combine(folder, "before")):
+	var id := SaveFiles.new_id()
+	var folder := _directory.path_join(TRANSACTION_FOLDER).path_join(id)
+	if not SaveFiles.ensure_directory(folder.path_join("before")):
 		return [false, null, "Could not create the transaction folder."]
 	var snapshots: Array = []
 	for slot in slots:
 		for path in slot_paths(int(slot)):
 			var source := str(path)
 			if DirAccess.dir_exists_absolute(source):
-				return [false, null, "Record artifact is a directory: " + _file_name(source)]
-			var snapshot = Snapshot.new()
-			snapshot.file_name = _file_name(source)
+				return [false, null, "Record artifact is a directory: " + source.get_file()]
+			var snapshot := Snapshot.new()
+			snapshot.file_name = source.get_file()
 			snapshot.existed = FileAccess.file_exists(source)
 			if snapshot.existed:
 				snapshot.write_utc_ticks = _last_write_ticks(source)
-				snapshot.sha256 = _hash(source)
+				snapshot.sha256 = FileAccess.get_sha256(source)
 				if snapshot.sha256.is_empty():
 					return [false, null, "Could not hash the record artifact: " + snapshot.file_name]
-				var before := _combine(_combine(folder, "before"), snapshot.file_name)
-				if not _copy(source, before, false):
+				var before := folder.path_join("before").path_join(snapshot.file_name)
+				if not _copy_new(source, before):
 					return [false, null, "Could not copy the recovery snapshot: " + snapshot.file_name]
-				_set_last_write_ticks(before, snapshot.write_utc_ticks)
 			snapshots.append(snapshot)
 	var journal = Journal.new()
 	journal.schema_version = 1
@@ -508,52 +489,45 @@ func _prepare(operation: String, slots: Array) -> Array:
 	return [true, tx, ""]
 
 
-func _write_marker(slot: int, tx) -> bool:
+func _write_marker(slot: int, tx: Transaction) -> bool:
 	var marker = Marker.new()
 	marker.schema_version = 1
 	marker.format = MARKER_FORMAT
 	marker.slot = slot
 	marker.established_unstarted = true
 	marker.logic_rom_sha256 = GameState.new_game().rom_sha256
-	marker.record_id = _new_guid_n()
+	marker.record_id = SaveFiles.new_id()
 	marker.created_utc = _now_round_trip()
 	return _write_live(metadata_path_for(slot), _json_bytes(marker.to_dict()), tx)
 
 
-func _write_live(path: String, bytes: PackedByteArray, tx) -> bool:
-	var staged := _combine(tx.folder, "staged")
-	if not _create_directory(staged):
+func _write_live(path: String, bytes: PackedByteArray, tx: Transaction) -> bool:
+	var staged := tx.folder.path_join("staged")
+	if not SaveFiles.ensure_directory(staged):
 		return false
-	var temporary := _combine(staged, _file_name(path))
-	if not _write_all_bytes(temporary, bytes):
-		return false
-	if FileAccess.file_exists(path):
-		return _replace(temporary, path, "")
-	return _move(temporary, path)
+	var temporary := staged.path_join(path.get_file())
+	return SaveFiles.write_bytes(temporary, bytes) and SaveFiles.replace(temporary, path)
 
 
-func _archive(path: String, tx, name: String) -> bool:
-	var folder := _combine(tx.folder, name)
-	if not _create_directory(folder):
+func _archive(path: String, tx: Transaction, name: String) -> bool:
+	var folder := tx.folder.path_join(name)
+	if not SaveFiles.ensure_directory(folder):
 		return false
-	var destination := _combine(folder, _file_name(path))
+	var destination := folder.path_join(path.get_file())
 	if FileAccess.file_exists(destination) or DirAccess.dir_exists_absolute(destination):
-		destination += "." + _new_guid_n()
-	return _move(path, destination)
+		destination += "." + SaveFiles.new_id()
+	return DirAccess.rename_absolute(path, destination) == OK
 
 
-func _write_journal(tx) -> bool:
-	var target := _combine(tx.folder, "journal.json")
+func _write_journal(tx: Transaction) -> bool:
+	var target := tx.folder.path_join("journal.json")
 	var temporary := target + ".writing"
-	if not _write_all_text(temporary, JSON.stringify(tx.journal.to_dict(), "    ")):
-		return false
-	if FileAccess.file_exists(target):
-		return _replace(temporary, target, "")
-	return _move(temporary, target)
+	return SaveFiles.write_bytes(temporary, _json_bytes(tx.journal.to_dict())) \
+		and SaveFiles.replace(temporary, target)
 
 
 func _read_journal(path: String) -> Array:
-	var read := _read_all_text(path)
+	var read := SaveFiles.read_text(path)
 	if not read[0]:
 		return [false, null, str(read[2])]
 	var parsed: Variant = JSON.parse_string(str(read[1]))
@@ -561,7 +535,7 @@ func _read_journal(path: String) -> Array:
 		return [false, null, "Invalid record transaction journal."]
 	var journal = Journal.from_dict(parsed)
 	if journal.schema_version != 1 or journal.slots == null or journal.snapshots == null \
-			or journal.id.is_empty() or _dir_file_name(path) != journal.id:
+			or journal.id.is_empty() or path.get_base_dir().get_file() != journal.id:
 		return [false, null, "Invalid record transaction journal."]
 	if not _is_guid_n(journal.id) or journal.slots.size() == 0 or journal.slots.size() > 3 \
 			or (journal.status != "Prepared" and journal.status != "Mutating"
@@ -570,19 +544,19 @@ func _read_journal(path: String) -> Array:
 	var allowed := {}
 	var slot_set := {}
 	for slot in journal.slots:
-		if not RulesScript.is_legacy_slot(int(slot)):
+		if not RecordRules.is_legacy_slot(int(slot)):
 			return [false, null, "ArgumentOutOfRangeException: slot"]
 		if slot_set.has(int(slot)):
 			return [false, null, "Duplicate recovery slot."]
 		slot_set[int(slot)] = true
 		for candidate in slot_paths(int(slot)):
-			allowed[_file_name(str(candidate))] = true
+			allowed[str(candidate).get_file()] = true
 	if journal.snapshots.size() != allowed.size():
 		return [false, null, "Incomplete recovery snapshot set."]
 	var seen := {}
 	for snapshot in journal.snapshots:
 		if snapshot == null or not allowed.has(snapshot.file_name) \
-				or snapshot.file_name != _file_name(snapshot.file_name) or seen.has(snapshot.file_name) \
+				or snapshot.file_name != snapshot.file_name.get_file() or seen.has(snapshot.file_name) \
 				or (snapshot.existed and (snapshot.sha256.length() != 64
 					or snapshot.write_utc_ticks < 0 or snapshot.write_utc_ticks > MAX_DOT_NET_TICKS)):
 			return [false, null, "Transaction paths or snapshots are invalid."]
@@ -590,29 +564,28 @@ func _read_journal(path: String) -> Array:
 	return [true, journal, ""]
 
 
-func _rollback(tx) -> Array:
+func _rollback(tx: Transaction) -> Array:
 	# Validate persisted paths even when restoring an interrupted run.
-	var read := _read_journal(_combine(tx.folder, "journal.json"))
+	var read := _read_journal(tx.folder.path_join("journal.json"))
 	if not read[0]:
 		return [false, str(read[2])]
 	tx.journal = read[1]
 	for snapshot in tx.journal.snapshots:
-		var path := _combine(_directory, snapshot.file_name)
+		var path := _directory.path_join(snapshot.file_name)
 		if DirAccess.dir_exists_absolute(path):
 			return [false, "Record path is a directory during recovery: " + snapshot.file_name]
 		if snapshot.existed:
-			var original := _combine(_combine(tx.folder, "before"), snapshot.file_name)
+			var original := tx.folder.path_join("before").path_join(snapshot.file_name)
 			if not FileAccess.file_exists(original):
 				return [false, "Recovery snapshot differs: " + snapshot.file_name]
-			if _hash(original) != snapshot.sha256:
+			if FileAccess.get_sha256(original) != snapshot.sha256:
 				return [false, "Recovery snapshot differs: " + snapshot.file_name]
-			if FileAccess.file_exists(path) and _hash(path) == snapshot.sha256:
+			if FileAccess.file_exists(path) and FileAccess.get_sha256(path) == snapshot.sha256:
 				continue
 			if FileAccess.file_exists(path) and not _archive(path, tx, "rolled-back-output"):
 				return [false, "Could not archive the divergent record: " + snapshot.file_name]
-			if not _copy(original, path, false):
+			if not _copy_new(original, path):
 				return [false, "Could not restore the recovery snapshot: " + snapshot.file_name]
-			_set_last_write_ticks(path, snapshot.write_utc_ticks)
 		elif FileAccess.file_exists(path):
 			if not _archive(path, tx, "rolled-back-output"):
 				return [false, "Could not archive the divergent record: " + snapshot.file_name]
@@ -630,130 +603,22 @@ func slot_paths(slot: int) -> Array:
 		metadata, metadata + ".writing", metadata + ".backup"]
 
 
-static func _hash(path: String) -> String:
-	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
-	if bytes.is_empty() and FileAccess.get_open_error() != OK:
-		return ""
-	var context := HashingContext.new()
-	if context.start(HashingContext.HASH_SHA256) != OK:
-		return ""
-	context.update(bytes)
-	return context.finish().hex_encode()
-
-
 static func _require_legacy_slot(slot: int) -> bool:
-	if RulesScript.is_legacy_slot(slot):
+	if RecordRules.is_legacy_slot(slot):
 		return true
 	push_error("ArgumentOutOfRangeException: slot")
 	return false
 
 
-
-static func _combine(a: String, b: String) -> String:
-	if a.is_empty():
-		return b
-	return a + b if a.ends_with("/") else a + "/" + b
-
-
-static func _file_name(path: String) -> String:
-	return path.get_file()
-
-
-static func _dir_name(path: String) -> String:
-	return path.get_base_dir()
-
-
-static func _dir_file_name(path: String) -> String:
-	return path.get_base_dir().get_file()
-
-
-## Path.GetFullPath：res:///user:// 已是引擎级绝对路径；其它（相对路径）冻结为 OS 绝对路径。
 static func _full_path(path: String) -> String:
 	return path if path.contains("://") else ProjectSettings.globalize_path(path)
 
 
-static func _create_directory(path: String) -> bool:
-	if path.is_empty():
-		return false
-	return DirAccess.make_dir_recursive_absolute(path) == OK
-
-
-static func _copy(source: String, destination: String, overwrite: bool) -> bool:
-	if not overwrite and (FileAccess.file_exists(destination) or DirAccess.dir_exists_absolute(destination)):
+static func _copy_new(source: String, destination: String) -> bool:
+	if FileAccess.file_exists(destination) or DirAccess.dir_exists_absolute(destination):
 		push_warning("Copy target already exists: " + destination)
 		return false
 	return DirAccess.copy_absolute(source, destination) == OK
-
-
-static func _move(source: String, destination: String) -> bool:
-	return DirAccess.rename_absolute(source, destination) == OK
-
-
-static func _remove(path: String) -> bool:
-	return DirAccess.remove_absolute(path) == OK
-
-
-static func _write_all_bytes(path: String, bytes: PackedByteArray) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Could not write " + path + ": " + error_string(FileAccess.get_open_error()))
-		return false
-	file.store_buffer(bytes)
-	var failed := file.get_error() != OK
-	file = null
-	return not failed
-
-
-static func _write_all_text(path: String, text: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Could not write " + path + ": " + error_string(FileAccess.get_open_error()))
-		return false
-	file.store_string(text) # UTF-8 无 BOM == new UTF8Encoding(false)
-	var failed := file.get_error() != OK
-	file = null
-	return not failed
-
-
-static func _read_all_text(path: String) -> Array:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return [false, "", "Could not read " + path + ": " + error_string(FileAccess.get_open_error())]
-	var text := file.get_as_text()
-	var failed := file.get_error()
-	file = null
-	if failed != OK:
-		return [false, "", "Could not read " + path + ": " + error_string(failed)]
-	return [true, text, ""]
-
-
-static func _replace(temporary: String, path: String, backup: String) -> bool:
-	if not FileAccess.file_exists(path):
-		return _move(temporary, path)
-	if not backup.is_empty() and FileAccess.file_exists(backup) and not _remove(backup):
-		return false
-	if backup.is_empty():
-		if not _remove(path):
-			return false
-	elif not _move(path, backup):
-		return false
-	return _move(temporary, path)
-
-
-static func _directories(dir: String) -> Array:
-	var result: Array = []
-	var access := DirAccess.open(dir)
-	if access == null:
-		return result
-	access.list_dir_begin()
-	var entry: String = access.get_next()
-	while entry != "":
-		if access.current_is_dir():
-			result.append(entry)
-		entry = access.get_next()
-	access.list_dir_end()
-	result.sort()
-	return result
 
 
 static func _last_write_ticks(path: String) -> int:
@@ -763,37 +628,17 @@ static func _last_write_ticks(path: String) -> int:
 	return seconds * TICKS_PER_SECOND + UNIX_EPOCH_TICKS
 
 
-static func _set_last_write_ticks(_path: String, _ticks: int) -> void:
-	pass
-
-
-## Guid.NewGuid().ToString("N")（32 位小写十六进制）。
-static func _new_guid_n() -> String:
-	if _crypto == null:
-		_crypto = Crypto.new()
-	var bytes: PackedByteArray = _crypto.generate_random_bytes(16)
-	if bytes.size() != 16:
-		var fallback := PackedByteArray()
-		fallback.resize(16)
-		for i in range(16):
-			fallback[i] = randi() & 255
-		bytes = fallback
-	return bytes.hex_encode()
-
-
-## Guid.TryParseExact(s, "N", out _)：恰 32 个十六进制字符（大小写均可）。
 static func _is_guid_n(value: String) -> bool:
 	return value.length() == 32 and value.is_valid_hex_number(false)
 
 
-## DateTime.UtcNow.ToString("o")（往返式 UTC 时间戳；7 位小数由微秒×10 得到）。
+## 沿用旧档七位小数的 UTC 时间格式。
 static func _now_round_trip() -> String:
 	var now: Variant = Time.get_datetime_dict_from_system(true)
 	return "%04d-%02d-%02dT%02d:%02d:%02d.%07dZ" % [int(now.year), int(now.month), int(now.day),
 		int(now.hour), int(now.minute), int(now.second), (Time.get_ticks_usec() % 1000000) * 10]
 
 
-## new UTF8Encoding(false).GetBytes(JsonUtility.ToJson(x, true))
 static func _json_bytes(data: Dictionary) -> PackedByteArray:
 	return JSON.stringify(data, "    ").to_utf8_buffer()
 

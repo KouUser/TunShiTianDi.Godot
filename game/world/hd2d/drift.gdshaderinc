@@ -1,3 +1,5 @@
+#include "res://game/world/hd2d/perspective.gdshaderinc"
+
 // HdAtmosphere.Kind。单位为原图像素，视口缩放不改变飘动的速度。
 const int SNOW = 1;
 const int PETALS = 2;
@@ -93,6 +95,7 @@ void vertex() {
 	}
 	// 边缘淡出后再环绕，不会突然从另一侧冒出来。远近层各自跟随镜头。
 	pos = mod(pos, extent);
+	if (!battle && (kind == EMBERS || kind == CAVERN)) pos = projected_point(pos);
 	vec2 edge = min(pos, extent - pos);
 	tint.a *= strength * smoothstep(0.0, 9.0 + wisp * 20.0, min(edge.x, edge.y));
 	if (battle) {

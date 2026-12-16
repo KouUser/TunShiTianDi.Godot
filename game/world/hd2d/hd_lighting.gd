@@ -28,10 +28,10 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 				_lamp(tile, FIRE, 3.9, 4.6)
 	elif layout.category == 1:
 		mood = Mood.HOME
-		# 室内地板反射窗外的日光，桌案旁加一束暖光。
+		# 桌案旁保留局部暖光。
 		for tile in blocks:
 			if blocks[tile] in [0x0a, 0x22]:
-				_lamp(tile, Color(1, 0.70, 0.34), 2.2, 4.4)
+				_lamp(tile, Color(1, 0.70, 0.34), 3.1, 4.4)
 	elif layout.category == 3:
 		if page != layout.pages[0]:
 			mood = Mood.CELL
@@ -44,7 +44,7 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 			mood = Mood.COURT
 			for tile in blocks:
 				if HdTerrain.is_brazier(tile, blocks):
-					_lamp(tile, FIRE, 2.6, 4.3)
+					_lamp(tile, FIRE, 3.2, 4.3)
 	elif layout.category == 4 and layout.place_id in TerrainPage.TENT_ROOMS:
 		mood = Mood.TENT
 		for tile in blocks:
@@ -53,6 +53,15 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 	elif layout.category == 6:
 		mood = Mood.RUIN
 	material.set_shader_parameter("mood", mood)
+	if mood in [Mood.COURT, Mood.HOME]:
+		# 光照跟随房间。皇宫侧室的宽度不同，用王座格定位中轴。
+		var bounds := _interior_bounds(page)
+		var center := Vector2(bounds.position) - base + Vector2(bounds.size) * 0.5
+		if mood == Mood.COURT:
+			var seat := HdTerrain.throne_cell(page)
+			if seat.x >= 0:
+				center = Vector2(seat) - base + Vector2(0.5, 0.5)
+		material.set_shader_parameter("interior_frame", Vector4(center.x, center.y, bounds.size.x, bounds.size.y))
 	var tint: Color = [Color(1, 0.898, 0.743), Color(1, 0.79, 0.62), Color(0.57, 0.73, 1),
 		Color(1, 0.85, 0.75), Color(0.45, 0.60, 0.82), Color(1, 0.72, 0.50), Color(1, 0.69, 0.50)][mood]
 	var energy: float = [1.29, 0.99, 0.44, 1.06, 0.50, 0.96, 1.15][mood]
@@ -64,6 +73,27 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 	if _used > 0:
 		material.set_shader_parameter("lamps", _sources)
 		material.set_shader_parameter("lamp_colors", _colors)
+
+
+func has_flicker() -> bool:
+	return mood == Mood.COURT and _used > 0
+
+
+func _interior_bounds(page: TerrainPage) -> Rect2i:
+	if page.has_meta(&"interior_bounds"):
+		return page.get_meta(&"interior_bounds")
+	var bounds := Rect2i()
+	var width := page.bounds.size.x
+	for i in page.baked.size():
+		if page.baked[i] == 0:
+			continue
+		var tile := page.bounds.position + Vector2i(i % width, i / width)
+		var unit := Rect2i(tile, Vector2i.ONE)
+		bounds = bounds.merge(unit) if bounds.has_area() else unit
+	if not bounds.has_area():
+		bounds = page.bounds
+	page.set_meta(&"interior_bounds", bounds)
+	return bounds
 
 
 func _current_page(layout: PlaceTerrain, area: Rect2i) -> TerrainPage:

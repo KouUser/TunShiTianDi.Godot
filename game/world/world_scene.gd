@@ -203,10 +203,10 @@ func render(state, visual_x: float, visual_y: float, clock: float,
 		_tilesets_ready = true
 
 	# 镜头和角色对齐到同一输出像素，宽屏扩展不改变角色的世界坐标。
-	var side_tiles_pixels: int = (canvas_width - GameDisplay.LOGICAL_WIDTH) / 2
-	var center := (Vector2(visual_x, visual_y) * _detail).round() / _detail
-	var origin := center - Vector2(WorldVisualRules.CAMERA_ANCHOR_X + side_tiles_pixels,
-			WorldVisualRules.CAMERA_ANCHOR_Y) - Vector2(padding)
+	var origin := HdProjection.camera_origin(Vector2(visual_x, visual_y), canvas_width, padding, _detail)
+	if hd_field != null and backdrop != null:
+		hd_field.aim(state.place, world_view.navigation.category(state.place), extent)
+		origin.y -= hd_field.projection.lift
 	var first_x := floori(origin.x / float(TILE_PIXELS))
 	var first_y := floori(origin.y / float(TILE_PIXELS))
 	var columns := ceili(extent.x / float(TILE_PIXELS)) + 1
@@ -225,7 +225,8 @@ func render(state, visual_x: float, visual_y: float, clock: float,
 		if _native_active and (moved or resized or previous_key != _map_key or new_water):
 			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		hd_field.sync_tiles(_water_cells, _blocks, _map_area, _map_key, backdrop, state, map_layer)
-		hd_field.present(viewport.size, origin, actor_pool, clock)
+		hd_field.present(viewport.size, origin, actor_pool, clock, scale.x)
+		$Display.scale = Vector2.ONE / scale.x
 
 
 func _render_tiles(state, first_x: int, first_y: int, columns: int, rows: int, frame: int, fill_uncovered: bool) -> void:
@@ -539,22 +540,28 @@ func _render_actors(state, visual_x: float, visual_y: float, step_progress: floa
 		canvas_width: int, draw_actors: bool,
 		poses: Variant, ui_scale: float) -> void:
 	_actor_draws.clear()
+	var projection := hd_field.projection if hd_field != null and backdrop != null else null
+	var upright := projection != null and projection.lens != HdProjection.FLAT
 	if poses != null:
 		# 结局按导演表站位，不能让当前队伍或地图 NPC 混入演员列表。
 		_actor_draws.append_array(poses)
 	elif draw_actors:
-		world_view.collect_actors(canvas_width, state, visual_x, visual_y, step_progress, _actor_draws, ui_scale)
+		world_view.collect_actors(canvas_width, state, visual_x, visual_y, step_progress, _actor_draws, ui_scale, projection)
 	# 相机已包含宽屏两侧的偏移量，演员使用世界坐标。
 	var used := 0
 	for i in _actor_draws.size():
 		var draw: WorldActorDraw = _actor_draws[i]
 		var sprite := _actor_sprite(used)
 		used += 1
-		var id := clampi(draw.id, 0, BattleCharacterArt.CHARACTER_COUNT - 1)
-		sprite.set_world_actor(art.characters.entries[id], draw)
+		sprite.field_material = hd_field.canvas.actor_material if upright and not draw.bed else null
+		sprite.set_world_actor(art.characters.field_entry(draw.id), draw)
 		# 16×16 的精灵以中心定位，人物不需要先减去再加回相机偏移。
 		var pos := (draw.world_position * _detail).round() / _detail
-		sprite.position = pos + Vector2(8, 8)
+		if projection != null:
+			projection.pose(sprite, pos + Vector2(8, 8), camera.position, scale.x)
+		else:
+			sprite.position = pos + Vector2(8, 8)
+			sprite.scale = Vector2.ONE
 		sprite.z_index = i
 		sprite.visible = true
 	for i in range(used, actor_pool.size()):

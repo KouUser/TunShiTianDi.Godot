@@ -21,6 +21,7 @@ var text_formatter: RomTextFormatter = null
 @onready var opening_scene: OpeningScene = $OpeningScene
 @onready var ui_scene: UiScene = $UiControls
 @onready var touch_controls: TouchControls = $TouchControls
+@onready var crt_layer: CanvasLayer = $CrtLayer
 @onready var transition_scene: TransitionScene = $TransitionLayer
 var navigation: WorldNavigation = null
 var world_view: WorldView = null
@@ -44,6 +45,7 @@ var walk_frame_accumulator: float = 0.0
 var _last_walk_delta := 0.0
 var _field_refresh_active := false
 var _menu_on_landing := false
+var _rift_blocked_direction := -1
 var moving: bool = false
 var repeat_at: float = 0.0
 var fatal_error = null
@@ -130,7 +132,9 @@ func _ready() -> void:
 		start_village_preview()
 	else:
 		saves = SaveStore.new("user://Records")
-		GameOpening.enter_original_title(self, true)
+		GameOpening.enter_main_menu(self)
+	InputBindings.apply_saved()
+	touch_controls.refresh_controls()
 	print("Godot loaded ROM data " + str(database.data.source_sha256))
 	for flag in SMOKE_DRIVERS.keys():
 		if _has_command_line_arg(flag):
@@ -139,6 +143,7 @@ func _ready() -> void:
 
 ## 独立试玩入口。预览的手动存档和偏好设置与正式游戏分开。
 func start_village_preview() -> void:
+	field_command_cursor = 0
 	saves = SaveStore.new("user://HD2DPreview/Records")
 	GameplaySettings.settings_path = "user://HD2DPreview/GameplaySettings.json"
 	GameplaySettings.settings = null
@@ -166,6 +171,11 @@ func _process(_delta: float) -> void:
 	late_update()
 
 
+func _input(event: InputEvent) -> void:
+	if menu is InputMappingMenu and menu.listening:
+		menu.capture(event)
+
+
 ## 只有自由行走需要额外的显示帧。切换场景时丢弃上一格的插值。
 func _sync_field_refresh() -> void:
 	_field_refresh_active = mode == ScreenMode.WORLD
@@ -185,6 +195,8 @@ func update() -> void:
 	GameBohaiBridgePass.sample_original_bohai_bridge_buttons(self, source_buttons)
 	GameGuanZhangDeparture.sample_original_guan_zhang_buttons(self)
 	clock += frame_elapsed
+	if _rift_blocked_direction >= 0 and read_walking_direction() != _rift_blocked_direction:
+		_rift_blocked_direction = -1
 	if state != null and not records_active and mode != ScreenMode.TITLE:
 		state.play_seconds = maxf(0.0, state.play_seconds) + frame_elapsed
 	GameRecordOfficer.update_record_officer_cursor(self, frame_elapsed)
@@ -309,6 +321,10 @@ func tick_field_dialogue(delta_time: float, advance: bool) -> void:
 func tick_field_dialogue_input(delta_time: float, held: int, fresh: int) -> void:
 	if mode != ScreenMode.DIALOGUE or dialogue == null:
 		return
+	# 宝箱的两页之间需要先结算，分别由两个面板显示。末页和选项不产生连按。
+	if not dialogue.is_typing and (dialogue.source_final_held_confirmation \
+			or (dialogue.instant_text and not dialogue.is_last_page)):
+		fresh |= dialogue.page_hold.repeat_button(delta_time, held)
 	if GameDialogue.tick_original_reference_dialogue(self, delta_time, held, fresh):
 		return
 	var active_dialogue = dialogue
@@ -397,6 +413,11 @@ func move_direction(direction: int) -> bool:
 	var facing = facing_tile()
 	var x: int = facing[0]
 	var y: int = facing[1]
+	if state.rift_stage > 0:
+		if TimeRift.approach(self, x, y):
+			return true
+		return try_begin_world_step(x, y, database.behavior_at(x, y, navigation.category(state.place),
+				state.map_variants, state.place, ChestMapRules.opened_mask(state, state.place)))
 	var siege: int = SiegeRules.find_triggered_battle(state, database, x, y)
 	if siege >= 0:
 		GameBattle.start_fixed_battle(self, siege)
@@ -412,6 +433,13 @@ func move_direction(direction: int) -> bool:
 
 
 func try_begin_world_step(x: int, y: int, behavior: int) -> bool:
+	# 先判定换场，再检查地形。长按方向关掉对话后，松开或换方向才再次触发。
+	if state.rift_stage > 0 and TimeRift.blocks_transfer(state, x, y, behavior):
+		if _rift_blocked_direction != state.direction:
+			if read_walking_direction() == state.direction:
+				_rift_blocked_direction = state.direction
+			say(TimeRift.SEALED, -1, return_to_world, false, false, DialogueWaitRules.DialogueWait.FRESH_AB)
+		return true
 	if not navigation.can_enter(state, x, y, GameplaySettings.walk_through_walls()):
 		if SoundRules.should_play_blocked_movement(int(clock * 60)):
 			audio_player.effect(SoundRules.effect(SoundRules.SoundCue.BLOCKED_MOVEMENT))
@@ -448,6 +476,9 @@ func on_step_completed() -> void:
 
 
 func complete_world_step_scene(behavior: int) -> void:
+	if state.rift_stage > 0:
+		TimeRift.land(self)
+		return
 	var stairs = WorldTransitionRules.find_stair(database, state.x, state.y, state.place) if behavior == 0x0F else null
 	# Ordinary entrances call E495. Stairs select E495/E50D with
 	# raw4 bits10/80; returning to the parent always stacks at E50D.
@@ -463,6 +494,7 @@ func complete_world_step_scene(behavior: int) -> void:
 
 
 func begin_new_game() -> void:
+	field_command_cursor = 0
 	cancel_records()
 	GameSpecialBattles.cancel_special_battle(self)
 	GameEnding.cancel_ending(self)
@@ -505,7 +537,13 @@ func facing_tile() -> Array:
 
 
 func try_field_interaction() -> bool:
-	if GameSearch.try_interact_with_quest_item(self):
+	if state.rift_stage > 0:
+		var front = facing_tile()
+		if TimeRift.approach(self, front[0], front[1]):
+			return true
+		if state.rift_gate_open and TimeRiftMap.cell(front[0], front[1]) == TimeRiftMap.GATES[state.rift_stage]:
+			return move_direction(state.direction)
+	elif GameSearch.try_interact_with_quest_item(self):
 		return true
 	var resolved = resolve_field_interaction()
 	match resolved[0]:
@@ -546,6 +584,9 @@ func resolve_field_interaction() -> Array:
 	if not front_exists:
 		return [FieldInteraction.NONE, x, y, null]
 	var behavior: int = database.behavior_at(front_x, front_y, category, state.map_variants, state.place, opened)
+	if state.rift_stage > 0:
+		var sealed := TimeRift.blocks_transfer(state, front_x, front_y, behavior)
+		return [FieldInteraction.ENTER if sealed else FieldInteraction.NONE, x, y, null]
 	var entrance: bool = behavior == 0x0E and WorldTransitionRules.find_ordinary_entry(database, front_x, front_y) != null
 	var stairs: bool = behavior == 0x0F and (WorldTransitionRules.find_stair(database, front_x, front_y, state.place) != null or state.returns.size() > 0)
 	return [FieldInteraction.ENTER if entrance or stairs else FieldInteraction.NONE, x, y, null]
@@ -566,6 +607,15 @@ func find_talk_target(x: int, y: int, category: int, opened: int) -> Array:
 
 func talk_to_npc(npc, x: int) -> void:
 	world_actors.face(npc, (state.direction + 2) & 3)
+	if TimeRift.try_talk(self, npc):
+		return
+	if npc.slot == ZuoCiTrial.SLOT and npc.place == state.place:
+		talking_npc_local_x = null
+		speaker_id = -1
+		ZuoCiTrial.talk(self)
+		return
+	if GuanYuHealing.try_talk(self, npc):
+		return
 	talking_npc_local_x = x & 15
 	speaker_id = npc.general_id
 	GameFieldTalk.begin_original_field_talk(self, npc)
@@ -581,6 +631,7 @@ func return_to_world() -> void:
 
 
 func reset_world_visuals(initial_formation: bool = false) -> void:
+	_rift_blocked_direction = -1
 	# GameScriptedNpcMotion / GameFloodPlan / GameFieldTalk / GameBohaiBridgePass /
 	cancel_lu_bu_departure()
 	cancel_guan_zhang_departure()
@@ -723,6 +774,7 @@ func update_hud(hud: UiScene, units: BattleScene, backdrop_only := false) -> voi
 
 ## 画面切换时只更新当前场景，隐藏的页面不参与合成。
 func render_frame() -> void:
+	crt_layer.visible = GameplaySettings.crt_filter()
 	var transition := mode == ScreenMode.TRANSITION
 	var ending := mode == ScreenMode.ENDING
 	var title := mode == ScreenMode.TITLE and not records_active
@@ -843,6 +895,9 @@ func capture_frame(path: String) -> void:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if menu is InputMappingMenu:
+			menu.cancel_capture()
 	if what == NOTIFICATION_PREDELETE:
 		on_destroy()
 
@@ -1368,6 +1423,7 @@ var visual_after = null
 var visual_completed = null
 var battle_defeat_key_wait: bool = false
 var field_overview_menu = null
+var field_command_cursor := 0
 
 
 ## 不得重复声明字段、不得重复转发（IsOriginalShopUiVisible /

@@ -35,6 +35,39 @@ static func set_original_level_up_prompt(app, active: bool, ticks: int = 0) -> v
 		app.dialogue.source_confirmation_ticks = ticks
 
 
+static func _message_text(app, step) -> String:
+	var context := RomTextContext.new()
+	context.actor_id = step.actor_id
+	context.secondary_id = step.actor_id
+	context.target_id = step.actor_id
+	context.tactic_id = step.tactic_id
+	context.amount = step.amount
+	var text := GameDialogue.format_rom_text(app, app.database.dialogue(step.dialogue_id), context)
+	if step.dialogue_id == 0x02C:
+		text += GameDialogue.format_rom_text(app, app.database.dialogue(0x02D), context)
+	return text
+
+
+## 按原顺序执行同一级的成长和习得，只把段与段之间的确认合并到本级末尾。
+static func _show_level_report(app, title: String, next: Callable) -> void:
+	var lines := PackedStringArray([title])
+	while true:
+		var step = app.level_up_sequence.next(true)
+		if step.kind == LevelUpSequence.LevelUpStepKind.LEVEL_END:
+			break
+		if step.kind == LevelUpSequence.LevelUpStepKind.MESSAGE:
+			lines.append(_message_text(app, step))
+	app.level_up_messages += lines.size()
+	app.level_up_message = true
+	if app.battle != null and app.battle_controller != null:
+		GameBattleSurrender.show_source_aftermath_message(app, "\n".join(lines), next, false, 0x02A)
+		return
+	# 野外由普通对话框按实际行宽分页。
+	var text := "".join(lines)
+	GameDialogue.say(app, text, -1, next, false, false, DialogueWait.FRESH_AB)
+	GameDialogue.configure_reference_field_dialogue(app, FieldTextLayout.from_revised(text, false))
+
+
 static func advance_original_level_up(app) -> void:
 	if not owns_original_level_up(app):
 		cancel_original_level_ups(app)
@@ -43,7 +76,10 @@ static func advance_original_level_up(app) -> void:
 	set_original_level_up_prompt(app, false)
 	while owns_original_level_up(app):
 		app.level_up_step = app.level_up_sequence.next()
-		if app.battle_controller != null and app.battle_controller.presentation.post_victory_summary:
+		# 连升时序列会先检查下一级。等该级正文出现，再同步左侧的历练数字。
+		if app.battle_controller != null and app.battle_controller.presentation.post_victory_summary \
+				and (app.level_up_step.kind == LevelUpSequence.LevelUpStepKind.MESSAGE \
+				or not app.database.revised_dialogues.has(0x02A)):
 			app.battle_controller.presentation.summary_level = app.state.level
 		if app.level_up_step.kind == LevelUpSequence.LevelUpStepKind.COMPLETE:
 			var completed: Callable = app.level_up_completed
@@ -60,6 +96,9 @@ static func advance_original_level_up(app) -> void:
 				app.audio_player.jingle(app.level_up_step.music_id)
 			continue
 		if app.level_up_step.kind == LevelUpSequence.LevelUpStepKind.HELD_AB_WAIT:
+			# 野外升级由报告末尾确认，不再对空窗口或上一级已确认的文字重复提问。
+			if app.battle == null and app.database.revised_dialogues.has(0x02A):
+				continue
 			app.level_up_wait_accepted = false
 			app.level_up_wait_frames = 0
 			app.level_up_wait_accumulator = 0.0
@@ -75,21 +114,16 @@ static func advance_original_level_up(app) -> void:
 			set_original_level_up_prompt(app, true, app.level_up_prompt_ticks)
 			return
 		var message_step = app.level_up_step
-		var context := RomTextContext.new()
-		context.actor_id = app.level_up_step.actor_id
-		context.secondary_id = app.level_up_step.actor_id
-		context.target_id = app.level_up_step.actor_id
-		context.tactic_id = app.level_up_step.tactic_id
-		context.amount = app.level_up_step.amount
-		var text: String = GameDialogue.format_rom_text(app, app.database.dialogue(app.level_up_step.dialogue_id), context)
-		if message_step.dialogue_id == 0x02C:
-			text += GameDialogue.format_rom_text(app, app.database.dialogue(0x02D), context)
+		var text := _message_text(app, message_step)
 		var next := func() -> void:
 			if generation != app.level_up_generation or not owns_original_level_up(app) \
 					or app.level_up_step != message_step:
 				return
 			app.level_up_message = false
 			advance_original_level_up(app)
+		if message_step.dialogue_id == 0x02A and app.database.revised_dialogues.has(0x02A):
+			_show_level_report(app, text, next)
+			return
 		if app.battle != null and app.battle_controller != null:
 			# The existing aftermath ticker owns typing. Only this
 			# sequence owns the explicit B582 D456 boundaries.
@@ -152,6 +186,9 @@ static func update_original_level_ups(app, delta_time: float) -> bool:
 	if not app.level_up_wait_accepted:
 		var instant := GameplaySettings.instant_dialogue()
 		var buttons: int = app.fresh_dialogue_buttons if instant else app.held_dialogue_buttons
+		# 连续升级时，上一级的最后一页和下一级的第一页之间也允许长按翻页。
+		if instant and app.level_up_messages > 0 and app.battle_controller != null:
+			buttons |= app.battle_controller.page_hold.repeat_button(delta_time, app.held_dialogue_buttons)
 		if (buttons & DialogueWaitRulesScript.AB_MASK) != 0:
 			app.level_up_wait_accepted = true
 			app.level_up_wait_frames = 0 if instant else DialogueWaitRulesScript.CONFIRMATION_FRAMES

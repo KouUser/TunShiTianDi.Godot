@@ -26,6 +26,7 @@ func show_ground(kind: int, panorama: Texture2D, dimensions: Vector2i, snowfall 
 	atmosphere.battle(kind, snowfall)
 	if terrain != kind or _snowfall != snowfall:
 		_snowfall = snowfall
+		landscape.set_shader_parameter("snow", 0.0 if kind == BattleBackdrop.BackdropTerrain.CAVE else clampf(snowfall, 0.0, 1.0))
 		landscape.set_shader_parameter("beam_strength", atmosphere.beam_strength())
 		var sunlight := 1.0 - 0.55 * clampf(snowfall, 0.0, 1.0)
 		if kind == BattleBackdrop.BackdropTerrain.CAVE:

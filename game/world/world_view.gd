@@ -30,7 +30,7 @@ func _init(database_: RomDatabase, navigation_: WorldNavigation, art_: RomArt,
 
 ## 可见图块由地形规则直接解析。进入地点时无须再为全图生成 NPC、传送点和图层。
 func scenery_for(place: int, category: int) -> MapSceneryRules:
-	if place < 0 or place >= 128:
+	if place < 0 or place >= 128 or TimeRiftMap.contains(place):
 		return null
 	var entry = database.place(place)
 	if entry == null or entry.category != category:
@@ -41,7 +41,7 @@ func scenery_for(place: int, category: int) -> MapSceneryRules:
 
 
 func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
-		step_progress: float, into: Array, ui_scale := 1.0) -> void:
+		step_progress: float, into: Array, ui_scale := 1.0, projection: HdProjection = null) -> void:
 	into.clear()
 	var padding := GameDisplay.art_padding(canvas_width, ui_scale)
 	var to_ui := GameDisplay.art_scale(ui_scale) / ui_scale
@@ -72,12 +72,13 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 		if actor.screen_position_override and actor.screen_tracks_camera:
 			x -= roundi(visual_x - actor.screen_camera_x)
 			y -= roundi(visual_y - actor.screen_camera_y)
-		if window_suppresses(state.place, x - side_tiles_pixels, y, to_ui):
+		if _hidden_by_window(state.place, x - side_tiles_pixels, y, to_ui, projection, actor.transpose_image):
 			continue
 		if actor_screen_offset_y != 0:
 			y = ViewportRules.positive_modulo(y - 1 + actor_screen_offset_y, 256) + 1
+		var lift := projection.lift if projection != null else 0.0
 		if x < -16 - padding.x or x >= canvas_width + padding.x \
-				or y < -16 - padding.y or y >= GameDisplay.LOGICAL_HEIGHT + padding.y:
+				or y + lift < -16 - padding.y or y + lift >= GameDisplay.LOGICAL_HEIGHT + padding.y:
 			continue
 		var appearance: int = actor.appearance_id_override if actor.appearance_id_override >= 0 else npc.general_id
 		var draw := _make_draw(appearance, actor.direction, actor.animation, x, y, actor.transpose_image)
@@ -97,7 +98,7 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 		var position: Vector2 = party_trail.pixel_position(state, slot, step_progress)
 		var px: int = roundi(position.x) - camera_x
 		var py: int = roundi(position.y) - camera_y + WorldVisualRules.SPRITE_Y_OFFSET
-		if window_suppresses(state.place, px - side_tiles_pixels, py, to_ui):
+		if _hidden_by_window(state.place, px - side_tiles_pixels, py, to_ui, projection, false):
 			continue
 		if actor_screen_offset_y != 0:
 			py = ViewportRules.positive_modulo(py - 1 + actor_screen_offset_y, 256) + 1
@@ -132,6 +133,16 @@ func _water_at(state, px: int, continuous_py: int, category: int, opened_chests:
 	var y: int = ViewportRules.continuous_tile_y_to_encoded_tile_y(continuous_py)
 	var block: int = database.block_at(px, y, category, state.map_variants, state.place, opened_chests)
 	return WorldVisualRules.water_mask(category, block) == 15
+
+
+func _hidden_by_window(place: int, x: int, y: int, to_ui: float, projection: HdProjection, bed: bool) -> bool:
+	if projection != null and projection.lens != HdProjection.FLAT:
+		var center := projection.extent * 0.5
+		var point := center + Vector2(x - 120, y - 112)
+		var projected := projection.actor_center(point, bed) - center
+		x = roundi(projected.x) + 120
+		y = roundi(projected.y) + 112
+	return window_suppresses(place, x, y, to_ui)
 
 
 func window_suppresses(place: int, x: int, y: int, to_ui := 1.0) -> bool:

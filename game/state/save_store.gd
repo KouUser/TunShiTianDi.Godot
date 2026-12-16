@@ -12,7 +12,7 @@ func _init(directory: String) -> void:
 
 
 func path_for(slot: int) -> String:
-	return _combine(_directory, "journey-" + str(clampi(slot, 1, RecordRules.UI_SLOT_COUNT)) + ".json")
+	return _directory.path_join("journey-" + str(clampi(slot, 1, RecordRules.UI_SLOT_COUNT)) + ".json")
 
 
 func exists(slot: int) -> bool:
@@ -25,24 +25,22 @@ func save(state, slot: int) -> bool:
 		return false
 	if not _validate_gate(state):
 		return false
-	if not _create_directory(_directory):
+	if not SaveFiles.ensure_directory(_directory):
 		return false
 	var path := path_for(slot)
 	var temporary := path + ".writing"
 	var data := _to_dict(state)
 	data["savedAtUnix"] = int(Time.get_unix_time_from_system())
-	if not _write_all_text(temporary, JSON.stringify(data, "    ")):
+	if not SaveFiles.write_bytes(temporary, JSON.stringify(data, "    ").to_utf8_buffer()):
 		return false
-	# Verify the serialized round-trip before atomically replacing a valid save.
+	# 临时文件需要能还原成合法进度，校验失败时保留旧档。
 	var reloaded = _deserialize(FileAccess.get_file_as_string(temporary))
 	if reloaded == null:
 		push_warning("Save load failed: Empty save.")
 		return false
 	if not _validate_gate(reloaded):
 		return false
-	if FileAccess.file_exists(path):
-		return _replace(temporary, path, path + ".backup")
-	return _move(temporary, path)
+	return SaveFiles.replace(temporary, path, path + ".backup")
 
 
 func try_load(slot: int) -> Array:
@@ -61,8 +59,6 @@ func try_load(slot: int) -> Array:
 	return [true, state, ""]
 
 
-
-## JsonUtility.FromJson<GameState>(File.ReadAllText(path))：非法 JSON → null。
 static func _deserialize(text: String):
 	var parsed: Variant = JSON.parse_string(text)
 	if not (parsed is Dictionary):
@@ -110,6 +106,12 @@ static func _to_dict(state) -> Dictionary:
 		"speedSteps": int(state.speed_steps),
 		"smokeSteps": int(state.smoke_steps),
 		"randomSeed": int(state.random_seed),
+		"zuoCiRoute": _ints(state.zuo_ci_route),
+		"zuoCiWins": int(state.zuo_ci_wins),
+		"campaignCleared": state.campaign_cleared,
+		"riftStage": state.rift_stage,
+		"riftGateOpen": state.rift_gate_open,
+		"riftClears": state.rift_clears,
 		"party": members,
 		"formation": _ints(state.formation),
 		"flags": _ints(state.flags),
@@ -126,15 +128,15 @@ static func _to_dict(state) -> Dictionary:
 		"foodMarchInterval": int(state.food_march_interval),
 		"foodMarchCost": int(state.food_march_cost),
 		"marchEffectFlags": int(state.march_effect_flags),
-		"marchEffectsExplicit": _flag(state.march_effects_explicit),
+		"marchEffectsExplicit": JsonFields.saved_flag(state.march_effects_explicit),
 		"detoxSteps": int(state.detox_steps),
-		"smokeFromTactic": _flag(state.smoke_from_tactic),
+		"smokeFromTactic": JsonFields.saved_flag(state.smoke_from_tactic),
 		"reserve": _ints(state.reserve),
 		"issuedWeapons": _ints(state.issued_weapons),
 		"equipmentBag": _ints(state.equipment_bag),
 		"vacantSlots": vacant,
 		"sharedItemSlots": _ints(state.shared_item_slots),
-		"legacySearchMigrated": _flag(state.legacy_search_migrated),
+		"legacySearchMigrated": JsonFields.saved_flag(state.legacy_search_migrated),
 	}
 
 
@@ -186,28 +188,31 @@ static func _from_dict(d: Dictionary):
 		state.smoke_steps = int(d["smokeSteps"])
 	if d.has("randomSeed"):
 		state.random_seed = int(d["randomSeed"])
+	if d.has("zuoCiRoute"):
+		state.zuo_ci_route.assign(_ints(JsonFields.array(d, "zuoCiRoute")))
+	state.zuo_ci_wins = clampi(int(d.get("zuoCiWins", 0)), 0, 3)
 	if d.has("party"):
 		state.party = []
-		for e in _arr(d, "party"):
+		for e in JsonFields.array(d, "party"):
 			if e is Dictionary:
 				var member = GameState.PartyMember.from_dict(e)
-				member.zero_soldier_alive = _flag(e.get("zeroSoldierAlive", false))
+				member.zero_soldier_alive = JsonFields.saved_flag(e.get("zeroSoldierAlive", false))
 				state.party.append(member)
 	if d.has("formation"):
-		state.formation = _ints(_arr(d, "formation"))
+		state.formation = _ints(JsonFields.array(d, "formation"))
 	if d.has("flags"):
-		state.flags = _ints(_arr(d, "flags"))
+		state.flags = _ints(JsonFields.array(d, "flags"))
 	if d.has("defeatedBattles"):
-		state.defeated_battles = _ints(_arr(d, "defeatedBattles"))
+		state.defeated_battles = _ints(JsonFields.array(d, "defeatedBattles"))
 	if d.has("openedTreasures"):
-		state.opened_treasures = _ints(_arr(d, "openedTreasures"))
+		state.opened_treasures = _ints(JsonFields.array(d, "openedTreasures"))
 	if d.has("mapVariants"):
-		state.map_variants = _ints(_arr(d, "mapVariants"))
+		state.map_variants = _ints(JsonFields.array(d, "mapVariants"))
 	elif state.map_variants.size() != 256:
 		state.map_variants = _zeros(256)
 	if d.has("returns"):
 		state.returns = []
-		for e in _arr(d, "returns"):
+		for e in JsonFields.array(d, "returns"):
 			if e is Dictionary:
 				var world_return = GameState.WorldReturn.new()
 				world_return.x = int(e.get("x", 0))
@@ -219,7 +224,7 @@ static func _from_dict(d: Dictionary):
 		state.field_tactic_cave_entry_warp_id = int(d["fieldTacticCaveEntryWarpId"])
 	if d.has("worldTrail"):
 		state.world_trail = []
-		for e in _arr(d, "worldTrail"):
+		for e in JsonFields.array(d, "worldTrail"):
 			if e is Dictionary:
 				var point = GameState.WorldTrailPoint.new()
 				point.x = int(e.get("x", 0))
@@ -231,9 +236,9 @@ static func _from_dict(d: Dictionary):
 	if d.has("mapFormation"):
 		state.map_formation = int(d["mapFormation"])
 	if d.has("mapFormationSlots"):
-		state._map_formation_slots = _ints(_arr(d, "mapFormationSlots"))
+		state._map_formation_slots = _ints(JsonFields.array(d, "mapFormationSlots"))
 	if d.has("mapFormationRoster"):
-		state.map_formation_roster = _ints(_arr(d, "mapFormationRoster"))
+		state.map_formation_roster = _ints(JsonFields.array(d, "mapFormationRoster"))
 	if d.has("foodMarchCounter"):
 		state.food_march_counter = int(d["foodMarchCounter"])
 	if d.has("foodMarchInterval"):
@@ -243,26 +248,26 @@ static func _from_dict(d: Dictionary):
 	if d.has("marchEffectFlags"):
 		state.march_effect_flags = int(d["marchEffectFlags"])
 	if d.has("marchEffectsExplicit"):
-		state.march_effects_explicit = _flag(d["marchEffectsExplicit"])
+		state.march_effects_explicit = JsonFields.saved_flag(d["marchEffectsExplicit"])
 	if d.has("detoxSteps"):
 		state.detox_steps = int(d["detoxSteps"])
 	if d.has("smokeFromTactic"):
-		state.smoke_from_tactic = _flag(d["smokeFromTactic"])
+		state.smoke_from_tactic = JsonFields.saved_flag(d["smokeFromTactic"])
 	if d.has("reserve"):
-		state.reserve = _ints(_arr(d, "reserve"))
+		state.reserve = _ints(JsonFields.array(d, "reserve"))
 	if d.has("issuedWeapons"):
-		state.issued_weapons = _ints(_arr(d, "issuedWeapons"))
+		state.issued_weapons = _ints(JsonFields.array(d, "issuedWeapons"))
 	if d.has("vacantSlots"):
 		state.vacant_slots = []
-		for e in _arr(d, "vacantSlots"):
+		for e in JsonFields.array(d, "vacantSlots"):
 			if e is Dictionary:
 				state.vacant_slots.append(GameState.VacantPartySlot.from_dict(e))
 	if d.has("sharedItemSlots"):
-		state.shared_item_slots = _ints(_arr(d, "sharedItemSlots"))
+		state.shared_item_slots = _ints(JsonFields.array(d, "sharedItemSlots"))
 	elif state.shared_item_slots.size() != 0xC8:
 		state.shared_item_slots = _zeros(0xC8)
 	if d.has("legacySearchMigrated"):
-		state.legacy_search_migrated = _flag(d["legacySearchMigrated"])
+		state.legacy_search_migrated = JsonFields.saved_flag(d["legacySearchMigrated"])
 	state.read_equipment_bag(d)
 	return state
 
@@ -299,12 +304,7 @@ static func _validate_gate(state) -> bool:
 	return true
 
 
-static func _arr(d: Dictionary, key: String) -> Array:
-	var raw: Variant = d.get(key, [])
-	return raw if raw is Array else []
-
-
-## 手工编辑/损坏的 JSON 才会出现 null），因此 null → 0 而不是报错。
+## 兼容旧档中用 null 填充的数组项。
 static func _ints(values) -> Array:
 	var result: Array = []
 	if values == null:
@@ -316,61 +316,6 @@ static func _ints(values) -> Array:
 
 static func _zeros(count: int) -> Array:
 	var result: Array = []
-	for i in range(count):
-		result.append(0)
+	result.resize(count)
+	result.fill(0)
 	return result
-
-
-static func _flag(value) -> bool:
-	if value is bool:
-		return value
-	if value is String:
-		return value.to_lower() == "true" or value.to_lower() == "yes"
-	if value == null:
-		return false
-	return int(value) != 0
-
-
-
-static func _combine(a: String, b: String) -> String:
-	if a.is_empty():
-		return b
-	return a + b if a.ends_with("/") else a + "/" + b
-
-
-static func _create_directory(path: String) -> bool:
-	if path.is_empty():
-		return false
-	return DirAccess.make_dir_recursive_absolute(path) == OK
-
-
-static func _write_all_text(path: String, text: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Could not write " + path + ": " + error_string(FileAccess.get_open_error()))
-		return false
-	file.store_string(text) # UTF-8 无 BOM == new UTF8Encoding(false)
-	var failed := file.get_error() != OK
-	file = null
-	return not failed
-
-
-static func _move(source: String, destination: String) -> bool:
-	return DirAccess.rename_absolute(source, destination) == OK
-
-
-static func _remove(path: String) -> bool:
-	return DirAccess.remove_absolute(path) == OK
-
-
-static func _replace(temporary: String, path: String, backup: String) -> bool:
-	if not FileAccess.file_exists(path):
-		return _move(temporary, path)
-	if not backup.is_empty() and FileAccess.file_exists(backup) and not _remove(backup):
-		return false
-	if backup.is_empty():
-		if not _remove(path):
-			return false
-	elif not _move(path, backup):
-		return false
-	return _move(temporary, path)

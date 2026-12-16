@@ -235,15 +235,108 @@ func _pick_gate_pair(app) -> Array:
 	return [blocked, open]
 
 
+func _check_imperial_seal(db: RomDatabase) -> void:
+	var led := true
+	var exhausted := true
+	for chapter in range(1, 9):
+		var available := EncounterRules.candidate_ids(db, chapter)
+		for seed in range(1, 17):
+			var party := EncounterRules.build_party(db, chapter, 2, [seed], null, [], null, true)
+			led = led and not party.is_empty() and available.has(party[0].id)
+		var none := EncounterRules.build_party(db, chapter, 2, [1], null, available, null, true)
+		exhausted = exhausted and none.is_empty()
+	_ok(led and exhausted, "玉玺只选本章可遇武将领队，无人可选时不刷重复武将")
+	var free_bonus := 0
+	var unchanged := true
+	for sample in 16384:
+		var seed := (sample * 2654435761) & 0xFFFFFFFF
+		var normal := SurrenderRules.advance_response(seed)
+		var sealed := SurrenderRules.advance_response(seed, true)
+		if normal[0] in [SurrenderRules.SurrenderDemand.FREE, SurrenderRules.SurrenderDemand.REFUSES]:
+			unchanged = unchanged and normal == sealed
+		elif sealed[0] == SurrenderRules.SurrenderDemand.FREE:
+			free_bonus += 1
+	_ok(unchanged and absf(free_bonus / 16384.0 - 0.30) < 0.01,
+			"玉玺不改拒降或原无偿归顺，只将部分付费招降转为免费")
+
+
+func _check_cursor_memory(app, enabled: bool) -> void:
+	GameplaySettings.settings.input_memory = enabled
+	var allies := []
+	for id in [0xA8, 0xA9, 0x66]:
+		allies.append(BattleLoadout.from_character(app.database, id, 50))
+	var enemy = BattleLoadout.from_character(app.database, 1, 1, true)
+	var battle := BattleEngine.new(allies, [enemy])
+	battle.allied_strategist_id = allies[2].id
+	battle.allied_tactic_ids = allies[2].tactic_ids
+	battle.allied_sp = 180
+	battle.formation_level = 50
+	var controller := BattleController.new(app.database, app.art, battle, null, null, null)
+	var confirm := controller.tick.bind(1.0 / 60, -1, true, false, false)
+	var cancel := controller.tick.bind(1.0 / 60, -1, false, true, false)
+	var mode := "开启" if enabled else "关闭"
+	controller.selection = 2
+	confirm.call()
+	var first := controller.choice_selection
+	for id in [BattleController.SPECIAL_TACTIC_CHOICE, BattleController.FORMATION_CHOICE]:
+		var entry: int = controller.choice_ids.find(id)
+		controller.choice_selection = entry
+		confirm.call()
+		cancel.call()
+		_ok(controller.choice_selection == (entry if enabled else first), mode + "记忆时返回谋略列表 %d" % id)
+	cancel.call()
+	_ok(controller.selection == (2 if enabled else 0), mode + "记忆时返回战斗指令")
+
+	allies[0].inventory = [0x28, 0x29, 0x2A]
+	controller.selection = 6
+	confirm.call()
+	controller.choice_selection = 2
+	confirm.call()
+	cancel.call()
+	_ok(controller.choice_selection == (2 if enabled else 0), mode + "记忆时从选人返回物品列表")
+	cancel.call()
+	allies[0].inventory.pop_front()
+	controller.begin_commands()
+	_ok(controller.selection == (6 if enabled else 0), mode + "记忆时新一轮按武将恢复指令")
+	controller.selection = 6
+	confirm.call()
+	_ok(controller.choice_selection == (1 if enabled else 0), mode + "记忆时物品换位按编号定位")
+	cancel.call()
+	allies[0].inventory.pop_back()
+	controller.selection = 6
+	confirm.call()
+	_ok(controller.choice_selection == 0, "物品用完回到首项")
+	cancel.call()
+
+	controller.selection = 4
+	confirm.call()
+	_ok(controller.actor == 1 and controller.selection == 0, "下一名武将不继承前一人的指令")
+	controller.selection = BattleController.UNIT_COMMAND_ACTIONS.find(2)
+	confirm.call()
+	cancel.call()
+	cancel.call()
+	_ok(controller.actor == 0 and controller.selection == (4 if enabled else 0), mode + "记忆时撤回前一人指令")
+	allies[0].soldiers = 0
+	controller.begin_commands()
+	_ok(controller.actor == 1 and controller.selection == (2 if enabled else 0), mode + "记忆时新首将使用首将指令布局")
+	var next := BattleController.new(app.database, app.art, battle, null, null, null)
+	_ok(next.selection == 0, "新战斗不继承旧指令")
+
+
 func _initialize() -> void:
 	_run_in_tree.call_deferred()
 
 
 func _run_in_tree() -> void:
+	# 野战和结算按默认设置验证，隔离玩家存储的免遇敌与奖励倍率。
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	app.set_process(false)
 	_ok(app.database != null and app.art != null, "app._ready 装配（database/art）")
+	_check_imperial_seal(app.database)
+	_check_cursor_memory(app, true)
+	_check_cursor_memory(app, false)
 	var have_controller: bool = ResourceLoader.exists(M_CONTROLLER) and load(M_CONTROLLER) != null
 	print("  info 控制器 %s → %s" % [M_CONTROLLER,
 			"已落地（E 组真身深跑）" if have_controller else "未落地（E 组以 FakeController 鸭子顶替）"])

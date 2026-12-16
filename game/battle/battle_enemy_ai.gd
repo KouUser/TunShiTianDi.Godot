@@ -242,18 +242,19 @@ static func score_formation(engine, id: int) -> float:
 		score += (FormationRules.attack_multiplier(id, opposition, index, engine.formation_flat_terrain) / 256.0 - 1) * attack_weight * 11
 		score += (1 - FormationRules.defense_multiplier(id, opposition, index, engine.formation_flat_terrain) / 256.0) * physical * vulnerability * 12
 		score += (FormationRules.speed(id, index, unit.agility, engine.formation_flat_terrain) - unit.agility) * 0.09
+	# 计策易伤与附近有没有水无关，按白马、背水各自多承受的伤害估算。
+	var extra_damage := FormationRules.incoming_tactic_multiplier(id) / 256.0 - 1.0
+	if extra_damage > 0.0 and player_knows_damage(engine):
+		score -= tactics * 27 * extra_damage
 	match id:
 		FormationRules.FormationId.WHITE_HORSE:
 			if opposition == FormationRules.FormationId.SQUARE:
 				score += 32
-			if engine.water_nearby:
-				score -= 6
 		FormationRules.FormationId.FISH:
 			score += tactics * 28
 		FormationRules.FormationId.ARROW:
 			score += 7 * enemy_tactic_pressure(engine)
 		FormationRules.FormationId.BACKWATER:
-			score -= (tactics * 27) if engine.water_nearby else 4
 			if alive_count(engine.allies) <= 3:
 				score += 14
 		FormationRules.FormationId.SILENCE:
@@ -403,8 +404,7 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 			0x1F:
 				if player.reduced_tactic_damage or player.tactic_immunity > 0:
 					return 0.0
-				if not (player_knows_damage(engine, 1, 10) or player_knows_damage(engine, 0x4B, 0x4F) \
-						or player_knows_damage(engine, SanguowaiTactics.TRAP, SanguowaiTactics.TRAP)):
+				if not player_knows_damage(engine):
 					return 0.0
 				return magic * 43 * chance
 			0x2A:
@@ -445,11 +445,11 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 			return score_group_healing(engine, actor, tactic, plan) if (tactic.id >= 0x0B and tactic.id <= 0x0F) else 0.0
 
 
-static func player_knows_damage(engine, first: int, last: int) -> bool:
+static func player_knows_damage(engine, first: int = 1, last: int = SanguowaiTactics.TRAP) -> bool:
 	if engine.allied_tactic_ids == null:
 		return false
 	for id in engine.allied_tactic_ids:
-		if id >= first and id <= last:
+		if id >= first and id <= last and SanguowaiTactics.is_damage_tactic(id):
 			return true
 	return false
 
@@ -523,7 +523,7 @@ static func score_opponent_tactic(engine, actor_index: int, target_index: int, t
 	if not target.is_alive or (plan.player_hp[target_index] <= 0 and not target.zero_soldier_alive):
 		return 0.0
 	var source_id: int = tactic.sanguowai_id
-	if SanguowaiTactics.is_wood(source_id) or tactic.id <= 0x0A or source_id == 0x2F:
+	if SanguowaiTactics.is_damage_tactic(tactic.id):
 		return score_damage_tactic(engine, actor_index, target_index, tactic, plan)
 	if engine.effects[0].tactic_reflections.has(target_index) or plan.reserved_target_tactics.has(_target_key(tactic.id, target_index)):
 		return 0.0
@@ -614,8 +614,7 @@ static func expected_tactic_damage(engine, actor, target, tactic, divisor: int, 
 		damage = SanguowaiTactics.trap_damage(ceili(troops), reduced)
 	else:
 		# 第 7 档接近平均伤害，不抽取真实战斗的随机数。
-		damage = SanguowaiTactics.elemental_damage(tactic, actor.intelligence, 7, divisor,
-			reduced, engine.formation(1), engine.formation(side))
+		damage = SanguowaiTactics.elemental_damage(tactic, actor.intelligence, 7, divisor, reduced)
 	return engine.adjusted_tactic_damage(tactic, actor, target, side, damage)
 
 
@@ -666,7 +665,7 @@ static func reserve_enemy_action(engine, actor_index: int, choice: EnemyOption, 
 			if engine.enemies[index].is_alive:
 				plan.enemy_hp[index] = minf(engine.enemies[index].max_soldiers, plan.enemy_hp[index] + healing)
 		return
-	if not (SanguowaiTactics.is_wood(tactic.sanguowai_id) or tactic.id <= 0x0A or tactic.sanguowai_id == 0x2F):
+	if not SanguowaiTactics.is_damage_tactic(tactic.id):
 		return
 	var group: bool = choice.target == BattleTypes.BattleCommand.ALL_TARGETS or tactic.cursor_attribute == 0
 	var divisor: int = maxi(1, alive_count(engine.allies) - 1) if (group and SanguowaiTactics.group_selectable(tactic.sanguowai_id)) else 1

@@ -198,6 +198,8 @@ func landscape() -> void:
 	surface(WOODS, 0, "0101/0101")
 	Terrain.mountains(self)
 	Terrain.hills(self)
+	if place == TimeRiftMap.WORLD:
+		surface([TimeRiftMap.RUBBLE], 0, "52")
 	Terrain.pine_forest(self, WOODS)
 	# 北地松林与草原松林共用双株的林缘、林腹和树脚。
 	Terrain.pine_forest(self, [0x53], 0x54)

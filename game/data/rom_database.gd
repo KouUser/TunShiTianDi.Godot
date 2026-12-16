@@ -161,6 +161,9 @@ func _init(data) -> void:
 	for value in data.tactics: tactics[value.id] = value
 	for value in data.dialogues: dialogues[value.id] = value
 	for value in data.places: places[value.id] = value
+	# 隐藏关只占用空白地点，不改一代的入口、区域表和战役表。
+	places[TimeRiftMap.CAVE] = RomDataScript.RomPlace.from_dict({"id": TimeRiftMap.CAVE, "category": 2, "name": "袁术山洞"})
+	places[TimeRiftMap.WORLD] = RomDataScript.RomPlace.from_dict({"id": TimeRiftMap.WORLD, "category": 0, "name": "时空错乱"})
 	for value in data.glyphs:
 		if not glyphs.has(value.unicode): glyphs[value.unicode] = value
 
@@ -389,6 +392,8 @@ static func tileset_for_category(category: int) -> int:
 func block_at(global_x: int, global_y: int, category: int, map_variant_flags = null, place: int = -1, opened_chest_mask: int = 0) -> int:
 	if global_x < 0 or global_x >= 512 or global_y < 0 or global_y >= 1024:
 		return 0
+	if TimeRiftMap.contains(place):
+		return resolve_chest(TimeRiftMap.block_at(terrain, place, global_x, global_y), place, global_x, global_y, opened_chest_mask)
 	if is_instance_valid(terrain):
 		var painted := terrain.edited_block(place, global_x, global_y)
 		if painted >= 0:
@@ -400,6 +405,11 @@ func block_at(global_x: int, global_y: int, category: int, map_variant_flags = n
 ## 碰撞与地图绘制共用剧情覆盖。绘制已为补景取过原始编号，不必再做一次查表。
 func field_block(raw: int, global_x: int, global_y: int, category: int, map_variant_flags,
 		place: int, opened_chest_mask: int) -> int:
+	# 离屏寻路没有可编辑地图时，仍沿用北门外相同的行走格。
+	if place == LuoyangRuins.PLACE and not is_instance_valid(terrain):
+		var tile := LuoyangRuins.block_at(Vector2i(global_x, ViewportRules.encoded_tile_y_to_continuous_tile_y(global_y)))
+		if tile >= 0:
+			return tile
 	# 韩忠洞开启时在洞顶接一排山脊。与洞门读取同一剧情变体，通行和画面共用山格。
 	if global_y == 97 and global_x >= 295 and global_x <= 297 and category == 0 and place <= 0 \
 			and rom_block_at(297, 98, 0, map_variant_flags) == 0x07:
@@ -421,6 +431,8 @@ func behavior_at(global_x: int, global_y: int, category: int, map_variant_flags 
 		return 0x15
 	var block := block_at(global_x, global_y, category, map_variant_flags, place, opened_chest_mask)
 	var behavior: int = data.tilesets[tileset_for_category(category)].behaviors[block]
+	if place == LuoyangRuins.PLACE and behavior == 0x0f:
+		return LuoyangRuins.exit_behavior(global_x, global_y)
 	if category == 5 and behavior < 0x0e and on_land_bank(place, global_x, global_y, map_variant_flags, block):
 		return 0x14
 	return behavior

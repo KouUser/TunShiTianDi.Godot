@@ -21,7 +21,7 @@ static func field_tactic_points(app, strategist) -> int:
 static func require_strategist(app) -> bool:
 	if field_strategist(app) != null:
 		return true
-	app.say("请先任命军师。", -1, func(): app.show_field_command_menu(FieldCommand.TACTICS))
+	app.say("请先任命军师。", -1, GameMenus.show_commands.bind(app, FieldCommand.TACTICS))
 	return false
 
 
@@ -31,7 +31,7 @@ static func show_field_tactics(app) -> void:
 	app.show_menu("", [
 		MenuEntry.new(FIELD_TACTIC_LABELS[0], func() -> void: show_field_tactic_list(app)),
 		MenuEntry.new(FIELD_TACTIC_LABELS[1], func() -> void: app.show_field_formations()),
-	], func() -> void: app.show_field_command_menu(FieldCommand.TACTICS))
+	], GameMenus.show_commands.bind(app, FieldCommand.TACTICS))
 	app.configure_menu(177, 145, 62, 2)
 	app.present_field_popup(FieldCommand.TACTICS)
 
@@ -140,13 +140,13 @@ static func check_field_tactic(app, tactic_id: int, target_id: int) -> Array:
 	if learned.find(tactic_id) < 0:
 		return ["尚未学会。", healing]
 	if tactic_id == SanguowaiTactics.SMOKE:
-		if app.state.place != 0 and app.navigation.category(app.state.place) != 2:
+		if app.state.place not in [0, TimeRiftMap.WORLD] and app.navigation.category(app.state.place) != 2:
 			return ["此地不能使用。", healing]
 		var smoke_active: bool = not app.state.march_effects_explicit or (app.state.march_effect_flags & 4) != 0
 		if smoke_active and app.state.smoke_steps >= FieldResourceRules.EFFECT_DURATION:
 			return ["护身效果尚满。", healing]
 	elif tactic_id == SanguowaiTactics.DETOX:
-		if app.state.place != 0 and app.navigation.category(app.state.place) != 2:
+		if app.state.place not in [0, TimeRiftMap.WORLD] and app.navigation.category(app.state.place) != 2:
 			return ["此地不能使用。", healing]
 		if app.state.detox_steps >= SanguowaiTactics.DETOX_DURATION:
 			return ["杀毒效果尚满。", healing]

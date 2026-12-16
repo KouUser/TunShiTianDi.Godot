@@ -19,10 +19,13 @@ var description: String
 var blocked := false
 var _selection := -4
 var _current_only := false
+var _wide_troops: bool
 
 
 func _init(app, owner) -> void:
 	current = attributes(app, owner)
+	# 按能试穿的最大兵力预留宽度，移动光标时三列不跳动。
+	_wide_troops = BattleLoadout.troop_limit(owner.base_soldiers, OfficerLoot.TIGER_TALLY) >= 100_000
 
 
 ## 兵力比较上限，会心比较命中后的实际概率。概率使用万分数，避免差值取整丢失。
@@ -78,13 +81,23 @@ static func _value(stat: int, value: int) -> String:
 func draw(app, target, painter: RomArt, layout: FieldMenuLayout, owner, index: int,
 		panel: MenuPanel, opened_slot: int = -1) -> void:
 	preview(app, owner, index, opened_slot < 0)
+	var inscription := description.get_slice("\n", 1) if "\n" in description else ""
+	if not inscription.is_empty():
+		var extra := maxi(7, layout.pixels(40))
+		layout.gear_stats.size.y -= extra
+		layout.inventory_details = layout.inventory_details.grow_individual(0, extra, 0, 0)
 	UiSkin.frame(target, layout.gear_officer)
 	_draw_officer(app, target, painter, layout, owner)
 	_draw_gear_list(app, target, layout, owner, index, panel, opened_slot)
 	_draw_table(app, target, layout)
 	UiSkin.frame(target, layout.inventory_details)
 	var line := layout.inventory_caption()
-	var caption := description
+	var caption := description.get_slice("\n", 0)
+	if not inscription.is_empty():
+		var body := line.grow_individual(0, -2, 0, -2)
+		line = FieldMenuLayout.row(body, 0, 2)
+		GameFieldOverview.draw_reference_text(app, target, layout, inscription,
+				FieldMenuLayout.row(body, 1, 2), 37, UiSkin.muted)
 	if blocked:
 		GameFieldOverview.draw_reference_text(app, target, layout, "无法装备", line, 38,
 				ItemDetails.change_color(-1), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -93,7 +106,7 @@ func draw(app, target, painter: RomArt, layout: FieldMenuLayout, owner, index: i
 			reserve = maxi(reserve, ceili(PixelUiFont.full_width(layout.pixels(38)) * 4) + 4)
 		line.size.x -= reserve
 		if line.size.x < 160:
-			caption = ItemDetails.equipment_description(app.database.item(owner.entry_id(index)), true)
+			caption = ItemDetails.equipment_description(app.database.item(owner.entry_id(index)), true).get_slice("\n", 0)
 	elif not projected.is_empty() and current[CRITICAL] != projected[CRITICAL]:
 		# 只在几率改变时借用说明右端，六项常规属性始终留在原位。
 		var odds := line
@@ -103,8 +116,11 @@ func draw(app, target, painter: RomArt, layout: FieldMenuLayout, owner, index: i
 		_draw_stat(app, target, layout, odds, CRITICAL)
 		if not BULK_LABELS.has(index) and PixelUiFont.SMALL.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > line.size.x:
 			var item = app.database.item(owner.entry_id(index))
-			var effect := "会心+80个百分点" if item.id == OfficerLoot.BENHU_TALLY else ItemDetails.gear_power(item)
-			caption = item.name + "　" + effect
+			if not inscription.is_empty():
+				caption = ItemDetails.equipment_description(item, true).get_slice("\n", 0)
+			else:
+				var effect := "会心+80个百分点" if item.id == OfficerLoot.BENHU_TALLY else ItemDetails.gear_power(item)
+				caption = item.name + "　" + effect
 	GameFieldOverview.draw_reference_text(app, target, layout, caption, line, 39)
 
 
@@ -148,7 +164,7 @@ static func _draw_profile_line(app, target, layout: FieldMenuLayout, line: Rect2
 	GameFieldOverview.draw_reference_text(app, target, layout, value, line, 39, null, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## 三列两行，首列给五位兵力多留两个数字的位置。
+## 六位兵力的前后两组数字比其他列共多六位，缩短箭头两侧的空隙来补足宽度。
 func _draw_table(app, target, layout: FieldMenuLayout) -> void:
 	UiSkin.frame(target, layout.gear_stats)
 	var inner := layout.gear_stats.grow(-layout.pixels(24))
@@ -156,7 +172,9 @@ func _draw_table(app, target, layout: FieldMenuLayout) -> void:
 	var pad := clampi(floori((inner.size.x - 166) / 10.0), 1, layout.pixels(44))
 	# 三列各有两侧间距，优先从这六处匀出左端所需的宽度，保留数字的字号。
 	pad = maxi(1, pad - ceili((inner.size.x - content.size.x) / 6.0))
-	var side := floori((content.size.x - 16) / 3.0)
+	if _wide_troops:
+		pad = mini(pad, layout.pixels(28))
+	var side := floori((content.size.x - (30 if _wide_troops else 16)) / 3.0)
 	var left := content.position.x
 	for col in STAT_GROUPS.size():
 		var group: Array = STAT_GROUPS[col]
@@ -182,7 +200,7 @@ func _draw_stat(app, target, layout: FieldMenuLayout, row: Rect2i, stat: int) ->
 				values, 39, null, HORIZONTAL_ALIGNMENT_RIGHT)
 		return
 	var center := values.get_center().x
-	var gap := maxi(8, layout.pixels(60))
+	var gap := maxi(8, layout.pixels(40 if _wide_troops and stat != CRITICAL else 60))
 	var before := values
 	before.end.x = center - (gap >> 1)
 	GameFieldOverview.draw_reference_text(app, target, layout, _value(stat, current[stat]),

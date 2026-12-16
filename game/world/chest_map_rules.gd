@@ -13,6 +13,7 @@ enum SearchPayloadKind {
 	CHARACTER_ITEM,
 	HIDDEN_EVENT,
 	UNSUPPORTED,
+	EQUIPMENT,
 }
 
 static var _cached = null
@@ -31,6 +32,12 @@ static func data():
 		var data := ChestMapData.from_dict(parsed)
 		if not validate(data):
 			return null
+		for i in TimeRiftMap.CHESTS.size():
+			var chest: Vector3i = TimeRiftMap.CHESTS[i]
+			var slot = data.places[TimeRiftMap.CAVE].slots[i]
+			slot.x = chest.x
+			slot.y = TimeRiftMap.encoded(Vector2i(chest.x, chest.y)).y
+			slot.item_id = chest.z
 		_cached = data
 	return _cached
 
@@ -105,6 +112,8 @@ static func find_hidden_at_in(data, global_x: int, global_y: int):
 
 
 static func classify_payload(item_id: int, hidden: bool = false) -> int:
+	if hidden and OfficerLootScript.is_extended(item_id):
+		return SearchPayloadKind.EQUIPMENT
 	if item_id < 0 or item_id > 255:
 		return SearchPayloadKind.UNSUPPORTED
 	if item_id == 0:
@@ -202,15 +211,15 @@ class ChestMapData extends RefCounted:
 
 	static func from_dict(d: Dictionary) -> ChestMapData:
 		var v := ChestMapData.new()
-		v.schema_version = _J.get_int(d, "schemaVersion")
-		v.source_sha256 = _J.get_str(d, "sourceSha256")
-		for e in _J.arr(d, "compatibleSourceSha256"):
+		v.schema_version = JsonFields.get_int(d, "schemaVersion")
+		v.source_sha256 = JsonFields.get_str(d, "sourceSha256")
+		for e in JsonFields.array(d, "compatibleSourceSha256"):
 			v.compatible_source_sha256.append("" if e == null else String(e))
-		v.closed_block = _J.get_int(d, "closedBlock")
-		v.opened_block = _J.get_int(d, "openedBlock")
-		for e in _J.arr(d, "places"): v.places.append(ChestMapPlace.from_dict(e))
-		for e in _J.arr(d, "currencies"): v.currencies.append(ChestCurrency.from_dict(e))
-		for e in _J.arr(d, "hiddenSlots"): v.hidden_slots.append(HiddenSearchSlot.from_dict(e))
+		v.closed_block = JsonFields.get_int(d, "closedBlock")
+		v.opened_block = JsonFields.get_int(d, "openedBlock")
+		for e in JsonFields.array(d, "places"): v.places.append(ChestMapPlace.from_dict(e))
+		for e in JsonFields.array(d, "currencies"): v.currencies.append(ChestCurrency.from_dict(e))
+		for e in JsonFields.array(d, "hiddenSlots"): v.hidden_slots.append(HiddenSearchSlot.from_dict(e))
 		return v
 
 
@@ -224,12 +233,12 @@ class ChestCurrency extends RefCounted:
 
 	static func from_dict(d: Dictionary) -> ChestCurrency:
 		var v := ChestCurrency.new()
-		v.code = _J.get_int(d, "code")
-		v.is_food = _J.get_bool(d, "isFood")
-		v.base_amount = _J.get_int(d, "baseAmount")
-		v.random_mask = _J.get_int(d, "randomMask")
-		v.maximum_amount = _J.get_int(d, "maximumAmount")
-		v.source_offset = _J.get_int(d, "sourceOffset")
+		v.code = JsonFields.get_int(d, "code")
+		v.is_food = JsonFields.get_bool(d, "isFood")
+		v.base_amount = JsonFields.get_int(d, "baseAmount")
+		v.random_mask = JsonFields.get_int(d, "randomMask")
+		v.maximum_amount = JsonFields.get_int(d, "maximumAmount")
+		v.source_offset = JsonFields.get_int(d, "sourceOffset")
 		return v
 
 
@@ -241,10 +250,10 @@ class ChestMapPlace extends RefCounted:
 
 	static func from_dict(d: Dictionary) -> ChestMapPlace:
 		var v := ChestMapPlace.new()
-		v.place = _J.get_int(d, "place")
-		v.pointer = _J.get_int(d, "pointer")
-		v.source_offset = _J.get_int(d, "sourceOffset")
-		for e in _J.arr(d, "slots"): v.slots.append(ChestMapSlot.from_dict(e))
+		v.place = JsonFields.get_int(d, "place")
+		v.pointer = JsonFields.get_int(d, "pointer")
+		v.source_offset = JsonFields.get_int(d, "sourceOffset")
+		for e in JsonFields.array(d, "slots"): v.slots.append(ChestMapSlot.from_dict(e))
 		return v
 
 
@@ -259,13 +268,13 @@ class ChestMapSlot extends RefCounted:
 
 	static func from_dict(d: Dictionary) -> ChestMapSlot:
 		var v := ChestMapSlot.new()
-		v.slot = _J.get_int(d, "slot")
-		v.mask = _J.get_int(d, "mask")
-		v.x = _J.get_int(d, "x")
-		v.y = _J.get_int(d, "y")
-		v.item_id = _J.get_int(d, "itemId")
-		v.source_offset = _J.get_int(d, "sourceOffset")
-		v.raw = _J.ints(d, "raw")
+		v.slot = JsonFields.get_int(d, "slot")
+		v.mask = JsonFields.get_int(d, "mask")
+		v.x = JsonFields.get_int(d, "x")
+		v.y = JsonFields.get_int(d, "y")
+		v.item_id = JsonFields.get_int(d, "itemId")
+		v.source_offset = JsonFields.get_int(d, "sourceOffset")
+		v.raw = JsonFields.ints(d, "raw")
 		return v
 
 
@@ -279,34 +288,10 @@ class HiddenSearchSlot extends RefCounted:
 
 	static func from_dict(d: Dictionary) -> HiddenSearchSlot:
 		var v := HiddenSearchSlot.new()
-		v.slot = _J.get_int(d, "slot")
-		v.x = _J.get_int(d, "x")
-		v.y = _J.get_int(d, "y")
-		v.item_id = _J.get_int(d, "itemId")
-		v.source_offset = _J.get_int(d, "sourceOffset")
-		v.raw = _J.ints(d, "raw")
+		v.slot = JsonFields.get_int(d, "slot")
+		v.x = JsonFields.get_int(d, "x")
+		v.y = JsonFields.get_int(d, "y")
+		v.item_id = JsonFields.get_int(d, "itemId")
+		v.source_offset = JsonFields.get_int(d, "sourceOffset")
+		v.raw = JsonFields.ints(d, "raw")
 		return v
-
-
-## JsonUtility 缺失字段默认值辅助（与 rom_data.gd 的同名内部类保持一致）。
-class _J extends RefCounted:
-	static func arr(d: Dictionary, key: String) -> Array:
-		var raw: Variant = d.get(key, [])
-		return raw if raw is Array else []
-
-	static func get_str(d: Dictionary, key: String) -> String:
-		var raw: Variant = d.get(key, "")
-		return "" if raw == null else String(raw)
-
-	static func get_int(d: Dictionary, key: String) -> int:
-		var raw: Variant = d.get(key, 0)
-		return 0 if raw == null else int(raw)
-
-	static func get_bool(d: Dictionary, key: String) -> bool:
-		var raw: Variant = d.get(key, false)
-		return false if raw == null else bool(raw)
-
-	static func ints(d: Dictionary, key: String) -> Array[int]:
-		var out: Array[int] = []
-		for x in arr(d, key): out.append(0 if x == null else int(x))
-		return out

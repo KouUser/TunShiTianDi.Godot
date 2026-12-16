@@ -21,6 +21,14 @@ const RulesScript := preload("res://game/state/record_rules.gd")
 
 const ROOT := "user://selfcheck_records"
 
+class CountingStore extends RecordStore:
+	var journal_reads := 0
+
+	func _read_journal(path: String) -> Array:
+		journal_reads += 1
+		return super._read_journal(path)
+
+
 var _failures: Array = []
 var _checks := 0
 
@@ -189,6 +197,12 @@ func _run() -> void:
 	var saved_two: Array = store.try_save(gold_two, 1)
 	_eq(saved_two[0], true, "第二次 TrySave 成功: " + str(saved_two[1]))
 	var after_folders := _transaction_folders(store.directory_path)
+	var counter := CountingStore.new(legacy)
+	var listing := counter.list_slots()
+	_eq(counter.journal_reads, after_folders.size(), "浏览三个档位时每份恢复日志只读一次")
+	_eq(listing.slots.size(), RulesScript.UI_SLOT_COUNT, "快照包含所有档位")
+	_eq(listing.valid_mask, 1, "快照可读位")
+	_eq(listing.free_slots(), [2, 3], "快照按档号列出空位")
 	var newest := ""
 	for folder in after_folders:
 		if not before_folders.has(folder):
@@ -218,6 +232,11 @@ func _run() -> void:
 	var tampered: Variant = JSON.parse_string(journal_text)
 	tampered["status"] = "Mutating"
 	_write_text(journal_path, JSON.stringify(tampered, "    "))
+	var pending := counter.list_slots()
+	_eq(pending.valid_mask, 0, "下一次刷新发现未提交事务")
+	_eq(pending.occupied_mask, 1, "待恢复的档位不能覆盖")
+	_eq(pending.free_slots(), [2, 3], "待恢复事务不影响其他档位")
+	_eq(listing.slots[0].kind, RulesScript.RecordSlotKind.STARTED, "刷新不修改上一次的快照")
 	_eq(_kind(store, 1), RulesScript.RecordSlotKind.UNREADABLE, "未完成事务下槽位不可读")
 	_eq(store.get_slot(1).error, "存档事务尚未恢复，原数据与恢复副本已保留。", "未完成事务文案")
 	var blocked: Array = store.try_save(gold_two, 1)
@@ -312,9 +331,18 @@ func _run() -> void:
 	_write_text(GameplaySettings.settings_path, '{"skipRandomEncounters":false,"goldMultiplier":4}')
 	GameplaySettings.settings = null
 	_eq(GameplaySettings.gold_multiplier(), 4, "旧设置保留倍率")
+	_check(not GameplaySettings.SettingsData.new().input_memory, "新配置默认关闭按键记忆")
+	_check(not GameplaySettings.input_memory(), "旧配置没有按键记忆字段时默认关闭")
+	GameplaySettings.set_input_memory(true)
 	_eq(GameplaySettings.no_food_consumption(), false, "旧设置默认消耗兵粮")
 	_eq(GameplaySettings.walk_through_walls(), false, "旧设置默认不可穿墙")
 	_check(GameplaySettings.pixel_font(), "缺少字体选项时默认使用像素字体")
+	_check(not GameplaySettings.SettingsData.new().crt_filter, "新配置默认关闭 CRT 滤镜")
+	_check(not GameplaySettings.crt_filter(), "旧设置缺少 CRT 选项时默认关闭")
+	_check(GameplaySettings.SettingsData.new().hd2d_perspective, "新配置默认开启 HD-2D 透视")
+	_check(GameplaySettings.hd2d_perspective(), "旧设置默认开启 HD-2D 透视")
+	GameplaySettings.set_hd2d_perspective(false)
+	GameplaySettings.set_crt_filter(true)
 	_check(GameplaySettings.actor_outline(), "旧设置默认保留人物描边")
 	GameplaySettings.set_actor_outline(false)
 	_check(GameplaySettings.fc_bgm(), "缺少配乐选项时默认使用 FC 配乐")
@@ -332,6 +360,7 @@ func _run() -> void:
 	GameplaySettings.set_walk_through_walls(true)
 	GameplaySettings.settings = null
 	_check(GameplaySettings.pixel_font(), "修改其他设置后仍保留像素字体")
+	_check(GameplaySettings.input_memory(), "修改其他设置并重新加载后仍开启按键记忆")
 	_check(GameplaySettings.no_food_consumption() and GameplaySettings.walk_through_walls(), "读取行军开关")
 	_check(GameplaySettings.skip_random_encounters() and GameplaySettings.gold_multiplier() == 8, "新增设置保留其它选项")
 	var settings_text := _read_text(GameplaySettings.settings_path)
@@ -340,15 +369,25 @@ func _run() -> void:
 		and settings_json.has("experienceMultiplier") and settings_json.has("goldMultiplier")
 		and settings_json.get("noFoodConsumption") == true and settings_json.get("walkThroughWalls") == true
 		and settings_json.get("pixelFont") == true and settings_json.get("fcBgm") == false
+		and settings_json.get("crtFilter") == true
+		and settings_json.get("inputMemory") == true
 		and settings_json.get("actorOutline") == false, "设置文件保留所有选项")
+	_check(GameplaySettings.crt_filter(), "手动开启 CRT 滤镜后重新加载")
+	_check(not GameplaySettings.hd2d_perspective(), "关闭 HD-2D 透视后重新加载，独立于 CRT")
+	GameplaySettings.set_hd2d_perspective(true)
+	GameplaySettings.set_crt_filter(false)
 	_check(not GameplaySettings.actor_outline(), "关闭人物描边后重新加载")
 	GameplaySettings.set_actor_outline(true)
 	_check(not GameplaySettings.fc_bgm(), "新版配乐设置保留")
 	GameplaySettings.set_fc_bgm(true)
 	GameplaySettings.set_pixel_font(false)
+	GameplaySettings.set_input_memory(false)
 	GameplaySettings.settings = null
+	_check(not GameplaySettings.input_memory(), "关闭按键记忆后重新加载")
 	_check(not GameplaySettings.pixel_font() and GameplaySettings.fc_bgm(), "手动关闭像素字体并切回 FC 配乐后重新读取")
 	_check(GameplaySettings.actor_outline(), "恢复人物描边不受字体开关影响")
+	_check(not GameplaySettings.crt_filter(), "关闭 CRT 滤镜不受字体开关影响")
+	_check(GameplaySettings.hd2d_perspective(), "恢复 HD-2D 透视后重新加载")
 	GameplaySettings.set_no_food_consumption(false)
 	GameplaySettings.set_walk_through_walls(false)
 	GameplaySettings.set_skip_random_encounters(false)
@@ -386,14 +425,39 @@ func _run() -> void:
 			previous_y = segment.y
 			covered += segment.height
 		_check(covered > 0, "stage%d 覆盖 %d 行" % [stage, covered])
+	_check_shared_files()
 	_purge(ROOT)
 
 
-# ---- 工具 ----
+func _check_shared_files() -> void:
+	_check(SaveFiles.ensure_directory(ROOT), "创建临时文件目录")
+	var live := ROOT.path_join("replace.json")
+	var backup := live + ".backup"
+	var stage := live + ".writing"
+	_write_text(live, "旧进度")
+	_write_text(backup, "旧备份")
+	_check(not SaveFiles.replace(stage, live), "临时文件缺失时拒绝直接替换")
+	_check(not SaveFiles.replace(stage, live, backup), "临时文件缺失时拒绝轮换备份")
+	_eq(_read_text(live), "旧进度", "失败时保留正式文件")
+	_eq(_read_text(backup), "旧备份", "失败时保留旧备份")
+	_check(SaveFiles.write_bytes(stage, "新进度".to_utf8_buffer()), "写入无 BOM 的临时文件")
+	_check(SaveFiles.replace(stage, live, backup), "轮换备份后替换文件")
+	_eq(_read_text(live), "新进度", "正式文件写入成功")
+	_eq(_read_text(backup), "旧进度", "保留上一次的进度")
+	_check(not FileAccess.file_exists(stage), "成功替换后不留临时文件")
+	var settings := GameplaySettings.SettingsData.new()
+	settings.overwrite({"pixelFont": "NO", "fcBgm": "Yes", "instantDialogue": 1.0})
+	_check(not settings.pixel_font and settings.fc_bgm and settings.instant_dialogue, "旧版开关值")
+	_check(settings.actor_outline and not settings.skip_random_encounters, "未保存的设置沿用默认值")
+	var data := {"numbers": [2.0, null, -3.0], "empty": null, "bad": 42}
+	_eq(JsonFields.ints(data, "numbers"), [2, 0, -3], "数字数组保留顺序并转换空项")
+	_eq(JsonFields.array(data, "bad"), [], "非数组字段回退为空数组")
+	_eq(JsonFields.get_int(data, "empty"), 0, "空数字字段回退为零")
+	_eq(JsonFields.get_str(data, "missing"), "", "缺失的字符串字段默认为空")
+	_check(not JsonFields.get_bool(data, "empty"), "空布尔字段默认为关闭")
 
-## 是 0；上游 GDScript 端口若留下空数组、或用 Array.resize() 补齐（GDScript 无类型
-## Array.resize 填 **null** 而不是 0，会让 GameState.ValidateSearchStorage 在
-## 上游初始化正确时本函数是幂等空操作。
+
+## 旧版进度中的空数组项按零补齐。
 func _native_array_lengths(state) -> void:
 	if int(state.map_variants.size()) != 256:
 		state.map_variants = _zeros(256)

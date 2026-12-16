@@ -27,13 +27,18 @@ static func enter_original_title(app, first_boot: bool) -> void:
 	app.mode = ScreenMode.TITLE
 
 
-static func restart_title(app) -> void:
-	enter_original_title(app, false)
-
-
-## 从行军菜单直接回到可按 A 的标题画面，不重播开场，也不写入存档。
-static func return_from_field(app) -> void:
+## 首次进入和从游戏返回都直接选择新游戏或存档。
+static func enter_main_menu(app) -> void:
 	enter_original_title(app, true)
+	app.show_records()
+
+
+static func restart_title(app) -> void:
+	enter_main_menu(app)
+
+
+## 从行军菜单回到主界面，不写入存档。
+static func return_from_field(app) -> void:
 	app.input_menu = null
 	app.field_overview_menu = null
 	app.field_item_list = Callable()
@@ -44,9 +49,7 @@ static func return_from_field(app) -> void:
 	app.current_item = 0
 	app.selected_member = 0
 	app.state = null
-	app.title_clock.frame = app.title_clock.data.title_wait_start_frame
-	app.title_music = SoundRules.TITLE_MUSIC
-	app.audio_player.restart_track(app.title_music)
+	enter_main_menu(app)
 
 
 static func update_original_title(app, delta_time: float, new_start: bool, held_start: bool) -> void:

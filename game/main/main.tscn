@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://c1main0scene0"]
+[gd_scene load_steps=13 format=3 uid="uid://c1main0scene0"]
 
 [ext_resource type="Script" path="res://game/main/game_application.gd" id="1_app"]
 [ext_resource type="PackedScene" path="res://game/world/world.tscn" id="4_world"]
@@ -10,6 +10,10 @@
 [ext_resource type="PackedScene" path="res://game/rendering/transition.tscn" id="9_transition"]
 [ext_resource type="Script" path="res://game/audio/game_audio.gd" id="3_audio"]
 [ext_resource type="PackedScene" path="res://game/ui/touch_controls.tscn" id="11_touch"]
+[ext_resource type="Shader" path="res://game/rendering/crt.gdshader" id="12_crt"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_crt"]
+shader = ExtResource("12_crt")
 
 [node name="Main" type="Node"]
 script = ExtResource("1_app")
@@ -36,6 +40,19 @@ color = Color(0, 0, 0, 1)
 [node name="UiControls" parent="." instance=ExtResource("6_ui")]
 
 [node name="TransitionLayer" parent="." instance=ExtResource("9_transition")]
+
+[node name="CrtLayer" type="CanvasLayer" parent="."]
+layer = 16
+visible = false
+
+[node name="Filter" type="ColorRect" parent="CrtLayer"]
+material = SubResource("ShaderMaterial_crt")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="Audio" type="Node" parent="."]
 script = ExtResource("3_audio")

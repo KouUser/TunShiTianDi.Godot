@@ -18,7 +18,11 @@ func _initialize() -> void:
 	var replace := OS.get_cmdline_user_args().has("--replace")
 	for key in index:
 		var place := int(key)
+		if OS.get_cmdline_user_args().has("--rift") and not TimeRiftMap.contains(place):
+			continue
 		if OS.get_cmdline_user_args().has("--sishui") and place != WorldTransitionRules.SI_SHUI_CAMP:
+			continue
+		if OS.get_cmdline_user_args().has("--ruins") and place != LuoyangRuins.PLACE:
 			continue
 		if OS.get_cmdline_user_args().has("--palaces") and db.place(place).category != 3:
 			continue
@@ -53,6 +57,14 @@ func _initialize() -> void:
 					var block := page.block_at(cell)
 					layout.set_cell(cell - layout.origin_cell, source, Vector2i(block & 15, block >> 4))
 					total += 1
+		if place == LuoyangRuins.PLACE:
+			for row in LuoyangRuins.TRAIL.size():
+				for col in LuoyangRuins.TRAIL[row].length():
+					var cell := LuoyangRuins.ORIGIN + Vector2i(col, row)
+					var tile := LuoyangRuins.block_at(cell)
+					if tile >= 0:
+						layout.paint_block(cell, tile)
+						total += 1
 		var scene := PackedScene.new()
 		var error := scene.pack(layout)
 		if error == OK:

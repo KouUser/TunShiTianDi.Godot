@@ -244,43 +244,47 @@ static func present_field_list(app, command, team_page: int = -1, ordered_names 
 
 
 static func draw_settings(app, target, layout: FieldMenuLayout, panel: MenuPanel) -> void:
+	if panel is InputMappingMenu:
+		panel.draw_mapping(app, target, layout)
+		return
 	var header := layout.overview
 	header.size.y = layout.pixels(92)
 	UiSkin.frame(target, header)
 	draw_reference_text(app, target, layout, panel.title, header, 42, null, HORIZONTAL_ALIGNMENT_CENTER)
-	@warning_ignore("integer_division")
-	var page := panel.selection / panel.visible_rows
-	var pages := ceili(float(panel.entries.size()) / panel.visible_rows)
-	var first := page * panel.visible_rows
-	var end := mini(first + panel.visible_rows, panel.entries.size())
-	if pages > 1:
-		var counter := header.grow_individual(0, 0, -layout.pixels(48), 0)
-		draw_reference_text(app, target, layout, "%d/%d" % [page + 1, pages], counter, 38,
-				UiSkin.muted, HORIZONTAL_ALIGNMENT_RIGHT)
 	var frame := layout.overview.grow_individual(0, -header.size.y - layout.pixels(FieldMenuLayout.COLUMN_GAP), 0, 0)
 	UiSkin.frame(target, frame)
-	var margin := layout.pixels(16)
+	var margin := layout.pixels(24)
 	var content := frame.grow_individual(0, -margin, 0, -margin)
 	var arrow := Vector2i(layout.pixels(20), layout.pixels(32))
-	var label_inset := layout.pixels(340)
-	for i in range(first, end):
-		var row := FieldMenuLayout.row(content, i - first, end - first)
-		var label := row.grow_individual(-label_inset, 0, -layout.pixels(620), 0)
+	# 触屏上给方向盘留出左边的空位，分类标题与说明各自对齐。
+	var label_inset := layout.pixels(328 if GameDisplay.touch_enabled else 100)
+	var summary_inset := layout.pixels(660 if GameDisplay.touch_enabled else 480)
+	for i in panel.entries.size():
+		var row := FieldMenuLayout.row(content, i, panel.entries.size(), layout.pixels(132))
 		var entry: MenuEntry = panel.entries[i]
-		if entry is GameMenus.FieldSetting:
-			var value := row.grow_individual(-layout.pixels(690), 0, -layout.pixels(190), 0)
-			draw_reference_text(app, target, layout, entry.caption, label, 39)
-			draw_reference_text(app, target, layout, entry.value_text, value, 39, null, HORIZONTAL_ALIGNMENT_CENTER)
+		var active := panel.show_cursor and i == panel.selection
+		var tint = RpgPanelStyle.accent if active else UiSkin.white
+		var label := row.grow_individual(-layout.pixels(328 if GameDisplay.touch_enabled else 278), 0, -layout.pixels(640), 0)
+		if entry is FieldSettings.Link:
+			label = Rect2i(row.position.x + label_inset, row.position.y,
+					summary_inset - label_inset - margin, row.size.y)
+			var summary := row.grow_individual(-summary_inset, 0, -margin, 0)
+			draw_reference_text(app, target, layout, entry.menu_label, label, 42, tint)
+			draw_reference_text(app, target, layout, entry.summary, summary, 37, UiSkin.muted)
+		elif entry is FieldSettings.Option:
+			var value := row.grow_individual(-layout.pixels(690), 0, -layout.pixels(196), 0)
+			draw_reference_text(app, target, layout, entry.caption, label, 39, tint)
+			draw_reference_text(app, target, layout, entry.value_text, value, 39, tint, HORIZONTAL_ALIGNMENT_CENTER)
 			var top := roundi(_rect_center_y(row) - arrow.y * 0.5)
 			UiSkin.get_left_cursor(target, Rect2i(Vector2i(value.position.x, top), arrow), entry.can_adjust(-1))
 			UiSkin.get_right_cursor(target, Rect2i(Vector2i(value.end.x - arrow.x, top), arrow), entry.can_adjust(1))
+			if not entry.hint.is_empty():
+				var note := Rect2i(frame.position.x, row.end.y, frame.size.x, frame.end.y - row.end.y)
+				draw_reference_text(app, target, layout, entry.hint, note, 37, UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			draw_reference_text(app, target, layout, entry.menu_label, label, 39)
-		if panel.show_cursor and i == panel.selection:
+			draw_reference_text(app, target, layout, entry.menu_label, label, 39, tint)
+		if active:
 			draw_field_cursor(app, target, layout, label.position.x - layout.pixels(48), _rect_center_y(row))
-	if end < panel.entries.size():
-		UiSkin.get_down_cursor(target, Rect2i(frame.get_center().x - (arrow.y >> 1),
-				frame.end.y - layout.pixels(38), arrow.y, arrow.x))
 
 
 static func draw_field_list(app, target, bounds: Rect2i, panel, empty = null, row_height: int = 0,

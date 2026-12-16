@@ -28,7 +28,7 @@ var _down := 0
 var _pulse := 0
 var _unit := 1.0
 var _pad_unit := 1.0
-var _joypads: Array[int] = []
+var _restore_touches: Array[int] = []
 
 
 func _ready() -> void:
@@ -37,15 +37,13 @@ func _ready() -> void:
 		arrow.position = _pad.size * 0.5 - arrow.pivot_offset
 	for key in _keys:
 		key.modulate = IDLE_COLOR
-	Input.joy_connection_changed.connect(_joy_changed)
-	get_window().focus_entered.connect(_refresh_devices)
 	if GameDisplay.touch_enabled:
 		get_tree().quit_on_go_back = false
 		get_window().size_changed.connect(_layout)
 		if menu_panel != null:
 			menu_panel.visibility_changed.connect(_update_menu_contrast)
 			_update_menu_contrast()
-	_refresh_devices()
+	refresh_controls()
 	set_process(false)
 
 
@@ -54,29 +52,17 @@ func _update_menu_contrast() -> void:
 	var reading := menu_panel.is_visible_in_tree()
 	_pad.self_modulate.a = 0.46 if reading else 1.0
 	$DirectionPad/Right.self_modulate.a = 0.36 if reading else 1.0
-	$Cancel/Legend.self_modulate.a = 0.24 if reading else 1.0
+	var swap := GameplaySettings.swap_touch_ab()
+	$Confirm/Legend.self_modulate.a = 0.24 if reading and swap else 1.0
+	$Cancel/Legend.self_modulate.a = 0.24 if reading and not swap else 1.0
 
 
-func _refresh_devices() -> void:
-	_joypads = Input.get_connected_joypads()
-	_update_controls()
-
-
-func _joy_changed(device: int, connected: bool) -> void:
-	if connected:
-		if not _joypads.has(device):
-			_joypads.append(device)
-	else:
-		_joypads.erase(device)
-	if GameDisplay.gamepad_connected != (not _joypads.is_empty()):
-		_update_controls()
-
-
-func _update_controls() -> void:
-	GameDisplay.gamepad_connected = not _joypads.is_empty()
-	visible = GameDisplay.touch_enabled and not GameDisplay.gamepad_connected
-	set_process_input(visible)
+func refresh_controls() -> void:
+	visible = GameDisplay.touch_enabled and GameplaySettings.virtual_buttons()
+	set_process_input(GameDisplay.touch_enabled)
 	if GameDisplay.touch_enabled:
+		if menu_panel != null:
+			_update_menu_contrast()
 		_layout()
 
 
@@ -117,8 +103,11 @@ func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
 	_place(_pad, pad_center, _pad_unit)
 	# A 在右上、B 在左下。中心间距大于两键的触摸半径之和，窄屏也保留相同斜度。
 	var anchor := Vector2(play.end.x, center_y)
-	_place($Confirm, anchor + Vector2(-0.34, -0.18) * span, _unit)
-	_place($Cancel, anchor + Vector2(-0.80, 0.18) * span, _unit)
+	var upper := anchor + Vector2(-0.34, -0.18) * span
+	var lower := anchor + Vector2(-0.80, 0.18) * span
+	var swap := GameplaySettings.swap_touch_ab()
+	_place($Confirm, lower if swap else upper, _unit)
+	_place($Cancel, upper if swap else lower, _unit)
 
 
 func _place(node: Control, center: Vector2, unit: float) -> void:
@@ -149,6 +138,14 @@ func _hit(point: Vector2, previous: int = NONE) -> int:
 
 func _input(event: InputEvent) -> void:
 	if not visible:
+		# 没有外接设备时，即使重启游戏也能用双指同时点按恢复。
+		if event is InputEventScreenTouch and GameDisplay.touch_enabled:
+			_restore_touches.erase(event.index)
+			if event.pressed and not event.canceled:
+				_restore_touches.append(event.index)
+				if _restore_touches.size() >= 2:
+					GameplaySettings.set_virtual_buttons(true)
+					refresh_controls()
 		return
 	if event is InputEventScreenTouch:
 		if event.canceled:
@@ -235,6 +232,7 @@ func _process(_delta: float) -> void:
 
 
 func _clear() -> void:
+	_restore_touches.clear()
 	_fingers.clear()
 	_pulse = 0
 	_sync()
@@ -244,17 +242,15 @@ func _notification(what: int) -> void:
 	if not is_node_ready():
 		return
 	if what == NOTIFICATION_APPLICATION_RESUMED:
-		_refresh_devices()
-	if not visible:
-		return
+		refresh_controls()
 	match what:
 		NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			_clear()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			_change(BACK, B)
-			_release(BACK)
+			if visible:
+				_change(BACK, B)
+				_release(BACK)
 
 
 func _exit_tree() -> void:
 	_clear()
-	GameDisplay.gamepad_connected = false

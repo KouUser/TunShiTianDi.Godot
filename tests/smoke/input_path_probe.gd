@@ -24,9 +24,10 @@ func _initialize() -> void:
 	for i in 40:
 		await process_frame
 	print("PROBE boot mode=", app.mode)
-	# 标题画面：确认键应触发标题选择（新游戏在第一项）
-	_ok(app.mode == ScreenMode.TITLE, "boot to title")
+	_ok(app.mode == ScreenMode.MENU and app.records_active and app.menu is RecordPanel
+			and app.menu.entries[0].menu_label == "新的游戏", "boot directly to main menu")
 	await _press("fc_confirm")
+	_ok(app.mode == ScreenMode.OPENING, "one confirm starts new game")
 	for i in 20:
 		await process_frame
 	# 结义和父亲的逐字对白会超过 2,000 帧，按游戏时间封顶，卡在同一页则提前失败。

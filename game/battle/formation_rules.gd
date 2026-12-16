@@ -124,12 +124,20 @@ static func speed(id: int, slot: int, agility: int, flat: bool) -> int:
 	return maxi(0, agility - adjustment) if (adjustment & 128) != 0 else mini(255, agility + adjustment)
 
 
-static func hit_threshold(own: int, opposing: int, threshold: int, water: bool) -> int:
-	if opposing == FormationId.FISH or opposing == FormationId.BAGUA or own == FormationId.WHITE_HORSE and water:
+static func hit_threshold(own: int, opposing: int, threshold: int) -> int:
+	if opposing == FormationId.FISH or opposing == FormationId.BAGUA:
 		return threshold >> 1
 	if own == FormationId.ARROW or own == FormationId.SILENCE and opposing != FormationId.SILENCE:
 		return threshold + 3
 	return threshold
+
+
+## 所有伤害计策按实际受击方的阵法结算。与普攻倍率一样，256 表示原值。
+static func incoming_tactic_multiplier(formation: int) -> int:
+	match formation:
+		FormationId.WHITE_HORSE: return 384
+		FormationId.BACKWATER: return 512
+		_: return 256
 
 
 static func blocks_retreat(id: int) -> bool:

@@ -8,15 +8,20 @@ const Contracts := preload("res://game/story/campaign_contracts.gd")
 const CampaignFlags := Contracts.CampaignFlags
 
 
+static func _deployed_members(state) -> Array:
+	var stable_slots: Array = state.map_formation_slots
+	if stable_slots.is_empty():
+		return state.active_party()
+	var members := []
+	for id in stable_slots:
+		members.append(state.member(int(id)))
+	return members
+
+
 static func build_allies(app) -> Array:
 	var allies: Array = []
-	var stable_slots: Array = app.state.map_formation_slots
-	if stable_slots.size() > 0:
-		for id in stable_slots:
-			allies.append(BattleLoadout.from_party(app.database, app.state, app.state.member(int(id))))
-	else:
-		for member in app.state.active_party():
-			allies.append(BattleLoadout.from_party(app.database, app.state, member))
+	for member in _deployed_members(app.state):
+		allies.append(BattleLoadout.from_party(app.database, app.state, member))
 	return allies
 
 
@@ -69,6 +74,12 @@ static func build_garrison(app, record) -> Array:
 	for general in record.general_ids:
 		if int(general) == 0:
 			continue
+		# 招降后的武将（含编成所）不能再替敌方守城，吕布叛变另用 0xC0 身份。
+		if int(general) > 4 and app.state.owns_character(int(general)):
+			continue
+		# 冀州守军表包含袁术。只跳过已在南阳伏诛的这一席，保留袁绍为主将。
+		if id == 0x1A and int(general) == 0x1B and app.state.flag(CampaignFlags.YUAN_SHU_EXECUTED):
+			continue
 		if is_lu_bu(int(general)) and not can_field_enemy_lu_bu(app, id, int(general)):
 			continue
 		if int(general) <= 4:
@@ -99,11 +110,16 @@ static func can_field_enemy_lu_bu(app, encounter: int, id: int) -> bool:
 
 
 static func encounter_general_state(app, id: int) -> int:
-	return 0 if is_lu_bu(id) and app.state.owns_character(0xBC) \
-			else app.state.general_state(id, app.database.character(id))
+	# 旧档中重复出战可能把编成所武将的状态写回可遭遇，优先认实际名单。
+	if app.state.owns_character(id) or (is_lu_bu(id) and app.state.owns_character(0xBC)):
+		return 0
+	return app.state.general_state(id, app.database.character(id))
 
 
 static func try_random_encounter(app, behavior: int) -> void:
+	if app.state.rift_stage > 0:
+		TimeRiftBattle.try_patrol(app, behavior)
+		return
 	var category: int = app.navigation.category(app.state.place)
 	if app.state.place != 0 and category != 2:
 		return
@@ -119,6 +135,11 @@ static func try_random_encounter(app, behavior: int) -> void:
 	if not EncounterRules.should_encounter_seed(behavior, seed_box,
 			app.state.returns.size(), category):
 		app.state.random_seed = seed_box[0]
+		return
+	if chapter == 0 and LuofengBattle.contains(app.state):
+		var bandits := LuofengBattle.party(app.database, seed_box)
+		app.state.random_seed = seed_box[0]
+		begin_battle(app, bandits, LuofengBattle.BATTLE_ID)
 		return
 	app.state.chapter = chapter
 	if app.state.chapter < 1 or app.state.chapter > 8:
@@ -136,10 +157,12 @@ static func try_random_encounter(app, behavior: int) -> void:
 		neighbors.append(app.database.behavior_at(app.state.x + WorldNavigation.DELTA_X[d],
 				ViewportRules.offset_tile_y(app.state.y, WorldNavigation.DELTA_Y[d]),
 				category, app.state.map_variants))
+	var force_officer := OfficerLoot.has_imperial_seal(_deployed_members(app.state))
 	var enemies: Array = EncounterRules.build_party(app.database, app.state.chapter,
-			behavior, seed_box, general_state, excluded, neighbors)
+			behavior, seed_box, general_state, excluded, neighbors, force_officer)
 	app.state.random_seed = seed_box[0]
-	begin_battle(app, enemies, -1)
+	if not enemies.is_empty():
+		begin_battle(app, enemies, -1)
 
 
 static func begin_battle(app, enemies: Array, id: int) -> void:
@@ -162,7 +185,7 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 	# start from raw ROM agility; retries/chains must not grow twice.
 	# Generic1..4 troops keep their independently sampled chapter stat.
 	for index in range(enemies.size()):
-		if enemies[index].id > 4:
+		if enemies[index].id > 4 and not TimeRiftBattle.handles(id):
 			enemies[index].agility = BattleLoadout.initial_speed(
 					app.database, app.state, enemies[index].id, 7 + index)
 	var category: int = app.navigation.category(app.state.place)
@@ -171,22 +194,29 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 			ChestMapRules.opened_mask(app.state, app.state.place))
 	var seed: int = app.state.random_seed
 	app.state.random_seed = seed + 1
+	# 幻影和我军分别从同一套出战栏建兵，不套用驻军配装或敌方速度表。
+	if id == ZuoCiTrial.BATTLE_ID:
+		enemies = build_allies(app)
 	var battle := BattleEngine.new(build_allies(app), enemies, seed)
 	battle.previous_wave_loot = BattleOfficerLoot.previous_wave_reward(app.battle, id)
 	app.battle = battle
 	battle.database = app.database
 	battle.allied_sp = app.state.sp
-	battle.enemy_sp = 255
-	battle.chapter = app.state.chapter
+	# 第零章只在山坳里出现，不把它写回大地图或带入之后的洞窟。
+	battle.chapter = LuofengBattle.SHU if id == LuofengBattle.BATTLE_ID else app.state.chapter
 	battle.allied_starting_sp_spent = app.state.spent_sp
 	battle.allied_strategy_capacity = app.state.strategy_capacity
-	battle.is_fixed_battle = id >= 0
+	battle.is_fixed_battle = id >= 0 or TimeRiftBattle.is_guard(id)
 	battle.fixed_battle_id = id
-	battle.battle_terrain = BattleBackdrop.select(app.database, app.state, id, category, terrain)
+	if TimeRiftBattle.handles(id):
+		battle.battle_terrain = BattleBackdrop.BackdropTerrain.CAVE if category == 2 else BattleBackdrop.BackdropTerrain.CITY
+	else:
+		battle.battle_terrain = BattleBackdrop.select(app.database, app.state, id, category, terrain)
+	var terrain_place: int = app.state.place if TimeRiftBattle.handles(id) else -1
 	battle.water_nearby = BattleOpeningRules.water_nearby(
-			app.database, app.state.x, app.state.y, category, app.state.map_variants)
+			app.database, app.state.x, app.state.y, category, app.state.map_variants, terrain_place)
 	battle.wood_nearby = BattleOpeningRules.wood_nearby(
-			app.database, app.state.x, app.state.y, category, app.state.map_variants)
+			app.database, app.state.x, app.state.y, category, app.state.map_variants, terrain_place)
 	battle.trap_allowed = terrain != 6 and terrain != 7 and terrain != 0x0B
 	battle.formation_flat_terrain = category == 0 and terrain <= 2
 	battle.formation_level = app.state.level
@@ -197,6 +227,9 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 	battle.allied_tactic_ids = [] if strategist == null \
 			else SanguowaiTactics.player_tactics(strategist.id, app.state.level)
 	battle.set_initial_formation(0, app.state.map_formation_id)
+	if id == ZuoCiTrial.BATTLE_ID:
+		battle.zuo_ci_stage = app.state.zuo_ci_wins + 1
+		battle.set_initial_formation(1, battle.formation(0), battle.formation_gate(0))
 	configure_enemy_battle(app, id, enemies)
 	app.battle_menu_active = true
 	app.menu = null
@@ -235,7 +268,7 @@ static func configure_enemy_battle(app, fixed_id: int, enemies: Array) -> void:
 	battle.initialize_enemy_tactics()
 	battle.use_enhanced_enemy_ai = true
 	# 奇袭仍由剧情控制先手，之后使用和普通战斗一致的选计、换阵逻辑。
-	if fixed_id < 0 or BattleOpeningRules.forces_enemy_surprise(fixed_id) \
+	if (fixed_id < 0 and not TimeRiftBattle.is_guard(fixed_id)) or BattleOpeningRules.forces_enemy_surprise(fixed_id) \
 			or enemies.size() != PartyDeploymentRules.BATTLE_SLOTS:
 		return
 	var opening := BattleEnemyAi.opening_formation(battle, enemy_opening_formation(fixed_id))
@@ -283,6 +316,12 @@ static func _show_next_appearance(app, appearances: Array, index: int) -> void:
 
 
 static func show_battle_opening(app) -> void:
+	if app.battle_id == LuofengBattle.BATTLE_ID:
+		LuofengBattle.opening(app)
+		return
+	if TimeRiftBattle.handles(app.battle_id):
+		TimeRiftBattle.opening(app)
+		return
 	var appearances: Array = BattleOpeningRules.appearance_indices(app.battle.enemies)
 	var next_appearance := _show_next_appearance.bind(app, appearances, 0)
 	var taunt: int = BattleOpeningRules.taunt_dialogue(app.battle_id)
@@ -298,10 +337,15 @@ static func show_battle_opening(app) -> void:
 				GameSpecialBattles.show_sima_text(app, taunt, app.battle.enemies[0].id, 1,
 						1 if app.battle_id == 0x4E else 3, sima_finished)
 				return
+			var actor: int = app.battle.enemies[0].id
+			# 按实际参战名单选台词和头像，不改变主将及战后结算对象。
+			if app.battle_id == 0x1A and app.battle.enemies.any(func(enemy): return enemy.id == 0x1B):
+				taunt = 0x26E
+				actor = 0x1B
 			var context := RomTextContext.new()
-			context.actor_id = app.battle.enemies[0].id
+			context.actor_id = actor
 			context.target_id = app.state.formation[0]
-			context.speaker_id = app.battle.enemies[0].id
+			context.speaker_id = actor
 			context.secondary_id = app.state.formation[0]
 			var reveal := func() -> void:
 				var reveal_army := func() -> void:
@@ -309,7 +353,7 @@ static func show_battle_opening(app) -> void:
 				if not GameLuBuDeparture.try_start_original_lu_bu_departure(app, reveal_army):
 					reveal_army.call()
 			show_reference_battle_text(app, taunt, context,
-					BattleOpeningRules.taunt_speaker(app.battle_id, app.battle.enemies[0].id),
+					BattleOpeningRules.taunt_speaker(app.battle_id, actor),
 					1, DialogueWait.FRESH_FIELD_BUTTON, reveal)
 		else:
 			GameTransitions.start_battle_army_reveal(app, next_appearance)
@@ -358,6 +402,9 @@ static func battle_impact_cue(action, remaining_soldiers: int) -> int:
 
 static func commit_battle_state(app, result) -> void:
 	var battle = app.battle
+	# 幻境内正常消耗，退出时不把战损、道具、军师或阵型变化写回主线。
+	if battle.zuo_ci_stage > 0:
+		return
 	for unit in battle.allies:
 		var member = app.state.member(unit.id)
 		if member == null:
@@ -390,6 +437,12 @@ static func commit_battle_state(app, result) -> void:
 
 
 static func complete_battle(app, outcome: int) -> void:
+	if TimeRiftBattle.handles(app.battle_id):
+		TimeRiftBattle.finish(app, outcome)
+		return
+	if app.battle_id == ZuoCiTrial.BATTLE_ID:
+		ZuoCiTrial.finish(app, outcome)
+		return
 	if outcome == BattleTypes.BattleOutcome.VICTORY:
 		if app.battle_controller.presentation.victory_announced:
 			return
@@ -486,10 +539,11 @@ static func show_battle_rewards(app) -> void:
 	var gold_cap: int = 0xFFFFFF
 	var experience_multiplier: int = GameplaySettings.experience_multiplier()
 	var gold_multiplier: int = GameplaySettings.gold_multiplier()
-	if experience_multiplier != 1:
+	var luofeng: bool = app.battle_id == LuofengBattle.BATTLE_ID
+	if experience_multiplier != 1 or luofeng:
 		experience = GameplaySettings.boosted_reward(experience, experience_multiplier,
 				app.state.experience, Progression.MAXIMUM_EXPERIENCE)
-	if gold_multiplier != 1:
+	if gold_multiplier != 1 or luofeng:
 		gold = GameplaySettings.boosted_reward(gold, gold_multiplier,
 				app.state.gold & gold_cap, gold_cap)
 	var reward := "获得经验 %d\n获得金钱 %d\n获得兵粮 %d" % [experience, gold, food]
@@ -514,6 +568,13 @@ static func show_battle_rewards(app) -> void:
 	var finish_rewards := func() -> void:
 		app.run_level_ups(func() -> void:
 			GameBattleSurrender.begin_battle_surrender(app))
+	if app.database.revised_dialogues.has(0x3D):
+		# 三项收入各占一行，击败提示和对应掉落从下一页开始，避免跨页拆散。
+		for message in messages:
+			reward += "\f" + message
+		GameBattleSurrender.show_source_aftermath_message(app, reward, finish_rewards, false,
+				0x3D if app.battle_id >= 0 else 0x3E)
+		return
 	var after_reward := func() -> void:
 		show_loot_messages(app, messages, finish_rewards)
 	GameBattleSurrender.show_source_aftermath_message(app, reward, after_reward, false,

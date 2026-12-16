@@ -26,9 +26,7 @@ const TRAP_CAP := 9000
 # enum FormationId { Scatter, Crane, WhiteHorse, Square, Fish, Arrow, Line,
 # Backwater, Silence, Bagua }）。
 const _FORMATION_SCATTER: int = 0
-const _FORMATION_WHITE_HORSE: int = 2
 const _FORMATION_BAGUA: int = 9
-const _FORMATION_BACKWATER: int = 7
 
 const _TACTIC_VARIANCE: Array = [153, 204, 204, 204, 256, 256, 256, 256, 256, 256, 256, 256, 307, 307, 358, 358]
 
@@ -279,22 +277,22 @@ static func group_selectable(source: int) -> bool:
 	return source >= 1 and source <= 0x14
 
 
+## 使用战斗编号。木石计的战斗编号不同于习得表的行号。
+static func is_damage_tactic(id: int) -> bool:
+	return (id >= 1 and id <= 10) or (id >= 0x4B and id <= 0x4F) or id == TRAP
+
+
 static func _formation_is_known(id: int) -> bool:
 	return id >= 0 and id <= _FORMATION_BAGUA
 
 
 # 28:$A45B-$A519, $A6B5. The defending command reduces physical damage.
-static func elemental_damage(row, intelligence: int, variance: int, divisor: int,
-		reduced: bool, own: int, opponent: int) -> int:
+static func elemental_damage(row, intelligence: int, variance: int, divisor: int, reduced: bool) -> int:
 	var damage: int = BattleRules.multiply_q8(row.power, intelligence)
 	damage = BattleRules.multiply_q8(damage, _TACTIC_VARIANCE[variance & 15])
 	damage = int(damage / max(1, divisor))
 	if reduced:
 		damage >>= 1
-	if row.category == 1 and own == _FORMATION_WHITE_HORSE:
-		damage >>= 1
-	if row.category == 1 and opponent == _FORMATION_BACKWATER:
-		damage <<= 1
 	return damage + 1
 
 

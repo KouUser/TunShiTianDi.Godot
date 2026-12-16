@@ -57,6 +57,22 @@ vec3 moving_scenery(vec2 pixel, float width, float seconds, vec3 base) {
 	return base;
 }
 
+// 距离地平线十二行以内仍取全景原图，保留墙脚、浪边和草尖。
+// 之后把稀疏交错点的中心投到地面上，每点仍占一个原像素，避免整图缩放吞掉点阵。
+vec3 projected_floor(vec2 p) {
+	float d = p.y - horizon;
+	float depth = (d - 1.5) / (0.96 + 0.0018 * d);
+	float row = round(depth * 0.25);
+	float y = (1.5 + 3.84 * row) / max(0.1, 1.0 - 0.0072 * row);
+	float step_x = 8.0 * (0.98 + 0.0022 * y);
+	float x = p.x - span.x * 8.0;
+	float col = mod(row, 2.0) * 0.5;
+	float center = (round(x / step_x - col) + col) * step_x;
+	bool mark = floor(d) == floor(y) && floor(x) == floor(center);
+	ivec2 ref = ivec2(0, int(horizon) + 64) + (mark ? ivec2(1, 1) : ivec2(0));
+	return texelFetch(panorama, ref, 0).rgb;
+}
+
 void battle_light(vec2 st, float clock_seconds, out vec3 albedo, out vec3 emission) {
 	vec2 p = floor(st * span * 16.0) + 0.5;
 	vec2 sheet = vec2(textureSize(panorama, 0));
@@ -64,7 +80,7 @@ void battle_light(vec2 st, float clock_seconds, out vec3 albedo, out vec3 emissi
 	float row = p.y;
 	if (row > sheet.y) row = sheet.y - 8.0 + mod(row - sheet.y, 8.0);
 	vec2 pixel = vec2(mirror_column(col, sheet.x), row);
-	vec3 src = texture(panorama, pixel / sheet).rgb;
+	vec3 src = p.y >= horizon + 12.0 ? projected_floor(p) : texture(panorama, pixel / sheet).rgb;
 	if (row < horizon) src = moving_scenery(pixel, sheet.x, clock_seconds, src);
 	src = linear_color(src);
 	// 树冠投下的光斑随风轻晃，地面的像素和阵位仍然固定。
@@ -97,10 +113,17 @@ void battle_light(vec2 st, float clock_seconds, out vec3 albedo, out vec3 emissi
 		float ground_mix = smoothstep(0.0, 8.0, p.y - horizon);
 		light = mix(light, 0.94, ground_mix * (terrain == 2 ? 0.60 : 0.76));
 		light *= 1.0 - 0.22 * ground_mix * smoothstep(0.1, 0.32, abs(st.x - 0.5));
-		if (terrain == 7) color += vec3(0.018,0.014,0.016) * ground_mix;
+		float depth = smoothstep(0.0, 175.0, p.y - horizon);
+		// 远端受天光，近端稍暗偏冷，读数两侧保持干净。
+		vec3 tint = mix(vec3(1.16, 1.09, 1.0), vec3(0.77, 0.83, 0.93), depth);
+		if (terrain == 7) {
+			color += vec3(0.018,0.014,0.016) * ground_mix;
+			tint = mix(vec3(0.94, 1.07, 1.24), vec3(0.70, 0.78, 0.93), depth);
+		}
+		color *= mix(vec3(1.0), tint, ground_mix);
 		if (cloud_strength > 0.0) {
 			vec2 ground = p - vec2(span.x * 8.0, horizon);
-			float shade = cloud_cover(ground, clock_seconds);
+			float shade = cloud_cover(ground / (0.92 + ground.y * 0.002), clock_seconds);
 			float weight = 0.48 * cloud_strength * smoothstep(0.0, 18.0, ground.y);
 			color *= cloud_light(shade, weight);
 		}

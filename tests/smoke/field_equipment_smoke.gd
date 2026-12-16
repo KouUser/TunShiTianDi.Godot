@@ -81,9 +81,12 @@ func _check_panel(item: String, effect: String, expected: Array, blocked := fals
 	var officer: Rect2 = frames[2]
 	var badge: Rect2 = frames[5]
 	var resources: Rect2 = frames[3] if frames[3].intersects(badge) else frames[4]
+	# 历练框在逻辑像素里取整数中心，奇数高度在放大后会差半个逻辑像素。
+	var badge_height := roundi(badge.size.y / app.ui_scene.ratio)
+	var resource_top := badge.position.y + (badge_height >> 1) * app.ui_scene.ratio
 	_check(labels.has("金钱") and labels.has("历练") and resources.intersects(badge)
 			and absf(resources.get_center().x - badge.get_center().x) <= 1.0
-			and absf(resources.position.y - badge.get_center().y) <= 3.0, "历练小框独立居中，资源行显示金钱")
+			and absf(resources.position.y - resource_top) <= 0.01, "历练小框独立居中，资源行显示金钱")
 	_check(is_equal_approx(footer.size.x, stats.size.x) and stats.end.y < footer.position.y, "整行属性下方独立一行说明")
 	_check(officer.end.y < stats.position.y and is_equal_approx(officer.position.x, stats.position.x), "武将框与下方属性表左对齐")
 	for i in frames.size():
@@ -292,9 +295,9 @@ func _check_appointment_after_departure() -> void:
 
 func _run() -> void:
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	GameplaySettings.settings.input_memory = true
 	app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
-	NativeSmokeDriver.simulate_touch_only()
 	await process_frame
 	app.begin_new_game()
 	app.return_to_world()
@@ -328,7 +331,7 @@ func _run() -> void:
 	await _press("move_down")
 	await _check_panel("太平要术", "计策伤害提高5%", ["1200", "↘", "1000"])
 	await _press("move_down")
-	await _check_panel("发丘印", "多枚不叠加", ["1200", "↘", "1000"])
+	await _check_panel("发丘印", "增加20个百分点，多枚不叠加", ["1200", "↘", "1000"])
 	await _press("fc_cancel")
 	_check(app.menu.selection == 4 and not (await _labels()).has("孟德新书"), "取消收起列表并回到饰品行")
 	app.menu.selection = 0
@@ -392,7 +395,11 @@ func _run() -> void:
 	zhang.equipment_bag = [OfficerLoot.TIGER_TALLY]
 	GameMenus.show_equipment_actions(app, 4)
 	app.menu.selection = 1
-	await _check_panel("虎符", "兵力", ["55000", "↗", "65535", "会心", "100%", "↘", "21.09%"])
+	await _check_panel("虎符", "兵力", ["55000", "↗", "66000", "会心", "100%", "↘", "21.09%"])
+	zhang.base_soldiers = 91340
+	GameMenus.show_equipment_actions(app, 4)
+	app.menu.selection = 1
+	await _check_panel("虎符", "兵力", ["91340", "↗", "109608", "会心", "100%", "↘", "21.09%"])
 	zhang.unequip_all()
 	zhang.equipment_bag.clear()
 	GameMenus.show_equipment_actions(app, 0)

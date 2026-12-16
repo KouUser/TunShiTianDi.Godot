@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crbb034h557ql"
-path="res://.godot/imported/cartridge.png-5c1c9bbf95ea91e1e0ae7f9d660c3f84.ctex"
+uid="uid://dn68h0yyro2sv"
+path="res://.godot/imported/075_rift_384_120.png-e634a561f4c8248c88a3489cb5e7a314.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/launcher/cartridge.png"
-dest_files=["res://.godot/imported/cartridge.png-5c1c9bbf95ea91e1e0ae7f9d660c3f84.ctex"]
+source_file="res://assets/maps/0_world/075_rift_384_120.png"
+dest_files=["res://.godot/imported/075_rift_384_120.png-e634a561f4c8248c88a3489cb5e7a314.ctex"]
 
 [params]
 

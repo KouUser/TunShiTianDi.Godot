@@ -272,7 +272,7 @@ static func _part(scene: int, id: int, overlay := false) -> int:
 		return Part.LOOT
 	match scene:
 		Scene.FIELD:
-			if id in WorldVisualRules.WORLD_PEAKS:
+			if id in WorldVisualRules.WORLD_PEAKS or id == TimeRiftMap.RUBBLE:
 				return Part.PEAK
 			if id in [0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x56, 0x57, 0x58, 0x5c]:
 				return Part.GATE

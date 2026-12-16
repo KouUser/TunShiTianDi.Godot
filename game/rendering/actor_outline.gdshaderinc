@@ -1,4 +1,7 @@
-// 顶点和 UV 向外各延伸一个原像素。图集只允许读取当前帧，不能把邻帧画进留边。
+// 先定位到屏幕像素中心，再映射到含一圈留边的原图。避免 GLES 插值误差改变取色。
+highp vec2 offset = (floor(outline_grid.xy) + 0.5) / round(outline_grid.zw);
+pos = frame_rect.xy + 0.5 * frame_rect.zw + offset * sign(REGION_RECT.zw) * (0.5 * frame_rect.zw + 1.0);
+// 图集只允许读取当前帧，不能把邻帧画进留边。
 ivec2 cell = ivec2(floor(pos));
 ivec2 first = ivec2(frame_rect.xy);
 ivec2 last = first + ivec2(frame_rect.zw) - 1;

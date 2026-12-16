@@ -446,10 +446,12 @@ func check_boss_drops() -> void:
 			continue
 		var leader = enemies[slot]
 		var weapon: int = leader.weapon
+		var prize: int = OfficerLoot.TIGER_TALLY if id == 0x1F else weapon
 		check(WeaponRules.for_officer(leader.id) == WeaponRules.family(weapon), "奖励匹配武将兵器类型 " + leader.name)
 		var chapter: int = database.character(leader.id).chapter
 		var next := mini(chapter + 1, 8)
 		var label := "%02X %s %s" % [id, leader.name, database.item(weapon).name]
+		var prize_label := "%02X %s %s" % [id, leader.name, database.item(prize).name]
 		chapters[chapter] = true
 		check(leader.attack > last_attack or (id == 5 and leader.attack == last_attack), "奖励攻击按剧情递增 " + label)
 		last_attack = leader.attack
@@ -475,23 +477,31 @@ func check_boss_drops() -> void:
 			var hits := 0
 			for seed in range(256, 512):
 				fight.random_state = seed
+				if id == 0x1F:
+					var rewards := BattleOfficerLoot.roll_rewards(fight)
+					check(fight.random_state == seed, "韩玄攻城必掉虎符不消耗乱数")
+					hits += int(rewards == [[prize, leader]])
+					continue
 				var loot := fight.roll_officer_loot()
 				if loot[0] != 0:
 					check(loot == [weapon, leader], "首领掉落归属 " + label)
 					hits += 1
 				if not repeatable:
 					check(fight.random_state == seed, "必掉不占随机抽取 " + label)
-			var expected: int = {0x0F: 12, 0x1F: 10, 0x2B: 64, 0x2E: 64}.get(id, 256)
-			check(hits == expected, "首领掉落次数 %s %d/256" % [label, hits])
+			var expected: int = {0x0F: 12, 0x2B: 64, 0x2E: 64}.get(id, 256)
+			check(hits == expected, "首领掉落次数 %s %d/256" % [prize_label, hits])
 			if not subdued:
-				print("Boss drop ", label, " ", hits, "/256")
+				print("Boss drop ", prize_label, " ", hits, "/256")
 		leader.has_fled = true
 		check(fight.roll_officer_loot()[0] == 0, "逃将不交装备 " + label)
 		leader.has_fled = false
-		leader.toggle_equipment(OfficerInventory.WORN)
-		check(fight.roll_officer_loot()[0] == 0, "未穿戴不发奖 " + label)
-		check(party.give_item(weapon), "八格已满仍获装备 " + label)
-		won[weapon] = true
+		leader.toggle_equipment(OfficerInventory.WORN + FieldInventoryRules.equipment_group(prize))
+		if id == 0x1F:
+			check(BattleOfficerLoot.roll_rewards(fight).is_empty(), "卸下虎符后不补发胜邪剑")
+		else:
+			check(fight.roll_officer_loot()[0] == 0, "未穿戴不发奖 " + label)
+		check(party.give_item(prize), "八格已满仍获装备 " + prize_label)
+		won[prize] = true
 		print("Boss ", label, " ATK=", database.item(weapon).attack, " shop=", attack[chapter], " next=", attack[next])
 	check(chapters.size() == 8 and won.size() == OfficerLoot.BOSS_DROPS.size() - 1, "覆盖八章，仅黄巾复战共用掉落")
 	check(OfficerLoot.boss_weapon(3, 0x0D) == 0x310 and OfficerLoot.boss_weapon(5, 0x0D) == 0x310
@@ -501,9 +511,9 @@ func check_boss_drops() -> void:
 	for id in [0x3D, 0x48, 0x4D]:
 		check(not OfficerLoot.BOSS_DROPS.has(id), "跳过战利品结算的剧情战不挂奖励 %02X" % id)
 	party = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(party)))
-	check(party.validate() and party.party[0].inventory.size() == 8, "首领武器不占道具格")
-	for weapon in won:
-		check(party.has_item(weapon), "保存首领武器 %X" % weapon)
+	check(party.validate() and party.party[0].inventory.size() == 8, "首领奖励不占道具格")
+	for prize in won:
+		check(party.has_item(prize), "保存首领奖励 %X" % prize)
 
 
 func check_reinforcements() -> void:

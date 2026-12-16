@@ -8,10 +8,16 @@ const MUSIC_VOLUME_LINEAR: float = 0.72
 const EFFECTS_VOLUME_LINEAR: float = 0.85
 const EFFECT_SLOTS: int = 8
 const EFFECT_CLIP_COUNT: int = 0x15
-const MUSIC_TRACK_COUNT: int = 0x33
+const MUSIC_TRACK_COUNT: int = SoundRules.RIFT_DECISIVE_MUSIC + 1
 
 const AUDIO_ROOT: String = "res://assets/resources/Rom/Audio/"
 const CATALOG_PATH: String = AUDIO_ROOT + "audio_catalog.json"
+# 二代原声由 Ogg 导入设置指定循环起点，两种配乐设置共用同一份音频。
+const RIFT_TRACKS := {
+	SoundRules.RIFT_PATROL_MUSIC: AUDIO_ROOT + "FC2/music_03.ogg",
+	SoundRules.RIFT_STORY_MUSIC: AUDIO_ROOT + "FC2/music_05.ogg",
+	SoundRules.RIFT_DECISIVE_MUSIC: AUDIO_ROOT + "FC2/music_06.ogg",
+}
 
 var introduction: AudioStreamPlayer
 var looping: AudioStreamPlayer
@@ -246,6 +252,8 @@ func _ensure_catalog() -> void:
 
 
 func _music_path(id: int, intro: bool) -> String:
+	if RIFT_TRACKS.has(id):
+		return "" if intro else RIFT_TRACKS[id]
 	_ensure_catalog()
 	var track: CatalogTrack = _catalog.get(id)
 	var root := AUDIO_ROOT + ("FC/" if GameplaySettings.fc_bgm() else "")

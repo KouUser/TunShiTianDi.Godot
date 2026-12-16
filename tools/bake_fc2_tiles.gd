@@ -107,6 +107,7 @@ const MAPPING := [
 ]
 const WATER := [0x04, 0xbf, 0xbf, 0xbf, 0x40, 0x40, 0x40]
 const Banks := preload("res://tools/fc2_banks.gd")
+const TownSigns := preload("res://tools/town_signs.gd")
 const OUTPUT := "res://assets/tilesets/fc2/"
 const SHA256 := "99ca1831810638f4260490c04d1c980f9b9bca9891b9782bdf8c8b99f6fea15a"
 
@@ -116,11 +117,17 @@ var decoded := {}
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
+	var rift := args.has("--rift")
+	if rift:
+		args.remove_at(args.find("--rift"))
 	if args.size() != 1 or FileAccess.get_sha256(args[0]) != SHA256:
 		printerr("请传入匹配的 FC 二代中文原版文件。不同版本的图块表和调色板地址可能不同。")
 		quit(1)
 		return
 	rom = FileAccess.get_file_as_bytes(args[0]).slice(16)
+	if rift:
+		quit(0 if preload("res://tools/fc2_rift.gd").write(self) else 1)
+		return
 	var out := PackedByteArray()
 	var maps: Array[Image] = []
 	for category in MAPPING.size():
@@ -138,6 +145,9 @@ func _initialize() -> void:
 			quit(1)
 			return
 	if not write_library() or not write_rooms() or not write_outpost() or not write_city():
+		quit(1)
+		return
+	if TownSigns.bake_strip(rom).save_png(TownSigns.STRIP) != OK:
 		quit(1)
 		return
 	quit(0 if write_pair("water_animations", out, 64) else 1)
