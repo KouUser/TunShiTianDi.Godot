@@ -1,11 +1,6 @@
 extends RefCounted
 class_name GameFieldRedraw
 
-const TRANSITIONS_PATH: String = "res://game/rendering/game_transitions.gd"
-
-static func _transitions():
-	return load(TRANSITIONS_PATH)
-
 
 ## 仅用于对话结束。地图仍在窗口下方，直接收起窗口即可，保留剧情的收尾回调。
 static func close_instant_dialogue(app, completed: Callable) -> bool:
@@ -21,20 +16,18 @@ static func redraw_source_field(app, completed: Callable) -> void:
 
 
 static func redraw_source_field_prepared(app, completed: Callable, prepare: Callable) -> void:
-	var transitions = _transitions()
 	app.transition_music_held = true
 	app.transition_music = app.audio_player.current_music
 	var stages: Array = []
 	add_source_field_redraw_stages(app, stages)
 	if prepare.is_valid():
 		prepare.call(stages)
-	transitions.begin_visual_transition(app, stages, completed)
+	GameTransitions.begin_visual_transition(app, stages, completed)
 
 
 static func add_source_field_redraw_stages(app, stages: Array) -> void:
-	var transitions = _transitions()
 	for rows in range(16):
-		var stage = transitions.VisualStage.new()
+		var stage = GameTransitions.VisualStage.new()
 		stage.frames = 1 if rows == 0 else 2
 		stage.field_redraw_bottom_rows = rows
 		if rows == 0:
@@ -43,7 +36,7 @@ static func add_source_field_redraw_stages(app, stages: Array) -> void:
 				app.dialogue = null
 				app.opening_oath_scene = false
 				app.field_key_wait_completed = Callable()
-				transitions.capture_transition_destination(app, ScreenMode.WORLD)
+				GameTransitions.capture_transition_destination(app, ScreenMode.WORLD)
 		stages.append(stage)
 
 

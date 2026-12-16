@@ -1,12 +1,6 @@
 extends RefCounted
 class_name GameKongMing
 
-const M_DIALOGUE: String = "res://game/ui/game_dialogue.gd"
-const M_FIELD_TALK: String = "res://game/ui/game_field_talk.gd"
-const M_TRANSITIONS: String = "res://game/rendering/game_transitions.gd"
-const M_FIELD_REDRAW: String = "res://game/world/game_field_redraw.gd"
-const M_MENUS: String = "res://game/ui/game_menus.gd"
-const M_BATTLE_VIEW: String = "res://game/battle/battle_view.gd"
 
 enum KongMingPhase { NONE, ENTRY_SAMPLE, WAITING, THANKS, RETURN_KEY, REDRAW }
 
@@ -16,12 +10,12 @@ static func try_start_original_kong_ming_entry(app, source) -> bool:
 	if source == null or source.id != 0x1B9 or source.callbacks == null \
 			or source.callbacks.size() != 1 or source.callbacks[0].address != 0xAA39:
 		return false
-	load(M_FIELD_TALK).release_field_talk(app)
+	GameFieldTalk.release_field_talk(app)
 	# OriginalB9 consists solely on the AA39 callback. It must not
 	# create an empty field window or an extra confirmation wait.
 	capture_original_kong_ming_caller(app)
 	prepend_original_kong_ming_actions(app, app.campaign.resolve_callback(0xAA39, app.state))
-	load(M_DIALOGUE).pump_actions(app)
+	GameDialogue.pump_actions(app)
 	return true
 
 static func retire_stale_original_kong_ming(app) -> void:
@@ -121,9 +115,8 @@ static func update_original_kong_ming_question_input(app) -> bool:
 	return true
 
 static func original_kong_ming_text_layout(app, source):
-	var dialogue_module = load(M_DIALOGUE)
-	var context = dialogue_module.create_rom_dialogue_context(app, source.id)
-	return app.database.reference_field_layout(source.id, dialogue_module.format_rom_text(app, source, context))
+	var context = GameDialogue.create_rom_dialogue_context(app, source.id)
+	return app.database.reference_field_layout(source.id, GameDialogue.format_rom_text(app, source, context))
 
 static func show_original_kong_ming_body(app, source) -> bool:
 	if not is_original_kong_ming_ui_owner(app) or source == null \
@@ -135,14 +128,14 @@ static func show_original_kong_ming_body(app, source) -> bool:
 		return false
 	var generation: int = app.kong_ming_generation
 	var layout = original_kong_ming_text_layout(app, source)
-	load(M_DIALOGUE).say(app, layout.text, app.speaker_id, func() -> void:
+	GameDialogue.say(app, layout.text, app.speaker_id, func() -> void:
 		if app.kong_ming_generation != generation:
 			return
 		if not is_original_kong_ming_owner(app, generation):
 			cancel_original_kong_ming(app)
 			return
 		app.kong_ming_retained_body = app.dialogue
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 	, false, true, DialogueWaitRules.DialogueWait.AUTOMATIC)
 	app.dialogue.source_record_window = true
 	app.dialogue.set_source_page_continuations(layout.continue_pages)
@@ -195,17 +188,13 @@ static func draw_original_kong_ming_ui(app, target) -> void:
 	if body != null:
 		body.draw(target, app.art, app.clock)
 	if app.kong_ming_caller_menu != null:
-		var view = load(M_BATTLE_VIEW)
-		if view.has_method("draw_surrender_menu"):
-			view.draw_surrender_menu(target, app.art, app.kong_ming_caller_rows, 177, 17, 62, app.kong_ming_caller_selection)
-		else:
-			push_error("TODO-port stub: BattleView.DrawSurrenderMenu 缺失（stubs_RTG1.md §3）。")
+		BattleView.draw_surrender_menu(target, app.art, app.kong_ming_caller_rows, 177, 17, 62, app.kong_ming_caller_selection)
 	if app.kong_ming_question_menu != null:
 		var selected: int = app.kong_ming_question_menu.selection if app.kong_ming_question_active \
 			else app.kong_ming_question_selection
 		if app.kong_ming_question_active and (app.kong_ming_window_ticks & 16) != 0:
 			selected = -1
-		load(M_MENUS).draw_reference_confirmation(app, target, app.kong_ming_question_menu, selected)
+		GameMenus.draw_reference_confirmation(app, target, app.kong_ming_question_menu, selected)
 
 static func clear_original_kong_ming_ui(app) -> void:
 	app.kong_ming_ui_active = false
@@ -235,13 +224,12 @@ static func start_original_kong_ming_return_wait(app) -> void:
 	app.mode = ScreenMode.WAITING
 
 static func original_kong_ming_redraw_stages(app) -> Array:
-	var transitions = load(M_TRANSITIONS)
 	var stages: Array = []
-	var first = transitions.VisualStage.new()
+	var first = GameTransitions.VisualStage.new()
 	first.frames = 1
 	stages.append(first)
-	load(M_FIELD_REDRAW).add_source_field_redraw_stages(app, stages)
-	var last = transitions.VisualStage.new()
+	GameFieldRedraw.add_source_field_redraw_stages(app, stages)
+	var last = GameTransitions.VisualStage.new()
 	last.frames = 1
 	last.after = true
 	stages.append(last)
@@ -257,12 +245,12 @@ static func start_original_kong_ming_redraw(app) -> void:
 		app.kong_ming_phase = KongMingPhase.NONE
 		clear_original_kong_ming_ui(app)
 		clear_original_kong_ming_owner(app)
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 	if GameFieldRedraw.close_instant_dialogue(app, completed):
 		return
 	app.transition_music_held = true
 	app.transition_music = app.audio_player.current_music
-	load(M_TRANSITIONS).begin_visual_transition(app, original_kong_ming_redraw_stages(app), completed)
+	GameTransitions.begin_visual_transition(app, original_kong_ming_redraw_stages(app), completed)
 
 static func sample_original_kong_ming_source_buttons(app, held: int) -> void:
 	held &= 255
@@ -398,7 +386,7 @@ static func finish_original_kong_ming_wait(app, success: bool) -> void:
 	app.kong_ming_tick_accumulator = 0.0
 	app.kong_ming_phase = KongMingPhase.NONE
 	prepend_original_kong_ming_actions(app, app.campaign.resolve_callback(callback, app.state))
-	load(M_DIALOGUE).pump_actions(app)
+	GameDialogue.pump_actions(app)
 
 static func show_original_kong_ming_thanks(app, dialogue_id: int) -> void:
 	if dialogue_id != 0x1BE:
@@ -426,7 +414,7 @@ static func show_original_kong_ming_thanks(app, dialogue_id: int) -> void:
 	# Actor replacement precedes even the first glyph of1BE. Its
 	# promise/court commands remain in the queue until this text ends.
 	var layout = original_kong_ming_text_layout(app, source)
-	load(M_DIALOGUE).say(app, layout.text, app.speaker_id, func() -> void:
+	GameDialogue.say(app, layout.text, app.speaker_id, func() -> void:
 		if app.kong_ming_generation != generation or app.kong_ming_phase != KongMingPhase.THANKS:
 			return
 		if not is_original_kong_ming_owner(app, generation):
@@ -437,7 +425,7 @@ static func show_original_kong_ming_thanks(app, dialogue_id: int) -> void:
 		# The separately queued return action owns the outer D442.
 		app.kong_ming_retained_body = app.dialogue
 		app.kong_ming_phase = KongMingPhase.NONE
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 	, false, true, DialogueWaitRules.DialogueWait.AUTOMATIC)
 	app.dialogue.source_record_window = true
 	app.dialogue.set_source_page_continuations(layout.continue_pages)

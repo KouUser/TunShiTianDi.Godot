@@ -1,7 +1,6 @@
 extends RefCounted
 class_name GameLevelUp
 
-const M_DIALOGUE := "res://game/ui/game_dialogue.gd"
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
 
@@ -70,7 +69,7 @@ static func advance_original_level_up(app) -> void:
 				app.mode = ScreenMode.BATTLE
 			else:
 				if app.dialogue == null:
-					load(M_DIALOGUE).say(app, "", -1, func() -> void: pass, false, false, DialogueWait.AUTOMATIC)
+					GameDialogue.say(app, "", -1, func() -> void: pass, false, false, DialogueWait.AUTOMATIC)
 				app.dialogue.source_record_window = true
 				app.mode = ScreenMode.DIALOGUE
 			set_original_level_up_prompt(app, true, app.level_up_prompt_ticks)
@@ -82,10 +81,9 @@ static func advance_original_level_up(app) -> void:
 		context.target_id = app.level_up_step.actor_id
 		context.tactic_id = app.level_up_step.tactic_id
 		context.amount = app.level_up_step.amount
-		var dialogue = load(M_DIALOGUE)
-		var text: String = dialogue.format_rom_text(app, app.database.dialogue(app.level_up_step.dialogue_id), context)
+		var text: String = GameDialogue.format_rom_text(app, app.database.dialogue(app.level_up_step.dialogue_id), context)
 		if message_step.dialogue_id == 0x02C:
-			text += dialogue.format_rom_text(app, app.database.dialogue(0x02D), context)
+			text += GameDialogue.format_rom_text(app, app.database.dialogue(0x02D), context)
 		var next := func() -> void:
 			if generation != app.level_up_generation or not owns_original_level_up(app) \
 					or app.level_up_step != message_step:
@@ -125,7 +123,7 @@ static func advance_original_level_up(app) -> void:
 		else:
 			var prefix: String = "" if app.dialogue == null else revealed_level_up_suffix(app.dialogue.current)
 			var retained: String = "" if prefix.length() == 0 else prefix + "\n"
-			dialogue.say(app, retained + text, -1, next, false, true, DialogueWait.AUTOMATIC)
+			GameDialogue.say(app, retained + text, -1, next, false, true, DialogueWait.AUTOMATIC)
 			app.dialogue.source_record_window = true
 			app.dialogue.reveal_source_prefix(retained.length())
 			app.level_up_message = true

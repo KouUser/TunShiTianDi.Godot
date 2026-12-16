@@ -1,8 +1,6 @@
 extends RefCounted
 class_name GameLuBuDeparture
 
-const M_BATTLE := "res://game/battle/game_battle.gd"
-const M_PROGRESSION := "res://game/state/game_progression.gd"
 
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
@@ -16,9 +14,8 @@ static func try_start_original_lu_bu_departure(app, completed: Callable) -> bool
 	var battle_id: int = app.battle_id if ("battle_id" in app) else -1
 	if battle_id != 0x48 or not app.state.owns_character(0xBC):
 		return false
-	if app.battle == null or app.battle_controller == null \
-		or not ResourceLoader.exists(M_BATTLE) or not load(M_BATTLE).has_method("show_reference_battle_text"):
-		push_error("RT 跨批目标未落地: runtime/game_battle.gd :: ShowReferenceBattleText/BuildAllies 或 battle 上下文缺失。")
+	if app.battle == null or app.battle_controller == null:
+		push_error("吕布离队时缺少战斗上下文")
 		return false
 	cancel_lu_bu_departure(app)
 	var generation: int = app.lu_bu_departure_generation
@@ -44,9 +41,8 @@ static func try_start_original_lu_bu_departure(app, completed: Callable) -> bool
 			app.state.detach_physical_slot(member.physical_slot, false)
 		elif app.state.reserve != null:
 			app.state.reserve.erase(0xBC)
-		load(M_PROGRESSION).recalculate_strategy_capacity(app)
-		var battle_module = load(M_BATTLE)
-		app.battle.replace_allies_before_opening(battle_module.build_allies(app))
+		GameProgression.recalculate_strategy_capacity(app)
+		app.battle.replace_allies_before_opening(GameBattle.build_allies(app))
 		app.battle.allied_strategy_capacity = app.state.strategy_capacity
 		app.battle.allied_sp = app.state.sp
 		app.battle.allied_strategist_id = app.state.strategist_id
@@ -55,7 +51,7 @@ static func try_start_original_lu_bu_departure(app, completed: Callable) -> bool
 		app.battle_controller.refresh_source_army()
 		app.lu_bu_departure_final_wait = true
 		app.mode = ScreenMode.BATTLE
-	load(M_BATTLE).show_reference_battle_text(app, 0x2F8, context, 0xBC, 1,
+	GameBattle.show_reference_battle_text(app, 0x2F8, context, 0xBC, 1,
 		DialogueWait.AUTOMATIC, finish)
 	return true
 

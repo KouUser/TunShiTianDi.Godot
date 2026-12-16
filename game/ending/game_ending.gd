@@ -1,11 +1,6 @@
 extends RefCounted
 class_name GameEnding
 
-const TRANSITIONS_PATH: String = "res://game/rendering/game_transitions.gd"
-
-static func _transitions():
-	return load(TRANSITIONS_PATH)
-
 
 static func ending_stage(app):
 	return app.ending_data.stages[app.ending_stage_index]

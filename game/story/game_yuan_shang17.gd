@@ -1,10 +1,6 @@
 extends RefCounted
 class_name GameYuanShang17
 
-const M_DIALOGUE := "res://game/ui/game_dialogue.gd"
-const M_FIELD_REDRAW := "res://game/world/game_field_redraw.gd"
-const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
-const M_BATTLE := "res://game/battle/game_battle.gd"
 
 const Contracts := preload("res://game/story/campaign_contracts.gd")
 const CampaignFlags := Contracts.CampaignFlags
@@ -129,7 +125,7 @@ class YuanShangSequence extends RefCounted:
 
 static func start_story_battle(app, id: int, caller: int) -> void:
 	if not YuanShangRules.is_caller(id, caller, app.state.place):
-		_start_fixed_battle(app, id)
+		GameBattle.start_fixed_battle(app, id)
 		return
 	if not ("yuan_shang_version" in app):
 		push_error("RTG2 装配字段未接入（yuanShang*）: StartStoryBattle()")
@@ -139,23 +135,10 @@ static func start_story_battle(app, id: int, caller: int) -> void:
 		push_error("InvalidOperationException: A903 requires its deployed speaker.")
 		return
 	var direction: int = actor.direction
-	if not _start_fixed_battle(app, id):  # BeginBattle 先清全部旧特殊 caller。
-		return
+	GameBattle.start_fixed_battle(app, id)
 	app.yuan_shang_speaker_direction = direction
 	app.yuan_shang_return_requested = true
 	install_yuan_shang_encounter_gait(app)
-
-
-static func _start_fixed_battle(app, id: int) -> bool:
-	if not ResourceLoader.exists(M_BATTLE):
-		push_error("RT 跨批目标未落地: runtime/game_battle.gd :: StartFixedBattle(app,id)。")
-		return false
-	var battle_module = load(M_BATTLE)
-	if not battle_module.has_method("start_fixed_battle"):
-		push_error("RT 跨批签名缺失: game_battle.StartFixedBattle(app,id)。")
-		return false
-	battle_module.start_fixed_battle(app, id)
-	return true
 
 
 static func install_yuan_shang_encounter_gait(app) -> void:
@@ -181,9 +164,8 @@ static func install_yuan_shang_encounter_gait(app) -> void:
 
 ##    水波/卷轴不推进。Color[].Clone()/byte[].Clone() → duplicate()。
 static func capture_yuan_shang_actor_frame(app, background):
-	var transitions = load(M_TRANSITIONS)
-	var actors = transitions.capture_field_actors(app, null, null, background.width)
-	return transitions.compose_actors(background, actors)
+	var actors = GameTransitions.capture_field_actors(app, null, null, background.width)
+	return GameTransitions.compose_actors(background, actors)
 
 
 static func start_yuan_shang_battle_return(app) -> void:
@@ -199,7 +181,7 @@ static func start_yuan_shang_battle_return(app) -> void:
 	app.transition_music_held = true
 	app.transition_music = SoundRules.world_music(app.state, app.navigation.category(app.state.place))  # A548/BF62
 	var version: int = app.yuan_shang_version
-	load(M_TRANSITIONS).begin_visual_transition(app, create_yuan_shang_return_stages(app),
+	GameTransitions.begin_visual_transition(app, create_yuan_shang_return_stages(app),
 		func() -> void: complete_yuan_shang_battle_return(app, version))
 
 
@@ -208,13 +190,12 @@ static func create_yuan_shang_return_stages(app) -> Array:
 	var version: int = app.yuan_shang_version
 	var frozen_clock: float = app.clock
 	var frozen_background := {"snapshot": null}
-	var transitions = load(M_TRANSITIONS)
 	var capture := func() -> void:
 		if version != app.yuan_shang_version or not app.yuan_shang_return_requested:
 			return
 		var previous: float = app.clock
 		app.clock = frozen_clock
-		frozen_background["snapshot"] = transitions.capture_field_background(app, ScreenMode.WORLD)
+		frozen_background["snapshot"] = GameTransitions.capture_field_background(app, ScreenMode.WORLD)
 		app.visual_after = capture_yuan_shang_actor_frame(app, frozen_background["snapshot"])
 		app.clock = previous
 	var advance := func() -> void:
@@ -223,15 +204,15 @@ static func create_yuan_shang_return_stages(app) -> Array:
 		tick_yuan_shang_idle_gait(app)
 		app.visual_after = capture_yuan_shang_actor_frame(app, frozen_background["snapshot"])
 	var stages: Array = []
-	var head = transitions.VisualStage.new()
+	var head = GameTransitions.VisualStage.new()
 	head.frames = YuanShangRules.RETURN_BLACK_FRAMES
 	head.black = true
 	head.enter = capture
 	stages.append(head)
 	# 源 C151 的 preparation 加 12 palette 帧推进 C89C 十三次；此淡入期间
 	# 自主移动与水相不运行（同背景时钟重捕获 actor）。
-	transitions.add_screen_fade(app, stages, false, true, 3, advance, true)
-	var preparation = transitions.VisualStage.new()
+	GameTransitions.add_screen_fade(app, stages, false, true, 3, advance, true)
+	var preparation = GameTransitions.VisualStage.new()
 	preparation.frames = YuanShangRules.WINDOW_PREPARATION_FRAMES
 	preparation.after = true
 	preparation.enter = advance
@@ -244,7 +225,7 @@ static func complete_yuan_shang_battle_return(app, version: int) -> void:
 		return
 	app.yuan_shang_return_requested = false
 	app.yuan_shang_victory_context = true
-	load(M_DIALOGUE).pump_actions(app)
+	GameDialogue.pump_actions(app)
 
 
 static func start_yuan_shang_departure(app) -> void:
@@ -317,7 +298,7 @@ static func consume_yuan_shang_signal(app, emitted_signal: int) -> void:
 		YuanShangRules.persist_victory(app.state)
 	elif emitted_signal == YuanShangSceneSignal.REDRAW_BEFORE_MOTION or emitted_signal == YuanShangSceneSignal.REDRAW_FINAL:
 		var pending = app.yuan_shang_sequence
-		load(M_FIELD_REDRAW).redraw_source_field(app, func() -> void:
+		GameFieldRedraw.redraw_source_field(app, func() -> void:
 			if app.yuan_shang_sequence != pending:
 				return
 			app.mode = ScreenMode.WAITING
@@ -346,7 +327,7 @@ static func consume_yuan_shang_signal(app, emitted_signal: int) -> void:
 	elif emitted_signal == YuanShangSceneSignal.COMPLETE:
 		cancel_yuan_shang_scene(app)
 		app.return_to_world()
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 
 
 static func cancel_yuan_shang_scene(app) -> void:

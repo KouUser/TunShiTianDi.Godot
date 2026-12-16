@@ -1,8 +1,6 @@
 extends RefCounted
 class_name GameBohaiBridgePass
 
-const M_DIALOGUE := "res://game/ui/game_dialogue.gd"
-const M_FIELD_REDRAW := "res://game/world/game_field_redraw.gd"
 
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const Contracts := preload("res://game/story/campaign_contracts.gd")
@@ -107,14 +105,9 @@ static func apply_bohai_bridge_window_bounds(app) -> void:
 
 static func draw_original_bohai_bridge_ui(app, target) -> void:
 	if app.bohai_bridge_caller != null:
-		var view = load("res://game/battle/battle_view.gd")
-		if view.has_method("draw_surrender_menu"):
-			view.callv("draw_surrender_menu", [target, app.art, app.bohai_bridge_caller_rows,
-				app.bohai_bridge_caller.x, app.bohai_bridge_caller.y,
-				app.bohai_bridge_caller.width,
-				app.bohai_bridge_caller.selection if app.bohai_bridge_caller.show_cursor else -1])
-		else:
-			push_error("BattleView.DrawSurrenderMenu 成员缺口（属主：presentation 视图批，stubs_RTF2.md 登记）")
+		var caller = app.bohai_bridge_caller
+		BattleView.draw_surrender_menu(target, app.art, app.bohai_bridge_caller_rows,
+				caller.x, caller.y, caller.width, caller.selection if caller.show_cursor else -1)
 	target.draw_layer = "Dialogue"
 	if app.bohai_bridge_body != null:
 		app.bohai_bridge_body.draw(target, app.art, app.clock)
@@ -189,10 +182,10 @@ static func close_original_bohai_bridge_talk(app, generation: int) -> void:
 		if not is_original_bohai_bridge_owner(app, generation):
 			return
 		clear_original_bohai_bridge_owner(app)
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 	if GameFieldRedraw.close_instant_dialogue(app, app.bohai_bridge_redraw_completed):
 		return
-	load(M_FIELD_REDRAW).redraw_source_field_prepared(app, app.bohai_bridge_redraw_completed, func(stages: Array) -> void:
+	GameFieldRedraw.redraw_source_field_prepared(app, app.bohai_bridge_redraw_completed, func(stages: Array) -> void:
 		var enter: Callable = stages[0].enter
 		stages[0].enter = func() -> void:
 			if app.bohai_bridge_phase == BohaiBridgePhase.CLOSING \

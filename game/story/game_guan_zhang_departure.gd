@@ -1,12 +1,6 @@
 extends RefCounted
 class_name GameGuanZhangDeparture
 
-const M_DIALOGUE := "res://game/ui/game_dialogue.gd"
-const M_FIELD_TALK := "res://game/ui/game_field_talk.gd"
-const M_FIELD_REDRAW := "res://game/world/game_field_redraw.gd"
-const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
-const M_SCRIPTED_NPC_MOTION := "res://game/world/game_scripted_npc_motion.gd"
-const M_PROGRESSION := "res://game/state/game_progression.gd"
 
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
@@ -47,7 +41,6 @@ static func sample_original_guan_zhang_buttons(app) -> void:
 		if app.guan_zhang_phase == GuanZhangPhase.FINAL_KEY else 0
 
 
-##    load(M_GUAN_ZHANG).StartOriginalGuanZhangDeparture(app)）。
 static func start_original_guan_zhang_departure(app) -> void:
 	if not ("guan_zhang_phase" in app):
 		push_error("RTG2 装配字段未接入（guanZhang*）: StartOriginalGuanZhangDeparture()")
@@ -68,7 +61,7 @@ static func start_original_guan_zhang_departure(app) -> void:
 	app.guan_zhang_caller_retained = false if app.field_talk_caller == null else app.field_talk_caller_retained
 	app.guan_zhang_question = app.menu if (app.menu != null and app.menu != app.guan_zhang_caller) else null
 	app.guan_zhang_question_retained = app.guan_zhang_question != null and app.guan_zhang_question.retain_during_dialogue
-	load(M_FIELD_TALK).release_field_talk(app)
+	GameFieldTalk.release_field_talk(app)
 	if app.guan_zhang_caller != null:
 		app.guan_zhang_caller.retain_during_dialogue = true
 	if app.guan_zhang_question != null:
@@ -80,9 +73,8 @@ static func start_original_guan_zhang_departure(app) -> void:
 static func show_original_guan_zhang_text(app, id: int, wait: int, completed: Callable, append: bool = false) -> void:
 	var generation: int = app.guan_zhang_generation
 	app.guan_zhang_phase = GuanZhangPhase.BODY
-	var dialogue_mod = load(M_DIALOGUE)
 	var source = app.database.dialogue(id)
-	var visible: String = dialogue_mod.format_rom_text(app, source, dialogue_mod.create_rom_dialogue_context(app, id))
+	var visible: String = GameDialogue.format_rom_text(app, source, GameDialogue.create_rom_dialogue_context(app, id))
 	var layout = app.database.reference_field_layout(id, visible)
 	var text: String = layout.text if layout != null else visible
 	var prefix: String = ""
@@ -94,8 +86,8 @@ static func show_original_guan_zhang_text(app, id: int, wait: int, completed: Ca
 	var finish := func() -> void:
 		if generation == app.guan_zhang_generation and owns_original_guan_zhang_departure(app):
 			completed.call()
-	dialogue_mod.say(app, text, -1, finish, false, wait == DialogueWait.AUTOMATIC, wait)
-	dialogue_mod.configure_reference_field_dialogue(app, layout)
+	GameDialogue.say(app, text, -1, finish, false, wait == DialogueWait.AUTOMATIC, wait)
+	GameDialogue.configure_reference_field_dialogue(app, layout)
 	app.guan_zhang_body = app.dialogue
 	app.guan_zhang_body.source_record_window = true
 	if prefix.length() != 0:
@@ -107,31 +99,30 @@ static func begin_original_guan_zhang_reload(app) -> void:
 	app.guan_zhang_phase = GuanZhangPhase.RELOAD
 	app.transition_music_held = true
 	app.transition_music = app.audio_player.current_music
-	var transitions = load(M_TRANSITIONS)
 	var stages: Array = []
-	load(M_FIELD_REDRAW).add_source_field_redraw_stages(app, stages)
+	GameFieldRedraw.add_source_field_redraw_stages(app, stages)
 	guard_original_guan_zhang_row(app, stages, 0, generation)
-	transitions.add_screen_fade(app, stages, true, true, 5)
-	var blackout = transitions.VisualStage.new()
+	GameTransitions.add_screen_fade(app, stages, true, true, 5)
+	var blackout = GameTransitions.VisualStage.new()
 	blackout.frames = 255
 	blackout.black = true
 	stages.append(blackout)
-	var load_stage = transitions.VisualStage.new()
+	var load_stage = GameTransitions.VisualStage.new()
 	load_stage.frames = GUAN_ZHANG_SOURCE_LOAD_PROJECTION_FRAMES
 	load_stage.black = true
 	load_stage.enter = func() -> void:
 		if not owns_original_guan_zhang_transition(app, generation, stages):
 			return
 		apply_original_guan_zhang_state(app)
-		transitions.capture_transition_destination(app, ScreenMode.WORLD)
+		GameTransitions.capture_transition_destination(app, ScreenMode.WORLD)
 	stages.append(load_stage)
-	transitions.add_screen_fade(app, stages, false, true, 5)
+	GameTransitions.add_screen_fade(app, stages, false, true, 5)
 	app.guan_zhang_transition_completed = func() -> void:
 		if generation != app.guan_zhang_generation or not owns_original_guan_zhang_departure(app):
 			return
 		start_original_guan_zhang_reporter(app, 1, 0x70, 0x5E, 3, 0x226, DialogueWait.FRESH_AB,
 			func() -> void: begin_original_guan_zhang_second_reporter(app))
-	transitions.begin_visual_transition(app, stages, app.guan_zhang_transition_completed)
+	GameTransitions.begin_visual_transition(app, stages, app.guan_zhang_transition_completed)
 
 
 static func owns_original_guan_zhang_transition(app, generation: int, stages) -> bool:
@@ -182,7 +173,7 @@ static func apply_original_guan_zhang_state(app) -> void:
 		if app.state.strategist_id == 0xD5:
 			app.state.strategist_id = -1
 	app.state.restore_living_party_soldiers()
-	load(M_PROGRESSION).recalculate_strategy_capacity(app)
+	GameProgression.recalculate_strategy_capacity(app)
 	app.moving = false
 	app.movement = 0
 	app.walk_frame_accumulator = 0
@@ -223,7 +214,7 @@ static func redraw_original_guan_zhang_body(app, completed: Callable) -> void:
 	app.guan_zhang_transition_completed = func() -> void:
 		if generation == app.guan_zhang_generation and owns_original_guan_zhang_departure(app):
 			completed.call()
-	load(M_FIELD_REDRAW).redraw_source_field_prepared(app, app.guan_zhang_transition_completed,
+	GameFieldRedraw.redraw_source_field_prepared(app, app.guan_zhang_transition_completed,
 		func(stages) -> void: guard_original_guan_zhang_row(app, stages, 0, generation))
 
 
@@ -254,7 +245,7 @@ static func start_original_guan_zhang_reporter(app, slot: int, screen_x: int, ta
 		if final_nes_direction == 2:
 			actor.flags |= 0x40  # B04D-B052.
 		show_original_guan_zhang_text(app, text, wait, completed)
-	load(M_SCRIPTED_NPC_MOTION).begin_source_npc_motion(app, actor, 0, target, false, app.guan_zhang_motion_completed)
+	GameScriptedNpcMotion.begin_source_npc_motion(app, actor, 0, target, false, app.guan_zhang_motion_completed)
 
 
 static func complete_original_guan_zhang_reports(app) -> void:
@@ -267,13 +258,12 @@ static func complete_original_guan_zhang_reports(app) -> void:
 		if generation != app.guan_zhang_generation or not owns_original_guan_zhang_departure(app):
 			return
 		app.guan_zhang_phase = GuanZhangPhase.CLOSING
-		var transitions = load(M_TRANSITIONS)
 		var stages: Array = []
-		var head = transitions.VisualStage.new()
+		var head = GameTransitions.VisualStage.new()
 		head.frames = 1
 		stages.append(head)
-		load(M_FIELD_REDRAW).add_source_field_redraw_stages(app, stages)
-		var tail = transitions.VisualStage.new()
+		GameFieldRedraw.add_source_field_redraw_stages(app, stages)
+		var tail = GameTransitions.VisualStage.new()
 		tail.frames = 1
 		tail.after = true
 		stages.append(tail)
@@ -282,10 +272,10 @@ static func complete_original_guan_zhang_reports(app) -> void:
 			if generation != app.guan_zhang_generation or not owns_original_guan_zhang_departure(app):
 				return
 			release_original_guan_zhang_departure(app)
-			load(M_DIALOGUE).pump_actions(app)
+			GameDialogue.pump_actions(app)
 		app.transition_music_held = true
 		app.transition_music = app.audio_player.current_music
-		transitions.begin_visual_transition(app, stages, app.guan_zhang_transition_completed)
+		GameTransitions.begin_visual_transition(app, stages, app.guan_zhang_transition_completed)
 	app.field_key_wait_completed = app.guan_zhang_key_completed
 
 
@@ -398,7 +388,7 @@ static func cancel_guan_zhang_departure(app) -> void:
 		and motion_completed == app.guan_zhang_motion_completed \
 		and motion_actor != null and app.guan_zhang_reporters.has(motion_actor)
 	if own_motion:
-		load(M_SCRIPTED_NPC_MOTION).cancel_source_npc_motion(app)
+		GameScriptedNpcMotion.cancel_source_npc_motion(app)
 	if current:
 		for index in range(app.guan_zhang_reporters.size()):
 			var actor = app.guan_zhang_reporters[index]

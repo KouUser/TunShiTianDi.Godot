@@ -4,11 +4,6 @@ class_name GameFieldTalk
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
 
-const M_DIALOGUE := "res://game/ui/game_dialogue.gd"
-const M_SHOPS := "res://game/ui/game_shops.gd"
-const M_SPECIAL_BATTLES := "res://game/battle/game_special_battles.gd"
-const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
-const M_FIELD_REDRAW := "res://game/world/game_field_redraw.gd"
 
 enum ScreenMode { TITLE, WORLD, MENU, DIALOGUE, WAITING, BATTLE, STATISTICS, TRANSITION, ENDING, OPENING }
 
@@ -174,7 +169,7 @@ static func transfer_original_field_talk_to_battle(app) -> void:
 static func reload_original_field_talk_scene(app, initial_formation: bool = false) -> void:
 	var continuation = capture_original_field_talk_continuation(app)
 	release_field_talk(app)
-	app.reset_world_visuals(initial_formation)  # core 本体方法（stubs_RTC.md §B）
+	app.reset_world_visuals(initial_formation)
 	if continuation != null and not restore_original_field_talk_continuation(app, continuation):
 		discard_original_field_talk_continuation(app, continuation)
 
@@ -184,7 +179,7 @@ static func cancel_special_battle_for_story_battle(app) -> void:
 	# Every ordinary CancelSpecialBattle call remains a real abort.
 	var continuation = app.field_talk_transferred
 	app.field_talk_transferred = null
-	load(M_SPECIAL_BATTLES).cancel_special_battle(app)
+	GameSpecialBattles.cancel_special_battle(app)
 	if is_current_original_field_talk_continuation(app, continuation):
 		app.field_talk_transferred = continuation
 	else:
@@ -214,7 +209,7 @@ static func resume_original_field_talk_at_queue_end(app) -> void:
 
 
 static func forget_field_talk_windows(app) -> void:
-	load(M_SHOPS).cancel_shops(app)
+	GameShops.cancel_shops(app)
 	if app.field_talk_caller != null:
 		app.field_talk_caller.retain_during_dialogue = app.field_talk_caller_retained
 	app.field_talk_body = null
@@ -256,7 +251,7 @@ static func draw_original_field_talk_ui(app, target) -> void:
 	# following D10D draws over its retained inventory window.
 	# `==` 同为 null==null → true，quirk 原样保留。
 	var body_on_top: bool = app.mode != ScreenMode.MENU and \
-		(load(M_SHOPS).is_shop_ui_visible(app) or app.menu == app.field_overview_menu)
+		(GameShops.is_shop_ui_visible(app) or app.menu == app.field_overview_menu)
 	if popup and body_on_top:
 		target.draw_layer = "Menu"
 		app.menu.draw(target, app.art)
@@ -421,11 +416,11 @@ static func accept_original_field_talk_body(app) -> void:
 
 static func start_timed_original_field_talk_input(app, action) -> void:
 	var early := func() -> void:
-		load(M_DIALOGUE).prepend_actions(app, app.campaign.resolve_callback(action.id, app.state))
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.prepend_actions(app, app.campaign.resolve_callback(action.id, app.state))
+		GameDialogue.pump_actions(app)
 	var late := func() -> void:
-		load(M_DIALOGUE).prepend_actions(app, app.campaign.resolve_callback(action.complete_callback, app.state))
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.prepend_actions(app, app.campaign.resolve_callback(action.complete_callback, app.state))
+		GameDialogue.pump_actions(app)
 	if not wait_original_field_talk_body(app, early):
 		push_error("Timed D456 requires its printed field body.")
 		return
@@ -444,20 +439,19 @@ static func close_original_field_talk(app, generation: int) -> void:
 		if generation != app.field_talk_generation or not is_original_field_talk_owner(app):
 			return
 		release_field_talk(app)
-		load(M_DIALOGUE).pump_actions(app)
+		GameDialogue.pump_actions(app)
 	if GameFieldRedraw.close_instant_dialogue(app, app.field_talk_redraw_completed):
 		return
 	# Common8098/D43C/F1CD: retain the actual windows until row0.
 	# CDDF's extra font-bank acknowledgement depends on caller/cache
 	# history. Use the existing31-row native projection here; this
 	# does not assert every ordinary source context takes33 NMIs.
-	var transitions = load(M_TRANSITIONS)
 	var stages: Array = []
-	var first_stage = transitions.VisualStage.new()
+	var first_stage = GameTransitions.VisualStage.new()
 	first_stage.frames = 1
 	stages.append(first_stage)
-	load(M_FIELD_REDRAW).add_source_field_redraw_stages(app, stages)
-	var tail_stage = transitions.VisualStage.new()
+	GameFieldRedraw.add_source_field_redraw_stages(app, stages)
+	var tail_stage = GameTransitions.VisualStage.new()
 	tail_stage.frames = 1
 	tail_stage.after = true
 	stages.append(tail_stage)
@@ -468,11 +462,11 @@ static func close_original_field_talk(app, generation: int) -> void:
 			enter.call()
 	app.transition_music_held = true
 	app.transition_music = app.audio_player.current_music
-	transitions.begin_visual_transition(app, stages, app.field_talk_redraw_completed)
+	GameTransitions.begin_visual_transition(app, stages, app.field_talk_redraw_completed)
 
 
 static func cancel_field_talk(app) -> void:
-	load(M_SHOPS).cancel_shops(app)
+	GameShops.cancel_shops(app)
 	var transferred = app.field_talk_transferred
 	app.field_talk_transferred = null
 	discard_original_field_talk_continuation(app, transferred)

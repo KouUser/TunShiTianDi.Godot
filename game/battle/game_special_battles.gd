@@ -1,15 +1,6 @@
 extends RefCounted
 class_name GameSpecialBattles
 
-const M_BATTLE := "res://game/battle/game_battle.gd"
-const M_BATTLE_SURRENDER := "res://game/battle/game_battle_surrender.gd"
-const M_LEVEL_UP := "res://game/battle/game_level_up.gd"
-const M_YUAN_SHANG := "res://game/story/game_yuan_shang17.gd"
-const M_KONG_MING := "res://game/story/game_kong_ming.gd"
-const M_ZHOU_CANG := "res://game/story/game_zhou_cang.gd"
-const M_SPECIAL_RECOVERY := "res://game/story/game_special_recovery.gd"
-const M_FIELD_REDRAW := "res://game/world/game_field_redraw.gd"
-const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
 
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
@@ -43,13 +34,13 @@ static func cancel_special_battle(app) -> void:
 	app.cancel_source_npc_motion()
 	app.cancel_flood_plan()
 	app.cancel_field_talk()
-	load(M_KONG_MING).cancel_original_kong_ming(app)
-	load(M_ZHOU_CANG).cancel_original_zhou_cang(app)
+	GameKongMing.cancel_original_kong_ming(app)
+	GameZhouCang.cancel_original_zhou_cang(app)
 	app.cancel_bohai_bridge_pass()
-	load(M_LEVEL_UP).cancel_original_level_ups(app)
+	GameLevelUp.cancel_original_level_ups(app)
 	app.cancel_records()
-	load(M_BATTLE_SURRENDER).cancel_battle_surrender(app)
-	load(M_YUAN_SHANG).cancel_yuan_shang_scene(app)
+	GameBattleSurrender.cancel_battle_surrender(app)
+	GameYuanShang17.cancel_yuan_shang_scene(app)
 	app.field_key_wait_completed = Callable()
 	app.sima_script_active = false
 	app.sima_music_held = false
@@ -76,7 +67,7 @@ static func hold_sima_opening_music(app) -> void:
 
 
 static func reveal_sima_battle_army(app, completed: Callable) -> void:
-	load(M_TRANSITIONS).start_battle_army_reveal(app, func() -> void:
+	GameTransitions.start_battle_army_reveal(app, func() -> void:
 		app.sima_script_active = false
 		app.sima_music_held = false
 		app.sima_dialogue_id = -1
@@ -130,11 +121,11 @@ static func read_sima_new_buttons(app) -> int:
 
 
 static func update_special_battle(app, delta_time: float) -> bool:
-	if load(M_LEVEL_UP).update_original_level_ups(app, delta_time):
+	if GameLevelUp.update_original_level_ups(app, delta_time):
 		return true
-	if load(M_BATTLE_SURRENDER).update_battle_surrender(app, delta_time):
+	if GameBattleSurrender.update_battle_surrender(app, delta_time):
 		return true
-	if load(M_YUAN_SHANG).update_yuan_shang_scene(app, delta_time):
+	if GameYuanShang17.update_yuan_shang_scene(app, delta_time):
 		return true
 	if not app.sima_script_active:
 		return false
@@ -246,7 +237,7 @@ static func show_sima_text(app, id: int, speaker: int, side: int, wait: int, com
 			else (DialogueWait.HELD_AB_WITH_DELAY if wait == 1
 			else (DialogueWait.FRESH_AB if wait == 2
 			else DialogueWait.FRESH_FIELD_BUTTON))
-	app.sima_reference_message = load(M_BATTLE).show_reference_battle_text(
+	app.sima_reference_message = GameBattle.show_reference_battle_text(
 			app, id, context, speaker, side, caller, completed)
 
 
@@ -314,7 +305,7 @@ static func start_sima_recovery(app) -> void:
 		app.battle_controller = null
 		app.battle_menu_active = false
 		cancel_special_battle(app)
-		load(M_SPECIAL_RECOVERY).apply_sima_scripted_recovery(app)
+		GameSpecialRecovery.apply_sima_scripted_recovery(app)
 		app.world_actors.begin_sima_bed_scene(app.state)
 		if not repeated:
 			app.state.set_flag(CampaignFlags.story_bit(0x19), true)
@@ -332,7 +323,7 @@ static func start_sima_recovery(app) -> void:
 				-1, func() -> void:
 					app.sima_dialogue_id = -1
 					app.redraw_source_field(func() -> void:
-						load(M_FIELD_REDRAW).start_source_field_key_wait(app,
+						GameFieldRedraw.start_source_field_key_wait(app,
 								func() -> void: finish_sima_recovery_return(app))),
 				false, false, DialogueWait.FRESH_AB))
 

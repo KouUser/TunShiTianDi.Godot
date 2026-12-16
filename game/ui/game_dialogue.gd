@@ -10,23 +10,6 @@ const ProgressionScript := preload("res://game/state/progression.gd")
 const NightAmbushRulesScript := preload("res://game/story/night_ambush_rules.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
 
-const M_FIELD_TALK := "res://game/ui/game_field_talk.gd"
-const M_MENUS := "res://game/ui/game_menus.gd"
-const M_PROGRESSION := "res://game/state/game_progression.gd"
-const M_YUAN_SHANG17 := "res://game/story/game_yuan_shang17.gd"
-const M_YUAN_SHANG_RULES := "res://game/story/yuan_shang_rules.gd"
-const M_KONG_MING := "res://game/story/game_kong_ming.gd"
-const M_ZHOU_CANG := "res://game/story/game_zhou_cang.gd"
-const M_BOHAI := "res://game/story/game_bohai_bridge_pass.gd"
-const M_ROSTER := "res://game/ui/game_roster.gd"
-const M_RECORD_OFFICER := "res://game/ui/game_record_officer.gd"
-const M_RECORDS := "res://game/ui/game_records.gd"
-const M_ENDING := "res://game/ending/game_ending.gd"
-const M_NIGHT_AMBUSH := "res://game/story/game_night_ambush.gd"
-const M_SCRIPTED_NPC_MOTION := "res://game/world/game_scripted_npc_motion.gd"
-const M_FLOOD_PLAN := "res://game/story/game_flood_plan.gd"
-const M_FIELD_QUAKE := "res://game/world/game_field_quake.gd"
-const M_GUAN_ZHANG := "res://game/story/game_guan_zhang_departure.gd"
 
 enum ScreenMode { TITLE, WORLD, MENU, DIALOGUE, WAITING, BATTLE, STATISTICS, TRANSITION, ENDING, OPENING }
 
@@ -149,7 +132,7 @@ static func run_story_actions_then(app, actions: Array, completed: Callable) -> 
 
 static func queue_actions(app, actions) -> void:
 	var prepared: Array = prepare_recruitment(app, actions)
-	load(M_FIELD_TALK).remember_original_field_talk_actions(app, prepared)
+	GameFieldTalk.remember_original_field_talk_actions(app, prepared)
 	for action in prepared:
 		app.story_queue.append(action)
 	pump_actions(app)
@@ -159,7 +142,7 @@ static func prepend_actions(app, actions: Array) -> void:
 	# actions（逐站点核对：ShowSourceYesNo/UpdateWait/ShowRomDialogueUsingWait/
 	# TryOriginalStoryRecruit/TryOriginalStoryItem），void 签名忠实。
 	actions = prepare_recruitment(app, actions)
-	load(M_FIELD_TALK).remember_original_field_talk_actions(app, actions)
+	GameFieldTalk.remember_original_field_talk_actions(app, actions)
 	for i in range(actions.size() - 1, -1, -1):
 		app.story_queue.push_front(actions[i])
 
@@ -202,7 +185,7 @@ static func pump_actions(app) -> void:
 	app.mode = ScreenMode.WORLD
 	while app.story_queue.size() > 0:
 		var action = app.story_queue.pop_front()
-		if not load(M_FIELD_TALK).resume_original_field_talk_action(app, action):
+		if not GameFieldTalk.resume_original_field_talk_action(app, action):
 			continue
 		var kind: int = action.kind
 		if kind == CampaignActionKind.SHOW_DIALOGUE:
@@ -256,13 +239,13 @@ static func pump_actions(app) -> void:
 				if app.state.strategist_id == revived.id:
 					app.state.strategist_id = -1
 			app.state.restore_living_party_soldiers()
-			load(M_PROGRESSION).recalculate_strategy_capacity(app)
+			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.SET_EXPERIENCE:
 			if action.value < 0 and app.state.level >= ProgressionScript.MAXIMUM_LEVEL:
 				continue
 			var awarded_experience: int = maxi(app.state.experience, ProgressionScript.next_level_experience(app.state.level)) if action.value < 0 else action.value
-			load(M_PROGRESSION).apply_experience_total(app, awarded_experience, pump)
+			GameProgression.apply_experience_total(app, awarded_experience, pump)
 			return
 		elif kind == CampaignActionKind.GIVE_ITEM:
 			app.current_item = action.id
@@ -293,54 +276,54 @@ static func pump_actions(app) -> void:
 			app.state.story_phase = action.value + 1
 			continue
 		elif kind == CampaignActionKind.START_BATTLE:
-			load(M_FIELD_TALK).transfer_original_field_talk_to_battle(app)
-			load(M_YUAN_SHANG17).start_story_battle(app, action.id, action.value)
+			GameFieldTalk.transfer_original_field_talk_to_battle(app)
+			GameYuanShang17.start_story_battle(app, action.id, action.value)
 			return
 		elif kind == CampaignActionKind.YUAN_SHANG_DEPARTURE:
-			load(M_FIELD_TALK).release_field_talk(app)
-			load(M_YUAN_SHANG17).start_yuan_shang_departure(app)
+			GameFieldTalk.release_field_talk(app)
+			GameYuanShang17.start_yuan_shang_departure(app)
 			return
 		elif kind == CampaignActionKind.KONG_MING_PATIENT_WAIT:
-			load(M_KONG_MING).start_original_kong_ming_wait(app, action)
+			GameKongMing.start_original_kong_ming_wait(app, action)
 			return
 		elif kind == CampaignActionKind.KONG_MING_WAKE:
-			load(M_KONG_MING).show_original_kong_ming_thanks(app, action.id)
+			GameKongMing.show_original_kong_ming_thanks(app, action.id)
 			return
 		elif kind == CampaignActionKind.KONG_MING_RETURN_WAIT:
-			load(M_KONG_MING).start_original_kong_ming_return_wait(app)
+			GameKongMing.start_original_kong_ming_return_wait(app)
 			return
 		elif kind == CampaignActionKind.ZHOU_CANG_PASSAGE:
-			load(M_ZHOU_CANG).start_original_zhou_cang_passage(app)
+			GameZhouCang.start_original_zhou_cang_passage(app)
 			return
 		elif kind == CampaignActionKind.OPEN_SHOP:
-			load(M_MENUS).show_shop(app, action.id, action.value)
+			GameMenus.show_shop(app, action.id, action.value)
 			return
 		elif kind == CampaignActionKind.OPEN_ROSTER:
-			load(M_ROSTER).show_roster_officer(app, pump)
+			GameRoster.show_roster_officer(app, pump)
 			return
 		elif kind == CampaignActionKind.OPEN_RECORD_OFFICER:
-			load(M_RECORD_OFFICER).show_record_officer(app)
+			GameRecordOfficer.show_record_officer(app)
 			return
 		elif kind == CampaignActionKind.OPEN_BOHAI_BRIDGE_PASS:
-			load(M_BOHAI).start_original_bohai_bridge_pass(app)
+			GameBohaiBridgePass.start_original_bohai_bridge_pass(app)
 			return
 		elif kind == CampaignActionKind.NPC_EXIT:
-			load(M_SCRIPTED_NPC_MOTION).start_original_npc_exit(app, action)
+			GameScriptedNpcMotion.start_original_npc_exit(app, action)
 			return
 		elif kind == CampaignActionKind.FLOOD_PLAN:
-			load(M_FLOOD_PLAN).start_original_flood_plan(app)
+			GameFloodPlan.start_original_flood_plan(app)
 			return
 		elif kind == CampaignActionKind.FIELD_QUAKE:
-			load(M_FIELD_QUAKE).start_original_field_quake(app, action)
+			GameFieldQuake.start_original_field_quake(app, action)
 			return
 		elif kind == CampaignActionKind.SILVER_KEY:
-			load(M_FIELD_QUAKE).start_original_silver_key(app, action)
+			GameFieldQuake.start_original_silver_key(app, action)
 			return
 		elif kind == CampaignActionKind.GUAN_ZHANG_DEPARTURE:
-			load(M_GUAN_ZHANG).start_original_guan_zhang_departure(app)
+			GameGuanZhangDeparture.start_original_guan_zhang_departure(app)
 			return
 		elif kind == CampaignActionKind.INN:
-			load(M_MENUS).show_inn(app, action.value)
+			GameMenus.show_inn(app, action.value)
 			return
 		elif kind == CampaignActionKind.HEAL_PARTY:
 			if action.value == 2:
@@ -360,16 +343,16 @@ static func pump_actions(app) -> void:
 			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.NIGHT_REST:
-			load(M_NIGHT_AMBUSH).start_night_rest(app)
+			GameNightAmbush.start_night_rest(app)
 			return
 		elif kind == CampaignActionKind.NIGHT_BATTLE_REDRAW:
-			load(M_NIGHT_AMBUSH).start_night_battle_redraw(app)
+			GameNightAmbush.start_night_battle_redraw(app)
 			return
 		elif kind == CampaignActionKind.NIGHT_VICTORY_POSITION:
-			load(M_NIGHT_AMBUSH).position_night_victory(app)
+			GameNightAmbush.position_night_victory(app)
 			return
 		elif kind == CampaignActionKind.NIGHT_VICTORY_STEP:
-			load(M_NIGHT_AMBUSH).start_night_victory_step(app)
+			GameNightAmbush.start_night_victory_step(app)
 			return
 		elif kind == CampaignActionKind.INCREMENT_CITY_BYTE:
 			NightAmbushRulesScript.increment_city_byte(app.state, action.id)
@@ -386,16 +369,16 @@ static func pump_actions(app) -> void:
 				app.state.returns[app.state.returns.size() - 1] = return_point
 			continue
 		elif kind == CampaignActionKind.SAVE:
-			load(M_MENUS).show_save_slots(app, pump)
+			GameMenus.show_save_slots(app, pump)
 			return
 		elif kind == CampaignActionKind.TELEPORT:
 			# A source scene-changing callback transfers its
 			# remaining actions, not a cancelled old-NPC queue.
-			load(M_FIELD_TALK).release_field_talk(app)
+			GameFieldTalk.release_field_talk(app)
 			app.state.x = action.x
 			app.state.y = action.y
 			app.state.place = action.place
-			app.reset_world_visuals()  # core 本体方法（stubs_RTC.md §B）
+			app.reset_world_visuals()
 			continue
 		elif kind == CampaignActionKind.WAIT_FRAMES:
 			app.wait_remaining = float(action.value) / 60.0
@@ -407,12 +390,12 @@ static func pump_actions(app) -> void:
 			if app.battle != null and app.battle_controller != null:
 				app.battle_controller.wait_source_message(pump)
 				return
-			if not load(M_FIELD_TALK).wait_original_field_talk_body(app, pump,
+			if not GameFieldTalk.wait_original_field_talk_body(app, pump,
 					action.value if action.value > 0 else DialogueWait.HELD_AB_WITH_DELAY):
 				push_error("The source D456 action requires its already printed field body.")
 			return
 		elif kind == CampaignActionKind.TIMED_DIALOGUE_INPUT:
-			load(M_FIELD_TALK).start_timed_original_field_talk_input(app, action)
+			GameFieldTalk.start_timed_original_field_talk_input(app, action)
 			return
 		elif kind == CampaignActionKind.PROMPT_YES_NO:
 			var yes: int = action.id
@@ -429,33 +412,31 @@ static func pump_actions(app) -> void:
 
 static func show_source_yes_no(app, yes: int, no: int) -> void:
 	var previous = app.dialogue
-	var kong_ming := load(M_KONG_MING)
-	var kong_ming_question: bool = kong_ming.is_original_kong_ming_question(app, yes, no)
+	var kong_ming_question: bool = GameKongMing.is_original_kong_ming_question(app, yes, no)
 	if kong_ming_question:
-		kong_ming.capture_original_kong_ming_caller(app)
+		GameKongMing.capture_original_kong_ming_caller(app)
 	var kong_ming_question_generation: int = app.kong_ming_generation
 	var answer := func(callback: int) -> void:
-		if kong_ming_question and not kong_ming.retain_original_kong_ming_answer(app, kong_ming_question_generation):
+		if kong_ming_question and not GameKongMing.retain_original_kong_ming_answer(app, kong_ming_question_generation):
 			return
 		if app.menu != null:
 			app.menu.retain_source_cursor()
 		if kong_ming_question:
-			kong_ming.prepend_original_kong_ming_actions(app, app.campaign.resolve_callback(callback, app.state))
+			GameKongMing.prepend_original_kong_ming_actions(app, app.campaign.resolve_callback(callback, app.state))
 		else:
 			prepend_actions(app, app.campaign.resolve_callback(callback, app.state))
 		pump_actions(app)
 	show_field_confirmation(app, previous, func() -> void: answer.call(yes), func() -> void: answer.call(no))
 	if kong_ming_question:
-		kong_ming.configure_original_kong_ming_question(app, previous)
+		GameKongMing.configure_original_kong_ming_question(app, previous)
 
 
 static func show_field_confirmation(app, previous, yes: Callable, no: Callable) -> void:
-	var menus = load(M_MENUS)
 	var back_value = no
-	menus.show_menu(app, "", [
-		MenuEntry.new(menus.ui(app, "yes", "是"), yes), MenuEntry.new("否", no)
+	GameMenus.show_menu(app, "", [
+		MenuEntry.new(GameMenus.ui(app, "yes", "是"), yes), MenuEntry.new("否", no)
 	], back_value)
-	menus.configure_confirmation_menu(app)
+	GameMenus.configure_confirmation_menu(app)
 	app.menu.retain_during_dialogue = true
 	app.menu.dialogue_backdrop = previous
 	app.menu.background_draw = func(target, painter) -> void:
@@ -471,10 +452,10 @@ static func finish_story_actions(app) -> void:
 	if completed.is_valid():
 		completed.call()
 		return
-	load(M_FIELD_TALK).resume_original_field_talk_at_queue_end(app)
-	if load(M_FIELD_TALK).finish_original_field_talk(app):
+	GameFieldTalk.resume_original_field_talk_at_queue_end(app)
+	if GameFieldTalk.finish_original_field_talk(app):
 		return
-	app.return_to_world()  # core 本体方法（stubs_RTC.md §B）
+	app.return_to_world()
 
 
 static func update_wait(app, interrupted: bool) -> void:
@@ -485,7 +466,7 @@ static func update_wait(app, interrupted: bool) -> void:
 		prepend_actions(app, app.campaign.resolve_callback(callback, app.state))
 		pump_actions(app)
 		return
-	app.wait_remaining -= app.frame_elapsed  # core 本体静态属性 → app 属性（stubs_RTC.md §B）
+	app.wait_remaining -= app.frame_elapsed
 	if app.wait_remaining <= 0:
 		if app.wait_complete != 0:
 			var complete: int = app.wait_complete
@@ -512,26 +493,24 @@ static func show_rom_dialogue_using_wait(app, id: int, wait: int, dialogue_speak
 		push_warning("Missing dialogue ID " + ("%03X" % id))
 		pump_actions(app)
 		return
-	wait = load(M_YUAN_SHANG_RULES).dialogue_wait(source, wait)
-	var kong_ming := load(M_KONG_MING)
-	if load(M_ZHOU_CANG).try_show_original_zhou_cang_intro(app, source):
+	wait = YuanShangRules.dialogue_wait(source, wait)
+	if GameZhouCang.try_show_original_zhou_cang_intro(app, source):
 		return
-	if kong_ming.try_start_original_kong_ming_entry(app, source):
+	if GameKongMing.try_start_original_kong_ming_entry(app, source):
 		return
-	if kong_ming.show_original_kong_ming_body(app, source):
+	if GameKongMing.show_original_kong_ming_body(app, source):
 		return
-	if kong_ming.is_original_kong_ming_ui_owner(app):
+	if GameKongMing.is_original_kong_ming_ui_owner(app):
 		wait = DialogueWait.AUTOMATIC
-	var bohai = load(M_BOHAI)
-	var bohai_talk: bool = bohai.prepare_original_bohai_bridge_talk(app, id)
+	var bohai_talk: bool = GameBohaiBridgePass.prepare_original_bohai_bridge_talk(app, id)
 	if bohai_talk:
-		load(M_FIELD_TALK).release_field_talk(app)
+		GameFieldTalk.release_field_talk(app)
 	var bohai_generation: int = app.bohai_bridge_generation
 	if bohai_talk:
 		wait = DialogueWait.AUTOMATIC
 	# Only the actual8095 Talk caller owns this automatic return.
 	# Scripted/battle messages retain their explicit wait contracts.
-	if load(M_FIELD_TALK).is_original_field_talk_owner(app) and wait != DialogueWait.HELD_AB_WITH_DELAY and wait != DialogueWait.FRESH_AB:
+	if GameFieldTalk.is_original_field_talk_owner(app) and wait != DialogueWait.HELD_AB_WITH_DELAY and wait != DialogueWait.FRESH_AB:
 		wait = DialogueWait.AUTOMATIC
 	var reference_ending: bool = id == 0x2F6 and app.database.has_reference_ending_tail
 	var context = create_rom_dialogue_context(app, id)
@@ -539,14 +518,14 @@ static func show_rom_dialogue_using_wait(app, id: int, wait: int, dialogue_speak
 		context.speaker_id = dialogue_speaker_id
 	var visible: String = format_rom_text(app, source, context)
 	var layout = app.database.reference_field_layout(id, visible)
-	visible = load(M_RECORDS).apply_original_record_paragraph_indent(app, id, visible) if layout == null else layout.text
+	visible = GameRecords.apply_original_record_paragraph_indent(app, id, visible) if layout == null else layout.text
 	if id == 0x071:
-		load(M_RECORD_OFFICER).capture_record_officer_caller(app)
+		GameRecordOfficer.capture_record_officer_caller(app)
 	var completed := func() -> void:
-		if bohai_talk and not bohai.is_original_bohai_bridge_owner(app, bohai_generation):
+		if bohai_talk and not GameBohaiBridgePass.is_original_bohai_bridge_owner(app, bohai_generation):
 			return
 		if reference_ending:
-			load(M_ENDING).begin_original_ending(app)
+			GameEnding.begin_original_ending(app)
 			return
 		var next: Array = []
 		if source.callbacks != null:
@@ -554,7 +533,7 @@ static func show_rom_dialogue_using_wait(app, id: int, wait: int, dialogue_speak
 				next.append_array(app.campaign.resolve_callback(callback.address, app.state))
 		next.append_array(app.campaign.dialogue_finished(id, app.state))
 		if bohai_talk:
-			bohai.remember_original_bohai_bridge_actions(app, next)
+			GameBohaiBridgePass.remember_original_bohai_bridge_actions(app, next)
 		prepend_actions(app, next)
 		pump_actions(app)
 	# A callback-only D124 record invokes its F9 immediately; it has
@@ -572,10 +551,10 @@ static func show_rom_dialogue_using_wait(app, id: int, wait: int, dialogue_speak
 	say(app, visible, context.speaker_id, completed, id == 0x080, reference_ending, wait)
 	configure_reference_field_dialogue(app, layout)
 	if bohai_talk:
-		bohai.retain_original_bohai_bridge_body(app)
+		GameBohaiBridgePass.retain_original_bohai_bridge_body(app)
 	if id == 0x071 and app.dialogue != null:
 		app.dialogue.source_record_window = true
-	if kong_ming.is_original_kong_ming_ui_owner(app) and app.dialogue != null:
+	if GameKongMing.is_original_kong_ming_ui_owner(app) and app.dialogue != null:
 		app.dialogue.source_record_window = true
 
 
@@ -621,15 +600,14 @@ static func say(app, text, speaker: int, completed: Callable, opening_narration:
 		else:
 			app.battle_controller.show_message(text, speaker, completed)
 		return
-	var field_talk := load(M_FIELD_TALK)
-	if field_talk.is_original_field_talk_owner(app) and wait != DialogueWait.HELD_AB_WITH_DELAY and wait != DialogueWait.FRESH_AB:
+	if GameFieldTalk.is_original_field_talk_owner(app) and wait != DialogueWait.HELD_AB_WITH_DELAY and wait != DialogueWait.FRESH_AB:
 		wait = DialogueWait.AUTOMATIC
 		automatic_completion = true
-	if field_talk.is_original_field_talk_owner(app):
+	if GameFieldTalk.is_original_field_talk_owner(app):
 		var generation: int = app.field_talk_generation
 		var continuation: Callable = completed
 		completed = func() -> void:
-			if generation == app.field_talk_generation and field_talk.is_original_field_talk_owner(app) and continuation.is_valid():
+			if generation == app.field_talk_generation and GameFieldTalk.is_original_field_talk_owner(app) and continuation.is_valid():
 				continuation.call()
 	app.field_dialogue_wait = wait
 	app.field_dialogue_delay_frames = 0
@@ -648,7 +626,7 @@ static func say(app, text, speaker: int, completed: Callable, opening_narration:
 		app.dialogue.show_instantly()
 	app.dialogue.speaker_name = name
 	app.mode = ScreenMode.DIALOGUE
-	field_talk.remember_original_field_talk_body(app)
+	GameFieldTalk.remember_original_field_talk_body(app)
 
 
 static func try_original_story_recruit(app, action) -> void:
@@ -682,7 +660,7 @@ static func try_original_story_item(app, action) -> void:
 		return
 	var show_full := func() -> void:
 		say_reference_field(app, 0x008, create_rom_dialogue_context(app, 0x008), app.speaker_id, follow, DialogueWait.AUTOMATIC, true)
-	if not load(M_FIELD_TALK).wait_original_field_talk_body(app, show_full):
+	if not GameFieldTalk.wait_original_field_talk_body(app, show_full):
 		say_reference_field(app, 0x008, create_rom_dialogue_context(app, 0x008), app.speaker_id, follow, DialogueWait.FRESH_FIELD_BUTTON)
 
 

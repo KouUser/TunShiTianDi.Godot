@@ -170,7 +170,7 @@ static func show_field_command_menu(app, selected, return_member = null) -> void
 		MenuEntry.new(labels[FieldCommand.TEAM], func(): show_team_commands(app)),
 		MenuEntry.new(labels[FieldCommand.EQUIPMENT], func(): show_equipment_menu(app, gear_owner)),
 		MenuEntry.new(labels[FieldCommand.ITEMS], func(): show_inventory(app, item_owner)),
-		MenuEntry.new(labels[FieldCommand.TACTICS], func(): load("res://game/ui/game_field_tactics.gd").show_field_tactics(app)),
+		MenuEntry.new(labels[FieldCommand.TACTICS], func(): GameFieldTactics.show_field_tactics(app)),
 		MenuEntry.new(labels[FieldCommand.SAVE], func(): show_field_save(app)),
 		MenuEntry.new(labels[FieldCommand.LOAD], func(): GameRecords.show_load(app)),
 		MenuEntry.new(labels[FieldCommand.SETTINGS], func(): show_field_settings(app)),
@@ -180,9 +180,8 @@ static func show_field_command_menu(app, selected, return_member = null) -> void
 	app.field_overview_menu = app.menu
 	var root: MenuPanel = app.menu
 	root.selection = selected
-	var overview = load("res://game/ui/game_field_overview.gd")
 	root.content_draw = func(target, painter, panel: MenuPanel) -> void:
-		overview.draw_field_overview(app, target, painter, panel.selection)
+		GameFieldOverview.draw_field_overview(app, target, painter, panel.selection)
 
 static func show_field_save(app) -> void:
 	var back := func(): show_field_command_menu(app, FieldCommand.SAVE)
@@ -285,7 +284,7 @@ static func show_field_utility_menu(app, title: String, entries: Array, back: Ca
 	app.menu.width = 150
 	app.menu.height = 44 + entries.size() * app.menu.row_height
 	app.menu.visible_rows = entries.size()
-	load("res://game/ui/game_field_overview.gd").present_field_list(app, command)
+	GameFieldOverview.present_field_list(app, command)
 
 static func show_team_commands(app) -> void:
 	show_menu(app, "", [
@@ -295,9 +294,8 @@ static func show_team_commands(app) -> void:
 	configure_menu(app, 177, 145, 62, 2)
 	app.field_overview_menu = app.menu  # 同上，链式赋值拆两步
 	var team: MenuPanel = app.menu
-	var overview = load("res://game/ui/game_field_overview.gd")
 	team.content_draw = func(target, painter, panel: MenuPanel) -> void:
-		overview.draw_field_overview(app, target, painter, FieldCommand.TEAM, panel)
+		GameFieldOverview.draw_field_overview(app, target, painter, FieldCommand.TEAM, panel)
 
 static func show_party(app) -> void:
 	var entries: Array = []
@@ -306,13 +304,13 @@ static func show_party(app) -> void:
 		entries.append(MenuEntry.new(menu_member_name(app, member), func(): show_member(app, captured)))
 	show_menu(app, "", entries, func(): show_field_command_menu(app, FieldCommand.GENERALS))
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
-	load("res://game/ui/game_field_overview.gd").present_field_party_picker(app, FieldCommand.GENERALS)
+	GameFieldOverview.present_field_party_picker(app, FieldCommand.GENERALS)
 
 static func show_member(app, member) -> void:
 	var back := func():
 		show_party(app)
 		app.menu.selection = maxi(0, app.state.formation.find(app.statistics_officer))
-	load("res://game/ui/game_officer_sheet.gd").show_officer_sheet(app, member.id, false, back)
+	GameOfficerSheet.show_officer_sheet(app, member.id, false, back)
 
 static func show_formation(app) -> void:
 	var slots: Array = []
@@ -356,7 +354,7 @@ static func show_formation_editor(app) -> void:
 	show_menu(app, "", entries, go_back)
 	configure_menu(app, 17, 17, 78, rows)
 	app.menu.show_cursor = app.field_order.phase == FieldOrderState.FieldOrderPhase.CHOOSING
-	load("res://game/ui/game_field_overview.gd").present_field_list(app, FieldCommand.TEAM, 0, selected_names)
+	GameFieldOverview.present_field_list(app, FieldCommand.TEAM, 0, selected_names)
 
 static func finish_formation(app) -> void:
 	if app.field_order.phase == FieldOrderState.FieldOrderPhase.AWAITING_ACKNOWLEDGEMENT:
@@ -375,7 +373,7 @@ static func show_strategists(app, selection: int = 0) -> void:
 	show_menu(app, "", entries, func(): app.return_to_world())
 	configure_menu(app, 17, 17, 78, maxi(1, entries.size()))
 	app.menu.selection = clampi(selection, 0, maxi(0, entries.size() - 1))
-	load("res://game/ui/game_field_overview.gd").present_field_party_picker(app, FieldCommand.TEAM, 1)
+	GameFieldOverview.present_field_party_picker(app, FieldCommand.TEAM, 1)
 
 
 static func _select_strategist(app, member, base_intelligence: int) -> void:
@@ -435,7 +433,7 @@ static func show_field_member_menu(app, equipment: bool, owner = null) -> void:
 	if not members.is_empty():
 		app.menu.selection = maxi(0, members.find(owner))
 		app.menu.selection_changed.call(app.menu.selection)
-	load("res://game/ui/game_field_overview.gd").present_field_inventory(app, null, equipment, true)
+	GameFieldOverview.present_field_inventory(app, null, equipment, true)
 
 static func field_item_indices(app, owner, equipment: bool) -> Array:
 	return owner.spare_indices() if equipment else owner.item_indices()
@@ -533,7 +531,7 @@ static func show_item_actions(app, index: int) -> void:
 		MenuEntry.new(ui(app, "discard", "丢弃"), func(): discard_field_item(app, index)),
 	], _field_item_list_or(app, func(): show_member_inventory(app)))
 	configure_menu(app, 177, 169, 62, 3)
-	load("res://game/ui/game_field_overview.gd").present_field_inventory(app, owner, false, false, index)
+	GameFieldOverview.present_field_inventory(app, owner, false, false, index)
 
 ## 部位菜单的每一行直接对应一件实物，空位没有卸下操作。
 static func show_equipment_actions(app, group: int) -> void:
@@ -624,7 +622,7 @@ static func transfer_item(app, index: int) -> void:
 static func show_field_item_targets(app, entries: Array, owner, item_index: int) -> void:
 	show_menu(app, "", entries, _field_item_list_or(app, func(): show_member_inventory(app)))
 	configure_menu(app, 161, 17, 78, maxi(1, entries.size()))
-	load("res://game/ui/game_field_overview.gd").present_field_inventory(
+	GameFieldOverview.present_field_inventory(
 		app, owner, app.field_item_command == FieldCommand.EQUIPMENT, false, item_index)
 
 ## 回复物品和计策共用兵力列表。筛选招魂对象时，光标和回调必须对应同一名武将。
@@ -665,9 +663,9 @@ static func use_world_item(app, index: int) -> void:
 			app.menu.retain_during_dialogue = true
 			app.menu.retain_source_cursor()
 			var items: Array = field_item_labels(app, app.database, owner, field_item_indices(app, owner, false))
-			load("res://game/ui/game_field_overview.gd").present_field_inventory(app, owner, false, false, index, items)
+			GameFieldOverview.present_field_inventory(app, owner, false, false, index, items)
 		app.current_item = id
-		load("res://game/ui/game_dialogue.gd").queue_actions(app, field_actions)
+		GameDialogue.queue_actions(app, field_actions)
 		return
 	if id == 0x2A or id == 0x2B:
 		GameMarch.activate_item(app.state, id)
@@ -705,9 +703,8 @@ static func _apply_field_medicine(app, owner, index: int, id: int, target) -> vo
 	say_field_item(app, 0x028 if id == 0x30 else 0x027, owner, target, Callable(), healed)
 
 static func use_camping_tent(app, owner, index: int) -> void:
-	var dialogue = load("res://game/ui/game_dialogue.gd")
 	if app.state.place != 0 or app.state.returns.size() != 0 or not app.navigation.can_enter(app.state, app.state.x, app.state.y):
-		dialogue.say(app, "此处无法扎营。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
+		GameDialogue.say(app, "此处无法扎营。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
 		return
 	var any_need_rest := false
 	for member in app.state.party:
@@ -715,14 +712,13 @@ static func use_camping_tent(app, owner, index: int) -> void:
 			any_need_rest = true
 			break
 	if app.state.spent_sp <= 0 and not any_need_rest:
-		dialogue.say(app, "队伍无需休整。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
+		GameDialogue.say(app, "队伍无需休整。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
 		return
-	var transitions = load("res://game/rendering/game_transitions.gd")
 	var recover := func():
 		owner.remove_inventory_at(index)
-		transitions.restore_rest_resources(app)
-	var completed := func(): dialogue.say(app, "全军休整完毕。", -1, func(): app.return_to_world())
-	transitions.start_rest_transition(app, recover, completed)
+		GameTransitions.restore_rest_resources(app)
+	var completed := func(): GameDialogue.say(app, "全军休整完毕。", -1, func(): app.return_to_world())
+	GameTransitions.start_rest_transition(app, recover, completed)
 
 static func show_travel_charm_cities(app, owner, index: int) -> void:
 	var entries: Array = []
@@ -740,62 +736,59 @@ static func show_travel_charm_cities(app, owner, index: int) -> void:
 			app.start_scene_transition(change_scene, false)
 		entries.append(MenuEntry.new(city_name, travel))
 	if entries.size() == 0:
-		load("res://game/ui/game_dialogue.gd").say(app, "还没有到过可以传送的城池。", -1,
+		GameDialogue.say(app, "还没有到过可以传送的城池。", -1,
 			_field_item_list_or(app, func(): show_member_inventory(app)))
 		return
 	show_field_utility_menu(app, "前往哪座城？", entries, func(): show_item_actions(app, index), FieldCommand.ITEMS)
 
 static func use_field_tactics_pill(app, owner, index: int) -> void:
-	var dialogue = load("res://game/ui/game_dialogue.gd")
 	if not app.state.is_alive(app.state.member(app.state.strategist_id)):
-		dialogue.say(app, "军师不在，无法使用。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
+		GameDialogue.say(app, "军师不在，无法使用。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
 		return
 	if app.state.spent_sp <= 0:
-		dialogue.say(app, "策略尚满。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
+		GameDialogue.say(app, "策略尚满。", -1, _field_item_list_or(app, func(): show_member_inventory(app)))
 		return
 	var previous_sp: int = app.state.sp
 	app.state.spent_sp -= mini(app.state.spent_sp, SupplementalItems.STRATEGY_RESTORE_LIMIT)
-	load("res://game/state/game_progression.gd").recalculate_strategy_capacity(app)
+	GameProgression.recalculate_strategy_capacity(app)
 	owner.remove_inventory_at(index)
 	var recovered: int = app.state.sp - previous_sp
-	dialogue.say(app, "恢复" + str(recovered) + "点策略。" if recovered > 0 else "已使用智复丹。", -1,
+	GameDialogue.say(app, "恢复" + str(recovered) + "点策略。" if recovered > 0 else "已使用智复丹。", -1,
 		_field_item_list_or(app, func(): show_member_inventory(app)))
 
 static func show_shop(app, id: int, supplies: int) -> void:
 	if id == -2:
 		show_food_shop(app)
 	else:
-		load("res://game/ui/game_shops.gd").open_shop(app, id, supplies != 0)
+		GameShops.open_shop(app, id, supplies != 0)
 
 static func sell_items(app, shop_id: int) -> void:
-	load("res://game/ui/game_shops.gd").open_shop_sale(app, shop_id)
+	GameShops.open_shop_sale(app, shop_id)
 
 static func show_food_shop(app) -> void:
-	load("res://game/ui/game_shops.gd").open_food_shop(app)
+	GameShops.open_food_shop(app)
 
 static func show_inn(app, cost: int) -> void:
-	var dialogue = load("res://game/ui/game_dialogue.gd")
 	if cost < 0:
 		cost = app.campaign.inn_cost(app.state)
 	if cost < 0:
 		push_warning("Unknown inn parent " + str(app.state.parent_place))
-		dialogue.pump_actions(app)
+		GameDialogue.pump_actions(app)
 		return
 	var fee: int = cost
 	var previous = app.dialogue
 	var wait_fresh: int = DialogueWaitRules.DialogueWait.FRESH_FIELD_BUTTON
 	var wait_auto: int = DialogueWaitRules.DialogueWait.AUTOMATIC
-	var pump := func(): dialogue.pump_actions(app)
+	var pump := func(): GameDialogue.pump_actions(app)
 	var say_back := func():
-		dialogue.say_reference_field(app, 0x041, RomTextContext.new(), -1, pump, wait_fresh)
+		GameDialogue.say_reference_field(app, 0x041, RomTextContext.new(), -1, pump, wait_fresh)
 	var yes := func():
 		if app.state.gold < fee:
-			dialogue.say_reference_field(app, 0x042, RomTextContext.new(), -1, pump, wait_fresh)
+			GameDialogue.say_reference_field(app, 0x042, RomTextContext.new(), -1, pump, wait_fresh)
 			return
 		app.state.gold -= fee
-		var transitions = load("res://game/rendering/game_transitions.gd")
-		dialogue.say_reference_field(app, 0x043, RomTextContext.new(), -1,
-			func(): transitions.start_inn_transition(app), wait_auto, true)
+		GameDialogue.say_reference_field(app, 0x043, RomTextContext.new(), -1,
+			func(): GameTransitions.start_inn_transition(app), wait_auto, true)
 	show_menu(app, "住宿 " + str(fee) + " 两", [
 		MenuEntry.new(ui(app, "yes", "是"), yes),
 		MenuEntry.new("否", say_back),

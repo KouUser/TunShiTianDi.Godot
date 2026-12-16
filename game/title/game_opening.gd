@@ -2,11 +2,6 @@ class_name GameOpening
 extends RefCounted
 ## 推进标题、待机和新游戏时间轴，画面由 TitleScene 和 OpeningScene 显示。
 
-const TRANSITIONS_PATH: String = "res://game/rendering/game_transitions.gd"
-
-static func _transitions():
-	return load(TRANSITIONS_PATH)
-
 
 static func enter_original_title(app, first_boot: bool) -> void:
 	app.cancel_field_talk()
@@ -79,12 +74,11 @@ static func return_from_original_attract(app) -> void:
 	app.transition_music = app.audio_player.current_music
 	#The source request reaches the next display tick before its
 	#first changed palette. Keep that tick, then four10-tick stages.
-	var transitions = _transitions()
 	var stages: Array = []
-	var head = transitions.VisualStage.new()
+	var head = GameTransitions.VisualStage.new()
 	head.frames = 1
 	stages.append(head)
-	transitions.add_screen_fade(app, stages, true, false, 10)
+	GameTransitions.add_screen_fade(app, stages, true, false, 10)
 	app.begin_visual_transition(stages, Callable(app, "restart_title"))
 
 

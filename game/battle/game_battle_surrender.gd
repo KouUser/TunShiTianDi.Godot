@@ -1,8 +1,6 @@
 extends RefCounted
 class_name GameBattleSurrender
 
-const M_BATTLE_VIEW := "res://game/battle/battle_view.gd"   # BT3C：运行期 load
-const M_BATTLE := "res://game/battle/game_battle.gd"
 
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const Contracts := preload("res://game/story/campaign_contracts.gd")
@@ -291,10 +289,8 @@ static func show_surrender_menu(app, menu_id: int, accepted: Callable, rejected:
 		# The retained capture selector is drawn by the battle view,
 		# including while it has focus.
 		if menu_id == 0x02:
-			var battle_view = load(M_BATTLE_VIEW)
-			if battle_view != null:
-				battle_view.draw_battle_confirmation(target, source_menu.visible_selection,
-						app.battle_controller.presentation.post_victory_summary)
+			BattleView.draw_battle_confirmation(target, source_menu.visible_selection,
+					app.battle_controller.presentation.post_victory_summary)
 	app.surrender_menu = app.menu
 
 
@@ -396,7 +392,7 @@ static func update_battle_surrender(app, delta_time: float) -> bool:
 	if app.surrender_phase == SurrenderPhase.FINAL_FIELD_WAIT:
 		if (app.fresh_dialogue_buttons & DialogueWaitRulesScript.FIELD_MASK) != 0:
 			cancel_battle_surrender(app)
-			load(M_BATTLE).finish_battle_presentation(app)
+			GameBattle.finish_battle_presentation(app)
 		return true
 	# The existing Menu update owns actual arrows/confirm/cancel, with
 	# battleMenuActive retaining the completed source message below it.
