@@ -1,30 +1,10 @@
-# -*- coding: utf-8 -*-
-# tools/convert_character_catalog.py
-# CC 批：Unity Assets/Resources/World/CharacterCatalog.asset（240 entries，
-# walking/fieldWalking/portrait = GUID+fileID 引用）→ Godot
-# assets/resources/World/CharacterCatalog.json 的资源转换。
-#
-# 口径（stubs_SDB.md R3 / character_catalog.gd 决策 2 销账）：
-# - 全 Assets 下 .meta 建 GUID→路径索引；只展开被 entries 实际引用的资产
-#   （prefab 变体 / 头像 png），不做全库展开。
-# - walking/fieldWalking 引用 = Assets/World/Characters/Appearances外观/*.prefab
-#   （CharacterBase人物基础.prefab 的 PrefabInstance 变体）：
-#   frames.Array.data[N] 覆盖 → 六帧 Sprite 引用；sideFramesFaceLeft 覆盖缺省
-#   取基件 MonoBehaviour 默认（1）。
-# - Sprite 引用 fileID = png .meta spriteSheet.sprites[].internalID（Multiple 图集
-#   region）；fileID 21300000 且 meta 未列该 internalID → Single 主精灵 = 全幅。
-# - Unity rect 为底向上（纹理 (0,0)=左下）；UnitySprite.rect 现网约定顶向上
-#   （native_battle_sprite_view.gd L225 先例）→ y_gd = pngH - (y + h)。
-#   pngH 读 PNG IHDR，不吃导入缓存（禁 --import 纪律）。
-# - 纹理路径映射：Assets/Resources/<rel> → res://assets/resources/<rel>。
-#   目标已在 GD 工程内的不复制；缺的复制到
-#   assets/resources/World/CharacterCatalog/（保持文件名）。
-# - name 的 \uXXXX 转义还原为真实字符（json.loads 语义）。
-#
-# 运行（无第三方依赖）：
-#   python tools/convert_character_catalog.py
-# 参数（默认即现网双工程根）：
-#   --unity <Unity 工程根> --godot <Godot 工程根>
+"""从 Unity 角色目录导出 Godot 使用的头像和行走帧索引。
+
+按 GUID 查资源，再按 fileID 读取图集区域。Unity 以左下为原点，
+导出时将区域上沿换算为 PNG 高度减去原 y 和区域高度。
+仅复制角色实际引用且目标工程缺失的纹理。
+"""
+from pathlib import Path
 import argparse
 import json
 import os
@@ -259,10 +239,10 @@ def parse_png_meta(path):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    here = os.path.dirname(os.path.abspath(__file__))
-    ap.add_argument("--unity", default=os.path.normpath(os.path.join(here, "..", "..", "TunShiTianDi.Unity")))
-    ap.add_argument("--godot", default=os.path.normpath(os.path.join(here, "..")))
+    ap = argparse.ArgumentParser(description=__doc__)
+    root = Path(__file__).resolve().parents[2]
+    ap.add_argument("--unity", default=str(root.parent / "TunShiTianDi.Unity"))
+    ap.add_argument("--godot", default=str(root))
     args = ap.parse_args()
     unity_root, godot_root = args.unity, args.godot
 
@@ -428,7 +408,7 @@ def main():
     os.makedirs(os.path.dirname(dst_json), exist_ok=True)
     payload = {"schemaVersion": 1,
                "source": "Assets/Resources/World/CharacterCatalog.asset",
-               "convertedBy": "tools/convert_character_catalog.py",
+               "convertedBy": "tools/art/convert_character_catalog.py",
                "entries": out_entries}
     with open(dst_json, "w", encoding="utf-8", newline="\n") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))

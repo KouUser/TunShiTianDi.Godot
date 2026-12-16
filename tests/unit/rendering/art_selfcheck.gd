@@ -155,7 +155,7 @@ func _initialize() -> void:
 		"LabelValueLine 右对齐数值入命令文本")
 
 	# ---- 8. 目录/外观回退路径 ----
-	# tools/convert_character_catalog.py 产出（.asset GUID→res:// 路径+region 展开），
+	# tools/art/convert_character_catalog.py 产出（.asset GUID→res:// 路径+region 展开），
 	var character_catalog = CharacterCatalog.load_data()
 	_check(character_catalog != null and character_catalog.entries.size() == 240,
 		"CharacterCatalog：json 孪生已产出 → Load 非 null、entries=240")

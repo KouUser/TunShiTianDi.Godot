@@ -1,4 +1,4 @@
-// 从仓库根目录执行 node tools/bake_fc2_battle.cjs "<FC2 文件>" [--install]
+// 从仓库根目录执行 node tools/art/bake_fc2_battle.cjs "<FC2 文件>" [--install]
 // 仅使用 Node 内置库。先在 build/fc2-battle 下输出原条、上色条和全景，显式传 --install 才更新游戏。
 'use strict';
 const fs = require('node:fs'),
@@ -41,7 +41,7 @@ function png(w, h, data) {
 }
 
 if (!process.argv[2] || process.argv[2].startsWith('--')) {
-  console.error('用法：node tools/bake_fc2_battle.cjs "<FC2 原版文件>" [--install]');
+  console.error('用法：node tools/art/bake_fc2_battle.cjs "<FC2 原版文件>" [--install]');
   process.exit(1);
 }
 const raw = fs.readFileSync(process.argv[2]);

@@ -1,33 +1,5 @@
-# tests/smoke/native_search_smoke.gd
-# 运行：Godot --headless --path <proj> -s res://tests/smoke/native_search_smoke.gd
-#       （可选 `-- --native-output <dir>`，缺省 user://SearchVerification）
-#
-# 起手式：scripts/runtime/shop_selfcheck.gd（SceneTree + 真实 app add_child）。
-# 真实 GameApplication 上树跑真实 60Hz 回路；被测搜索流=scripts/runtime/
-# game_search.gd 真身，金样例=assets/resources/Verification/
-# search_flow_fixtures.json（14 例，源 CPU 采样）。**不写用户存档**：存档往返
-#
-# 1. MonoBehaviour+IEnumerator → SceneTree：`Start`→`_initialize`，
-#    `yield return null`→`await process_frame`，`Application.Quit`→`quit`；
-#    每例 try/catch（`name+" exception"`）→ 本驱动 `_Throw()`（push_error +
-# 2. `Resources.Load<TextAsset>("Verification/search_flow_fixtures")` +
-#    `JsonUtility.FromJson<Source>` → `res://assets/resources/Verification/
-#    search_flow_fixtures.json` + JSON.parse_string + 逐字段 int() 收口
-# 3. `Pack(int[])` 的 `unchecked((int)(uint)…<<24)` → 32 位有符号回绕
-#    （GDScript int 为 64 位，须手工 & 0xFFFFFFFF 后判符号扩展）。
-#    GameApplication.gd 尚无该转发，装配轮统一）。
-#    IsWorld/DialogueCurrent/Confirm/Select/UseFixtureState/
-#    ValidationPressMappedButton）属主=总冒烟驱动批（runtime/native_smoke_driver.gd
-#    PressMappedButton/UseFixtureState/Select 改直调 NativeSmokeDriver 同名面**
-#    本地。
-#    app.validationDialogueButtons 未声明、game_luo_gate.SampleFieldButtons 每帧
-#    软错截断，直写 heldDialogueButtons/freshDialogueButtons 是唯一生效面（假绿）。
-#    字段声明后 SampleFieldButtons 完整执行，两字段每帧在 Update L288（所有消费
-#    点之前）由采样重算 → 驱动直写被清零 → 全例卡死对话002（04:40 实测 49 红，
-#    game_luo_gate.gd L111-112）写 validationDialogueButtons 覆盖位，由本体
-#    NativeSmokeDriver 模块态驱动，game_luo_gate L61-63 钩子在常规 Update 内消费。
-#    原名直调 + PixelScreen.CopyTopLeftPixels 像素面兜底落盘（像素唯一真源）。
-# 9. `string.Join(",",…)` → 手工拼接；`ToString("X3")` → `"%03X" % id`。
+# 用 14 组原机采样核对调查、道具归属和存档往返。默认将结果写入 user://SearchVerification。
+# godot --headless --path . -s res://tests/smoke/native_search_smoke.gd [-- --native-output <目录>]
 extends SceneTree
 
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -41,7 +13,7 @@ const WATCHDOG_SECONDS: float = 900.0
 
 const SCOPE: String = "Actual Windows Player Search via contextual J on actionable tiles and direct transaction entry for unchanged source no-result cases. Dialogue/yes-no/owner/item callbacks are compared with 14 unchanged source CPU flows. Fixtures inject currency RNG at D6C2. PNGs are software-reference frames."
 
-const FIXTURE_PATH: String = "res://assets/resources/Verification/search_flow_fixtures.json"
+const FIXTURE_PATH: String = "res://tests/fixtures/search_flow_fixtures.json"
 
 var app: Node = null
 var output: String = ""

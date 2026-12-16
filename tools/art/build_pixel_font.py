@@ -2,7 +2,7 @@
 
 Pass a directory containing the monospaced otf.woff ZIPs for 8, 10 and 12 px:
 https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10
-Run from the Godot project with: py -3.12 tools/build_pixel_font.py <directory>
+Run from the Godot project with: py -3.12 tools/art/build_pixel_font.py <directory>
 """
 import argparse
 import hashlib
@@ -17,7 +17,7 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/ui/pixel"
 DIGEST = {
     8: "0e4b2c46135da55271bcd751db87ab4e3d79b95c26852e93f324003efd531a61",
