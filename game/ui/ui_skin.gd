@@ -191,25 +191,26 @@ static func cursor(screen, x: int, y: int, down: bool = false) -> void:
 		return
 	get_right_cursor(screen, Rect2i(x, y, 4, MENU_CURSOR_HEIGHT))
 
+static func _horizontal_cursor(right: bool) -> Texture2D:
+	# 无窗口渲染器可能共享底图。只在副本上旋转，避免改变向下箭头的尺寸和像素。
+	var image := CURSOR.get_image().duplicate() as Image
+	if image.is_compressed():
+		image.decompress()
+	image.rotate_90(CLOCKWISE)
+	if right:
+		image.flip_x()
+	return ImageTexture.create_from_image(image)
+
+
 static func get_right_cursor(screen, bounds: Rect2i, enabled := true) -> void:
 	if right_cursor == null:
-		var image := CURSOR.get_image()
-		if image.is_compressed():
-			image.decompress()
-		# 左上原点下，转置后将向下光标作为向右光标。
-		image.rotate_90(CLOCKWISE)
-		image.flip_x()
-		right_cursor = ImageTexture.create_from_image(image)
+		right_cursor = _horizontal_cursor(true)
 	screen.blit_ui_sprite(right_cursor, 0, bounds, untinted if enabled else DISABLED_CURSOR)
 
 
 static func get_left_cursor(screen, bounds: Rect2i, enabled := true) -> void:
 	if left_cursor == null:
-		var image := CURSOR.get_image()
-		if image.is_compressed():
-			image.decompress()
-		image.rotate_90(CLOCKWISE)
-		left_cursor = ImageTexture.create_from_image(image)
+		left_cursor = _horizontal_cursor(false)
 	screen.blit_ui_sprite(left_cursor, 0, bounds, untinted if enabled else DISABLED_CURSOR)
 
 

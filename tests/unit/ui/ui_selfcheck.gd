@@ -64,6 +64,7 @@ func _initialize() -> void:
 	_check(pager == "1/12", "页数角标 1/12（12 条目 > VisibleRows=9，逐字命令拼接）")
 
 	# ---- 2. SourceMenu 布局（UiSkin.Frame + ChoiceRow + RightCursor）----
+	var arrow_source := UiSkin.CURSOR.get_image().get_data()
 	var panel2 := MenuPanel.new("源菜单", _make_entries(3), Callable())
 	panel2.source_menu = true
 	var s2 := PixelScreen.new()
@@ -128,6 +129,14 @@ func _initialize() -> void:
 		"BattleHp 命令 rect(10,10,12,8) flipX（fill=15 → displayFill=Round(40·15/50)=12）")
 	_check(UiSkin.battle_hp_slices[0][15] is Texture2D, "HpBar 切片缓存 [0][15] 已构建（裁剪+重染）")
 	UiSkin.cursor(s4, 50, 50)
+	UiSkin.get_left_cursor(s4, Rect2i(40, 50, 4, UiSkin.MENU_CURSOR_HEIGHT))
+	var arrow := UiSkin.CURSOR.get_image()
+	_check(arrow.get_size() == Vector2i(UiSkin.CURSOR.get_size()) and arrow.get_data() == arrow_source,
+		"左右箭头生成后，向下箭头的尺寸和像素不变")
+	var reflected := UiSkin.left_cursor.get_image().duplicate() as Image
+	reflected.flip_x()
+	_check(reflected.get_size() == Vector2i(arrow.get_height(), arrow.get_width())
+			and reflected.get_data() == UiSkin.right_cursor.get_image().get_data(), "左右箭头互为镜像")
 	UiSkin.cursor(s4, 60, 50, true)
 	_all_commands_in_canvas(s4, "Cursor(down=false/true) 命令在画布内")
 
