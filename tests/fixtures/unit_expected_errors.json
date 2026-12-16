@@ -1,0 +1,40 @@
+{
+  "tests/unit/audio/audio_selfcheck.gd": {
+    "ArgumentNullException: state": 1,
+    "Missing decoded ROM audio resource: res://assets/resources/Rom/Audio/music_ff.ogg": 1
+  },
+  "tests/unit/data/data_selfcheck.gd": {
+    "ArgumentOutOfRangeException: place/slot": 1,
+    "ArgumentOutOfRangeException: slot": 1
+  },
+  "tests/unit/rendering/flow_selfcheck.gd": {
+    "A native visual transition is already running.": 1,
+    "ArgumentOutOfRangeException: stage": 1,
+    "ArgumentNullException: completed": 1
+  },
+  "tests/unit/state/records_selfcheck.gd": {
+    "ArgumentOutOfRangeException: slot": 1,
+    "Parse JSON failed. Error at line 0: Expected key": 5,
+    "ArgumentOutOfRangeException: selection": 1,
+    "ArgumentOutOfRangeException: mask": 2
+  },
+  "tests/unit/story/story1_selfcheck.gd": {
+    "InvalidOperationException: The night victory requires Zhao Fan's deployed actor.": 1,
+    "InvalidOperationException: Original bridge girl deployment is missing.": 1,
+    "InvalidOperationException: Bridge Talk already owns the current scene.": 1,
+    "InvalidOperationException: The flood plan requires the loaded scene5C actor5.": 1
+  },
+  "tests/unit/story/story2_selfcheck.gd": {
+    "InvalidOperationException: Kong Ming event requires the cottage.": 1,
+    "InvalidOperationException: Zhou Cang passage must return from original309.": 2
+  },
+  "tests/unit/story/story3_selfcheck.gd": {
+    "InvalidOperationException: AF62 requires the loaded Guan/Zhang court scene24.": 2,
+    "InvalidOperationException: A903 requires its deployed speaker.": 1,
+    "InvalidOperationException: A903 departure requires the printed17C victory caller.": 1,
+    "吕布离队时缺少战斗上下文": 1
+  },
+  "tests/unit/world/world_view_selfcheck.gd": {
+    "ObjectDisposedException: NativeWorldSceneView": 1
+  }
+}
