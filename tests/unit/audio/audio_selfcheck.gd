@@ -264,8 +264,19 @@ func _run() -> void:
 	_check(first == null and second == null and audio._failed_streams.has(missing_path),
 		"缺失文件：push_error 一次 + 静默跳过（第二次无新错误日志）")
 
+	# 混音线程在下个缓冲区才释放已停止的播放实例。弱引用不会延长它们的寿命。
+	var playing: Array[WeakRef] = []
+	for player: AudioStreamPlayer in audio.get_children():
+		if player.playing:
+			playing.append(weakref(player.get_stream_playback()))
+	audio.free()
+	var deadline := Time.get_ticks_msec() + 1000
+	while playing.any(func(ref: WeakRef) -> bool: return ref.get_ref() != null):
+		if Time.get_ticks_msec() >= deadline:
+			_check(false, "停止播放后混音线程未释放音频流")
+			break
+		await process_frame
 	print("SMOKE AU " + ("OK" if failures == 0 else "FAILED failures=" + str(failures)))
-	audio.free() # 释放播放器与实例内缓存的循环副本，避免退出期 "resources still in use" 噪声
 	quit(0 if failures == 0 else 1)
 
 
