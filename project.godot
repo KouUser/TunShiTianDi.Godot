@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="吞食天地 Godot"
+config/name="吞食天地"
 config/description="《吞食天地》HD-2D 版 · 林克斯制作的非官方同人作品"
 config/version="0.9.9"
 run/main_scene="res://game/main/main.tscn"
