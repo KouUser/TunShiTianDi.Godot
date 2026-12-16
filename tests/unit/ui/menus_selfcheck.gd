@@ -4,7 +4,8 @@ const GameMenusScript := preload("res://game/ui/game_menus.gd")
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
 
-class FakeApp extends RefCounted:
+# 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
+class FakeApp extends Node:
 	var database = null
 	var state = null
 	var campaign = null
@@ -65,6 +66,7 @@ func _ok(cond: bool, label: String) -> void:
 
 func _make_app() -> FakeApp:
 	var app := FakeApp.new()
+	root.add_child(app)
 	app.database = _db
 	app.state = GameStateScript.new_game(false)
 	return app

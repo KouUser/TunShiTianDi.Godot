@@ -58,7 +58,8 @@ class FakeAction extends RefCounted:
 	var y: int = 0
 
 
-class FakeApp extends RefCounted:
+# 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
+class FakeApp extends Node:
 	var state = null
 	var database = null
 	var navigation = null
@@ -215,6 +216,7 @@ func _drive_last_say(app) -> void:
 
 func _new_app(database) -> FakeApp:
 	var app := FakeApp.new()
+	root.add_child(app)
 	app.database = database
 	app.state = GameState.new_game(false)
 	app.navigation = FakeNav.new()

@@ -36,7 +36,8 @@ class FakeAudio extends RefCounted:
 		effect_calls.append(id)
 
 
-class FakeApp extends RefCounted:
+# 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
+class FakeApp extends Node:
 	var mode: int = 0
 	var database = null
 	var art = null
@@ -121,6 +122,7 @@ class FakeApp extends RefCounted:
 
 func _make_app(db) -> FakeApp:
 	var app := FakeApp.new()
+	root.add_child(app)
 	app.database = db
 	app.state = GameStateScript.new_game(true)
 	app.campaign = CampaignRuntimeScript.new(db)

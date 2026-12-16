@@ -13,7 +13,8 @@ const LB := preload("res://game/story/game_lu_bu_departure.gd")
 const Rules := preload("res://game/story/yuan_shang_rules.gd")
 
 
-class FakeApp extends RefCounted:
+# 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
+class FakeApp extends Node:
 	var database = null
 	var state = null
 	var campaign = null
@@ -142,6 +143,7 @@ func _ok(cond: bool, label: String) -> void:
 
 func _make_app() -> FakeApp:
 	var app := FakeApp.new()
+	root.add_child(app)
 	app.database = _db
 	app.state = GameStateScript.new_game(false)
 	app.audio_player = FakeAudio.new()
@@ -398,7 +400,7 @@ func _initialize() -> void:
 		if emitted_signal == YS.YuanShangSceneSignal.REDRAW_BEFORE_MOTION \
 			or emitted_signal == YS.YuanShangSceneSignal.REDRAW_FINAL:
 			app2.mode = ScreenMode.WAITING
-			seq.redraw_completed()
+			app2.yuan_shang_sequence.redraw_completed()
 		elif emitted_signal == YS.YuanShangSceneSignal.COMPLETE:
 			complete_seen[0] = true
 		else:

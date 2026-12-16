@@ -61,7 +61,8 @@ class FakeGaitActor extends RefCounted:  # S10：注入 worldActors.Actors 验�
 	var animation_counter: int = 0
 
 
-class FakeApp extends RefCounted:
+# 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
+class FakeApp extends Node:
 	var mode: int = 1  # ScreenMode.World
 	var database = null
 	var art = null
@@ -230,6 +231,7 @@ class FakeApp extends RefCounted:
 
 func _make_app(db, place: int) -> FakeApp:
 	var app := FakeApp.new()
+	root.add_child(app)
 	app.database = db
 	app.state = GameStateScript.new_game(true)
 	app.state.place = place
@@ -426,6 +428,7 @@ func _initialize() -> void:
 	_check(zc_passage.size() == 1 and zc_passage[0].kind == Kind.ZHOU_CANG_PASSAGE,
 			"A8D7 → [ZhouCangPassage]（周仓放行唯一动作）")
 	var bare := FakeApp.new()
+	root.add_child(bare)
 	_check(KM.is_original_kong_ming_question(bare, 0x110007, 0x110006) \
 			and not KM.is_original_kong_ming_question(bare, 0x110006, 0x110007) \
 			and not KM.is_original_kong_ming_question(bare, 0x110007, 0x110007),
