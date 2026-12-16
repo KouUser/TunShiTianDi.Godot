@@ -54,6 +54,20 @@ func _check_dots(frame: Image, label: Label) -> void:
 	check(colors.size() == 2 and mixed == 0, "opaque text, nearest sampling")
 
 
+func _font_option(enabled: bool) -> void:
+	app.show_field_command_menu(GameMenus.FieldCommand.SETTINGS)
+	GameMenus.show_field_settings(app)
+	var row: int = app.menu.entries.find_custom(func(item): return item is GameMenus.FieldSetting and item.caption == "像素字体")
+	check(row >= 0, "pixel font option present")
+	if row < 0:
+		return
+	app.menu.selection = row
+	var entry = app.menu.entries[row]
+	check(entry.adjust(1 if enabled else -1), "font toggle changes")
+	check(GameplaySettings.pixel_font() == enabled and entry.value_text == ("开启" if enabled else "关闭"),
+			"font setting value")
+
+
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		printerr("Requires a display")
@@ -83,11 +97,11 @@ func _run() -> void:
 		check(root.size == size, "window size " + str(size))
 		var prefix := str(size.x) + "-"
 		app.show_field_command_menu(GameMenus.FieldCommand.SETTINGS)
-		GameMenus.show_field_settings(app, 7)
+		GameMenus.show_field_settings(app)
 		await _capture(prefix + "normal")
-		app.menu.entries[7].selected.call()
+		_font_option(true)
 		var shot := await _capture(prefix + "settings")
-		var label := _label(app.ui_scene, "像素字体　开启")
+		var label := _label(app.ui_scene, "像素字体")
 		check(label != null, "pixel font menu")
 		if label != null:
 			_check_dots(shot, label)
@@ -111,11 +125,9 @@ func _run() -> void:
 				check(edge <= root.size.x * 0.5 + (frame.end.x - 128) * app.ui_scene.ratio, "dialogue width")
 		app.dialogue = null
 		app.return_to_world()
-		app.show_field_command_menu(GameMenus.FieldCommand.SETTINGS)
-		GameMenus.show_field_settings(app, 7)
-		app.menu.entries[7].selected.call()
+		_font_option(false)
 		await _capture(prefix + "restored")
-		var normal := _label(app.ui_scene, "像素字体　关闭")
+		var normal := _label(app.ui_scene, "像素字体")
 		check(normal != null and normal.get_theme_font("font") == UiSkin.FONT and normal.scale == Vector2.ONE,
 				"normal font and scale")
 		app.return_to_world()
