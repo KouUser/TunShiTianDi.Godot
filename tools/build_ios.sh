@@ -143,7 +143,9 @@ case "$GODOT_VERSION" in
 	4.7.2.*) ;;
 	*) fail "Godot 4.7.2 is required, got '$GODOT_VERSION'." ;;
 esac
-TEMPLATE_VERSION="$(printf '%s' "$GODOT_VERSION" | cut -d. -f1-3)"
+# --version prints e.g. "4.7.2.stable.official.69c5b8e2c"; Godot looks up export
+# templates in "<major>.<minor>[.<patch>].<status>", here "4.7.2.stable".
+TEMPLATE_VERSION="$(printf '%s' "$GODOT_VERSION" | sed -E 's/^([0-9]+\.[0-9]+(\.[0-9]+)?\.[A-Za-z0-9_]+).*/\1/')"
 TEMPLATE_ZIP="$HOME/Library/Application Support/Godot/export_templates/$TEMPLATE_VERSION/ios.zip"
 if [ ! -f "$TEMPLATE_ZIP" ]; then
 	fail "Missing iOS export template: $TEMPLATE_ZIP. Install the 4.7.2 export templates in Godot (Editor > Manage Export Templates)."
