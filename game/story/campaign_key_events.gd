@@ -296,7 +296,7 @@ func resolve_key_event(address: int, context):
 			return [
 				act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x15D),
 				act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.general_available(0x1B), 0),
-				act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x631B00, 1),
+				act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.YUAN_SHU_EXECUTED, 1),
 			]
 		0xA449:
 			return [act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x677804, 1),
@@ -449,7 +449,8 @@ func resolve_key_event(address: int, context):
 		CLAIM_KONG_MING_ABSENT:
 			return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x2B4)
 		0xB40D:
-			return with_pending_court(one(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63A480, 1), 0)  # B412 -> A0EB.
+			return with_pending_court(one(CampaignContracts.CampaignActionKind.SET_FLAG,
+					CampaignContracts.CampaignFlags.GUAN_SUO_INTRODUCED, 1), 0)
 		0xB41D:
 			return [
 				act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.map_variant(2), 1),

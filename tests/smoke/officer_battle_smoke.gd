@@ -61,12 +61,11 @@ func _run() -> void:
 	root.add_child(app)
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(2160, 1080) if GameDisplay.touch_enabled else Vector2i(1280, 720)
-	root.focus_entered.connect(NativeSmokeDriver.simulate_touch_only)
-	NativeSmokeDriver.simulate_touch_only()
 	output = "user://officer-battle/" + ("touch-" if GameDisplay.touch_enabled else "pc-")
 	app.begin_new_game()
 	app.start_village_preview()
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	GameplaySettings.settings.input_memory = true
 	GameplaySettings.settings.fc_bgm = GameDisplay.touch_enabled
 	for i in 8:
 		await process_frame

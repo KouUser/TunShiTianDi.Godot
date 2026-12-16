@@ -35,6 +35,7 @@ class FakeApp extends Node:
 	var field_item_list: Callable = Callable()
 	var field_item_command: int = 3
 	var field_overview_menu = null
+	var field_command_cursor := 0
 	var field_order = null
 	var input_menu = null
 	var menu_pending_buttons: int = 0
@@ -81,6 +82,7 @@ func _load_json_items() -> void:
 
 
 func _initialize() -> void:
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	_db = RomDatabaseScript.load_data()
 	_ok(_db != null, "RomDatabase.Load() 成功")
 	_load_json_items()
@@ -219,6 +221,7 @@ func _initialize() -> void:
 	_ok(ok_labels, "物品页标签逐条 == 生效道具表名称（0x28/0x31/0x70） [%s]" % str(got_labels))
 	_ok(str(_json_item_names.get(0x28, "")) == "神行符", "json 原始行 0x28=神行符 与运行名一致（无翻译覆写项直证）")
 	_ok(app2.menu.entries[0].menu_label == _db.item(0x28).name, "与 database.Item(0x28).name 一致")
+	GameplaySettings.settings.input_memory = true
 	GameMenusScript.show_equipment_menu(app2)
 	_ok(app2.field_item_command == 2, "ShowEquipmentMenu 置 fieldItemCommand=Equipment(2)")
 	_ok(app2.menu.entries.size() == 3, "装备选人菜单 3 条目")
@@ -287,6 +290,29 @@ func _initialize() -> void:
 		picker.state.formation.erase(focus.id)
 		picker.menu.back.call()
 		_ok(picker.menu.selection == 0 and picker.selected_member == 1, "持有人离队时安全回到当前队首 %d" % command)
+		picker.menu.back.call()
+		picker.menu.back.call()
+		GameMenusScript.show_commands(picker)
+		_ok(picker.menu.selection == command, "关闭再打开行军菜单仍选中原指令 %d" % command)
+
+	GameplaySettings.settings.input_memory = false
+	for command in [GameMenusScript.FieldCommand.ITEMS, GameMenusScript.FieldCommand.EQUIPMENT]:
+		var picker := _make_app()
+		picker.field_command_cursor = command
+		GameMenusScript.show_commands(picker)
+		_ok(picker.menu.selection == 0, "关闭记忆不恢复旧指令 %d" % command)
+		picker.menu.move(command)
+		picker.menu.entries[command].selected.call()
+		picker.menu.move(2)
+		picker.menu.entries[2].selected.call()
+		if command == GameMenusScript.FieldCommand.EQUIPMENT:
+			picker.menu.entries[4].selected.call()
+			picker.menu.back.call()
+			_ok(picker.menu.selection == 0, "关闭记忆从饰品返回武器行")
+		picker.menu.back.call()
+		_ok(picker.menu.selection == 0 and picker.selected_member == 0, "关闭记忆返回队首并同步持有人 %d" % command)
+		picker.menu.back.call()
+		_ok(picker.menu.selection == 0, "关闭记忆返回部将 %d" % command)
 
 	# ---- 4) 队列 → 编队编辑（B 键 ClosedUnchanged → ReturnToWorld）----
 	var app3 := _make_app()

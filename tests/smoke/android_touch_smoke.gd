@@ -151,22 +151,20 @@ func _run() -> void:
 	app.saves = SaveStore.new(OUTPUT.path_join("records-%d" % OS.get_process_id()))
 	pad = app.get_node("TouchControls")
 	root.mode = Window.MODE_WINDOWED
-	root.focus_entered.connect(V.simulate_touch_only)
-	V.simulate_touch_only()
 	await resize(Vector2i(1440, 648))
 	check(pad.visible and not GameDisplay.can_toggle_fullscreen(), "touch enabled")
-	check(app.get_node("TitleScene/Headings/StartPrompt").text == "按 A 开始", "A prompt")
+	check(app.records_active and app.menu is RecordPanel and not app.title_scene.visible, "direct main menu")
 	var a := pad.get_node("Confirm")
 	var b := pad.get_node("Cancel")
 	var dirs := pad.get_node("DirectionPad")
 	await check_transparency()
-	app.title_clock.frame = app.title_clock.data.title_wait_start_frame + 12
 	for i in 10:
 		await process_frame
 	await capture("title")
 	await tap(a)
-	check(app.records_active, "quick A opens journey list")
-	await capture("records")
+	for i in 5:
+		await process_frame
+	check(app.mode == ScreenMode.OPENING, "one quick A starts new game")
 	var deadline := app.clock + 70.0
 	var dialogue_seen := false
 	while app.mode != ScreenMode.WORLD and app.clock < deadline:

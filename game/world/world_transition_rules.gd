@@ -21,6 +21,8 @@ const TRAVEL_CHARM_CITIES: Array = [
 
 
 static func travel_to_city(state, x: int, y: int) -> void:
+	if TimeRiftMap.contains(state.place):
+		return
 	state.returns.clear()
 	state.field_tactic_cave_entry_warp_id = -1
 	state.set_flag(GUARD_MOVED_FLAG, false)
@@ -33,6 +35,8 @@ static func travel_to_city(state, x: int, y: int) -> void:
 static func try_apply(state, db, behavior: int) -> bool:
 	if state == null or db == null:
 		push_error("ArgumentNullException: state/db")
+		return false
+	if TimeRiftMap.contains(state.place):
 		return false
 	if behavior == 0x0E:
 		var entry = find_ordinary_entry(db, state.x, state.y)
@@ -59,7 +63,8 @@ static func try_apply(state, db, behavior: int) -> bool:
 				state.y = CAMP_NORTH_Y
 				state.direction = 2
 		# $BCF0-$BD24 substitutes rebuilt Luoyang after the ending flag.
-		if entry.place == 0x21 and state.map_variants != null and state.map_variants.size() > 2 and state.map_variants[2] != 0:
+		if entry.place == 0x21 and (state.campaign_cleared or (
+				state.map_variants != null and state.map_variants.size() > 2 and state.map_variants[2] != 0)):
 			state.x = 175
 			state.y = 430
 			state.place = 0x51
@@ -86,7 +91,7 @@ static func try_apply(state, db, behavior: int) -> bool:
 
 ## Find the original exit paired to this playthrough's cave entrance.
 static func find_cave_retreat(state, db):
-	if state.field_tactic_cave_entry_warp_id < 229:
+	if TimeRiftMap.contains(state.place) or state.field_tactic_cave_entry_warp_id < 229:
 		return null
 	var cur_place = db.place(state.place)
 	if not (cur_place != null and cur_place.category == 2):

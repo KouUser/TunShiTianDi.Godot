@@ -143,17 +143,12 @@ static func physical_damage(attacker, target, variance_index: int,
 
 static func tactic_damage(power: int, actor_ability: int, variance_index: int,
 		elemental_protection: bool = false, target_defends: bool = false, guard: bool = false,
-		outgoing_halved: bool = false, group_divisor: int = 1, water_source_penalty: bool = false,
-		water_incoming_boost: bool = false) -> int:
+		outgoing_halved: bool = false, group_divisor: int = 1) -> int:
 	var damage: int = multiply_q8(power & 65535, actor_ability & 255)
 	damage = multiply_q8(damage & 65535, TACTIC_VARIANCE[variance_index & 15])
 	if group_divisor > 1:
 		@warning_ignore("integer_division")
 		damage = damage / group_divisor
-	if water_source_penalty:
-		damage >>= 1
-	if water_incoming_boost:
-		damage <<= 1
 	if outgoing_halved:
 		damage >>= 1
 	if elemental_protection:

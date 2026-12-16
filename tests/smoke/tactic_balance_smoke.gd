@@ -66,6 +66,8 @@ func _initialize():
 	check_party_strategy()
 	check_field_revival()
 	check_costs_and_power()
+	check_damage_formations()
+	check_reflected_volley()
 	check_bind_protection()
 	check_dunjia_defection()
 	check_planning()
@@ -193,6 +195,83 @@ func check_costs_and_power():
 	b.is_fixed_battle = false
 	cast(b, 0, T.ESCAPE, 0, 2)
 	check(b.outcome == BattleTypes.BattleOutcome.ESCAPED, "普通战血路必退")
+
+
+func check_damage_formations() -> void:
+	const F := FormationRules.FormationId
+	var caster = guard(213)
+	var target = guard(170)
+	caster.accessory = 0
+	target.accessory = 0
+	var b := fight([caster], [target])
+	b.wood_nearby = true
+	b.allied_tactic_ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, T.TRAP]
+	for id in b.allied_tactic_ids:
+		var tactic = db.tactic(id)
+		b.water_nearby = tactic.category == 1
+		var hits := []
+		# 固定首个命中判定为 5，伤害浮动为第 7 档，与 AI 估值一致。
+		for formation in [F.SCATTER, F.WHITE_HORSE, F.BACKWATER]:
+			b.formations[0].id = F.SCATTER
+			b.formations[1].id = formation
+			b.random_state = 20
+			b.allied_sp = 208
+			target.soldiers = 30000
+			cast(b, 0, id, 0)
+			var loss: int = 30000 - target.soldiers
+			hits.append(loss)
+			b.formations[0].id = formation
+			b.formations[1].id = F.SCATTER
+			check(BattleEnemyAi.expected_tactic_damage(b, caster, target, tactic, 1, 30000) == loss,
+					"%s 阵法 %d 敌方估值与实扣兵力" % [tactic.name, formation])
+		print(tactic.name, " 散开/白马/背水 ", hits)
+		check(hits[0] > 0 and hits[1] == roundi(hits[0] * 1.5) and hits[2] == hits[0] * 2,
+				tactic.name + " 按受击方阵法增伤")
+		if b.water_nearby:
+			b.formations[0].id = F.WHITE_HORSE
+			b.random_state = 20
+			target.soldiers = 30000
+			cast(b, 0, id, 0)
+			check(30000 - target.soldiers == hits[0], tactic.name + " 白马施计威力正常")
+			b.water_nearby = false
+			check(not b.tactic_cast_error(0, tactic, 208).is_empty(), "无水仍不能用水计")
+	b.formations[0].id = F.WHITE_HORSE
+	b.formations[1].id = F.BACKWATER
+	b.effects[1].tactic_reflections.append(0)
+	b.random_state = 20
+	caster.soldiers = 30000
+	target.soldiers = 30000
+	cast(b, 0, T.TRAP, 0)
+	check(caster.soldiers == 16500 and target.soldiers == 30000, "反弹陷井只按白马增伤一次")
+
+
+func check_reflected_volley() -> void:
+	const F := FormationRules.FormationId
+	var caster = guard(213)
+	var b := fight([caster], [guard(170), guard(169), guard(168)])
+	b.allied_tactic_ids = [1, 0x0B]
+	b.formations[0].id = F.WHITE_HORSE
+	b.formations[1].id = F.BACKWATER
+	for unit in b.allies + b.enemies:
+		unit.accessory = 0
+		unit.max_soldiers = 30000
+		unit.soldiers = 30000
+	b.effects[1].tactic_reflections.append(1)
+	b.random_state = 20
+	cast(b, 0, 1, C.ALL_TARGETS)
+	# 三个目标的伤害浮动分别为 7、6、3，先分摊，再按各自实际承伤方计算。
+	var first := T.elemental_damage(db.tactic(1), caster.intelligence, 7, 2, false)
+	var last := T.elemental_damage(db.tactic(1), caster.intelligence, 3, 2, false)
+	check(30000 - b.enemies[0].soldiers == first * 2 and 30000 - b.enemies[2].soldiers == last * 2,
+			"群攻首尾目标按背水阵翻倍")
+	check(b.enemies[1].soldiers == 30000 and 30000 - caster.soldiers == roundi(first * 1.5),
+			"群攻中间目标策返，施计者按白马阵承伤")
+	for formation in [F.WHITE_HORSE, F.BACKWATER]:
+		b.formations[0].id = formation
+		caster.soldiers = 1000
+		cast(b, 0, 0x0B, 0)
+		check(caster.soldiers - 1000 == T.healing(db.tactic(0x0B), caster.strength, caster.intelligence),
+				"恢复计不受阵法伤害倍率影响")
 
 
 func check_bind_protection():
@@ -357,7 +436,7 @@ func check_planning():
 		check(BattleEnemyAi.score_opponent_tactic(b, 0, 0, db.tactic(id), plan) == 0, "不对天书浪费控制计")
 	check(BattleEnemyAi.score_opponent_tactic(b, 0, 3, db.tactic(0x1A), plan) == 0, "暗杀避开待复归的青囊书")
 	var amount := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
-	var plain := T.elemental_damage(db.tactic(5), b.enemies[0].intelligence, 7, 1, false, 0, 0)
+	var plain := T.elemental_damage(db.tactic(5), b.enemies[0].intelligence, 7, 1, false)
 	check(amount == roundi(plain * 0.90), "AI 按玉圭实际减伤预估")
 	var regen = b.enemies[2]
 	regen.soldiers -= 1

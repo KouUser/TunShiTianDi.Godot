@@ -24,7 +24,7 @@ static func battle_music_for_presentation(app) -> int:
 	if app.battle_controller != null and app.battle_controller.presentation.victory_announced:
 		return -1
 	return app.sima_music if app.sima_music_held \
-			else BattleOpeningRules.music_id(app.battle_id, app.battle.enemies[0].id)
+			else BattleOpeningRules.music_id(app.battle_id, app.battle.enemies[0].id, app.state.rift_stage)
 
 
 static func cancel_special_battle(app) -> void:

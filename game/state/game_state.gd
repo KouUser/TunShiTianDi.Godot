@@ -37,6 +37,12 @@ var steps: int = 0
 var speed_steps: int = 0
 var smoke_steps: int = 0
 var random_seed: int = 19890519
+var zuo_ci_route: Array[int] = []
+var zuo_ci_wins := 0
+var campaign_cleared := false
+var rift_stage := 0
+var rift_gate_open := false
+var rift_clears := 0
 var party = []
 var formation = []  # Array[int]
 var flags = []  # Array[int]
@@ -403,6 +409,15 @@ func validate() -> bool:
 	if x < 0 or x >= 512 or y < 0 or y >= 1024 or place < 0 or place >= 128:
 		push_error("Save position is outside the ROM address space.")
 		return false
+	if rift_stage < 0 or rift_stage > 4 or rift_clears < 0:
+		return false
+	if rift_stage > 0:
+		if not campaign_cleared or place != (TimeRiftMap.CAVE if rift_stage == 1 else TimeRiftMap.WORLD):
+			return false
+		if not TimeRiftMap.BOUNDS[rift_stage].has_point(TimeRiftMap.cell(x, y)) or (rift_stage == 4 and rift_gate_open):
+			return false
+	elif TimeRiftMap.contains(place) or rift_gate_open:
+		return false
 	if party == null or party.size() == 0 or formation == null or flags == null or defeated_battles == null or opened_treasures == null or returns == null:
 		push_error("Save party or progress is missing.")
 		return false
@@ -441,6 +456,10 @@ func validate() -> bool:
 
 func read_record_info(d: Dictionary) -> void:
 	has_saved_position = d.has_all(["place", "x", "y"])
+	campaign_cleared = d.get("campaignCleared", false) == true
+	rift_stage = int(d.get("riftStage", 0))
+	rift_gate_open = d.get("riftGateOpen", false) == true
+	rift_clears = int(d.get("riftClears", 0))
 	var seconds: Variant = d.get("playSeconds")
 	var stamp: Variant = d.get("savedAtUnix")
 	# 没有历史时长时显示空值，真正进入游戏后从零开始计时。
@@ -474,6 +493,12 @@ func to_dict() -> Dictionary:
 		"speedSteps": speed_steps,
 		"smokeSteps": smoke_steps,
 		"randomSeed": random_seed,
+		"zuoCiRoute": zuo_ci_route.duplicate(),
+		"zuoCiWins": zuo_ci_wins,
+		"campaignCleared": campaign_cleared,
+		"riftStage": rift_stage,
+		"riftGateOpen": rift_gate_open,
+		"riftClears": rift_clears,
 		"party": _members_to_dicts(party),
 		"formation": formation.duplicate() if formation != null else null,
 		"flags": flags.duplicate() if flags != null else null,
@@ -527,6 +552,8 @@ static func from_dict(d: Dictionary) -> GameState:
 	v.speed_steps = int(d.get("speedSteps", 0))
 	v.smoke_steps = int(d.get("smokeSteps", 0))
 	v.random_seed = int(d.get("randomSeed", 19890519))
+	v.zuo_ci_route.assign(_as_ints(d.get("zuoCiRoute", [])))
+	v.zuo_ci_wins = clampi(int(d.get("zuoCiWins", 0)), 0, 3)
 	if d.get("party", null) is Array:
 		v.party = []
 		for e in d["party"]:
@@ -1181,6 +1208,8 @@ class WorldTrailPoint extends RefCounted:
 
 
 class PartyMember extends OfficerInventory:
+	const LEGACY_TALLY_CAP := 65535
+
 	var physical_slot: int = -1
 	var soldiers: int = 0
 	# E55A keeps status bit80 after an exact subtraction to zero. The
@@ -1194,11 +1223,12 @@ class PartyMember extends OfficerInventory:
 			base_soldiers = value
 
 	func _accessory_changed(old: int) -> void:
-		if soldiers <= 0 or base_soldiers <= 0:
+		_rescale_soldiers(BattleLoadout.troop_limit(base_soldiers, old))
+
+	func _rescale_soldiers(before: int) -> void:
+		if soldiers <= 0 or before <= 0 or before == maximum_soldiers:
 			return
-		var before := BattleLoadout.troop_limit(base_soldiers, old)
-		if before != maximum_soldiers:
-			soldiers = clampi(roundi(float(soldiers) * maximum_soldiers / before), 1, maximum_soldiers)
+		soldiers = clampi(roundi(float(soldiers) * maximum_soldiers / before), 1, maximum_soldiers)
 
 	# 先完成旧背包中穿戴副本的抵扣，再收起不合类型的武器，不改变道具和防具。
 	func stash_incompatible_weapon() -> void:
@@ -1209,6 +1239,8 @@ class PartyMember extends OfficerInventory:
 		var data := bag_data()
 		data.merge({"id": id, "physicalSlot": physical_slot, "soldiers": soldiers,
 			"zeroSoldierAlive": zero_soldier_alive, "maximumSoldiers": base_soldiers})
+		if accessory == OfficerLoot.TIGER_TALLY:
+			data["equippedMaximumSoldiers"] = maximum_soldiers
 		return data
 
 	static func from_dict(d: Dictionary) -> PartyMember:
@@ -1219,6 +1251,10 @@ class PartyMember extends OfficerInventory:
 		v.soldiers = int(d.get("soldiers", 0))
 		v.zero_soldier_alive = bool(d.get("zeroSoldierAlive", false))
 		v.maximum_soldiers = int(d.get("maximumSoldiers", 0))
+		# 旧档只记基础上限，虎符持有者的实兵按当时的 65535 上限保存。
+		if v.accessory == OfficerLoot.TIGER_TALLY:
+			var saved_cap := int(d.get("equippedMaximumSoldiers", mini(LEGACY_TALLY_CAP, v.maximum_soldiers)))
+			v._rescale_soldiers(saved_cap)
 		v.stash_incompatible_weapon()
 		return v
 

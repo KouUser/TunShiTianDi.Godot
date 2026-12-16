@@ -23,9 +23,6 @@ func _ready() -> void:
 
 func present(view: TitleView, frame: int, subframe: float) -> void:
 	show()
-	var prompt: String = "按 A 开始" if GameDisplay.touch_enabled or GameDisplay.gamepad_connected else "按 J 开始"
-	if $Headings/StartPrompt.text != prompt:
-		$Headings/StartPrompt.text = prompt
 	var size := GameDisplay.render_size()
 	var pixel := GameplaySettings.pixel_font()
 	if _last_size != size or _pixel_font != pixel:

@@ -11,6 +11,7 @@ const CLOUD_NOISE := preload("res://game/battle/cloud_noise.tres")
 @onready var lighting: HdLighting = $Stage/Lighting
 @onready var atmosphere: HdAtmosphere = $Stage/Camera/Atmosphere
 
+var projection := HdProjection.new()
 var focus: ShaderMaterial = CanvasTerrain.FOCUS.duplicate()
 var _place := -1
 var _revision := -1
@@ -20,6 +21,8 @@ var _map_key := []
 var _map_cells: ImageTexture
 var _animated_light := true
 var _light_origin := Vector2.INF
+var _ground_size := Vector2i.ZERO
+var _output_scale := float(StitchedMap.DETAIL)
 
 
 func attach_display(display: Sprite2D) -> void:
@@ -32,6 +35,7 @@ func bind_ground(texture: Texture2D) -> void:
 	landscape.set_shader_parameter("map_tex", texture)
 	atmosphere.particles.set_shader_parameter("field_light", canvas.light_map.get_texture())
 	landscape.set_shader_parameter("cloud_noise", CLOUD_NOISE)
+	canvas.actor_material.set_shader_parameter("cloud_noise", CLOUD_NOISE)
 
 
 static func overlay_coords(source: int, uv: Vector2i) -> Vector2i:
@@ -74,9 +78,10 @@ func sync_tiles(cells: Dictionary[Vector2i, Vector3i], blocks: Dictionary[Vector
 		if atmosphere.kind == HdAtmosphere.Kind.SNOW:
 			sunlight *= 1.0 - 0.55 * atmosphere.strength
 	landscape.set_shader_parameter("cloud_strength", sunlight)
+	canvas.actor_material.set_shader_parameter("cloud_strength", sunlight)
 	# 室内固定光源可随地面保存。保留所有依赖时钟的效果，飘尘和人物在外层独立更新。
 	_animated_light = sunlight > 0.0 or not cells.is_empty() or atmosphere.beam_strength() > 0.0 \
-			or lighting.mood in [HdLighting.Mood.CAVERN, HdLighting.Mood.RUIN]
+			or lighting.has_flicker() or lighting.mood in [HdLighting.Mood.CAVERN, HdLighting.Mood.RUIN]
 	_light_origin = Vector2.INF
 
 
@@ -137,10 +142,26 @@ func _scatter_petals(page: TerrainPage) -> void:
 	canvas.scatter(blossoms)
 
 
-func present(dimensions: Vector2i, origin: Vector2, actors: Array[FieldActor], clock: float) -> void:
-	if _light_origin != origin or size != dimensions:
+func aim(place: int, category: int, extent: Vector2i) -> void:
+	projection.configure(place, category, extent)
+	canvas.prepare_lens(projection, place, category, focus, atmosphere.particles)
+
+
+## 菜单擦除只重绘演员时，沿用本地点的光照、树冠和檐口，独立保存该帧的镜头参数。
+func actor_snapshot(place: int, camera: HdProjection, origin: Vector2, clock: float) -> ShaderMaterial:
+	if place != _place or camera.lens == HdProjection.FLAT:
+		return null
+	var ink := canvas.actor_material.duplicate() as ShaderMaterial
+	camera.apply_to(ink)
+	canvas.bind_actors(ink, origin, _base, clock)
+	return ink
+
+
+func present(dimensions: Vector2i, origin: Vector2, actors: Array[FieldActor], clock: float,
+		output_scale: float) -> void:
+	if _light_origin != origin or _ground_size != dimensions or _output_scale != output_scale:
 		_light_origin = origin
-		frame_ground(dimensions)
+		frame_ground(dimensions, true, output_scale)
 		canvas.light_map.render_target_update_mode = UPDATE_WHEN_PARENT_VISIBLE if _animated_light else UPDATE_ONCE
 		focus.set_shader_parameter("map_offset", origin / TILE - Vector2(_map_area.position))
 		landscape.set_shader_parameter("origin", origin / TILE - _base)
@@ -154,10 +175,18 @@ func present(dimensions: Vector2i, origin: Vector2, actors: Array[FieldActor], c
 	canvas.present(origin, _base, actors, clock)
 
 
-func frame_ground(dimensions: Vector2i, moving_camera := true) -> void:
-	if size == dimensions and canvas.ground.size != Vector2.ZERO:
+## 底图、光照、遮挡仍使用地图坐标。合成人物时直接落在屏幕像素上，
+## 避免镜头移动时，四倍画布的同一条黑边被二次采样成不同宽度。
+func frame_ground(dimensions: Vector2i, moving_camera := true,
+		output_scale := float(StitchedMap.DETAIL)) -> void:
+	if _ground_size == dimensions and _output_scale == output_scale:
 		return
-	size = dimensions
+	_ground_size = dimensions
+	_output_scale = output_scale
+	var ratio := output_scale / StitchedMap.DETAIL
+	size = Vector2i((Vector2(dimensions) * ratio).round()).max(Vector2i.ONE)
+	canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE * ratio)
+	focus.set_shader_parameter("blur_scale", ratio)
 	canvas.size_ground(dimensions, moving_camera)
 	atmosphere.resize(dimensions / StitchedMap.DETAIL)
 	var span := Vector2(dimensions) / (StitchedMap.DETAIL * TILE)

@@ -1,10 +1,12 @@
 # Android 触屏版
 
-横屏左侧用方向盘走路、转向和选择菜单项。手指按住后可以直接滑向另一个方向，移到圆心或抬手即停止。右上 A 键用于开始、确认、对话和调查，右下 B 键用于打开野外菜单和返回。系统返回键也映射为 B。
+启动游戏直接进入新游戏和存档菜单。横屏左侧用方向盘走路、转向和选择菜单项。手指按住后可以直接滑向另一个方向，移到圆心或抬手即停止。A 键用于确认、对话和调查，B 键用于打开野外菜单和返回。虚拟按键开启时，系统返回键也映射为 B。
 
 `game/ui/touch_controls.tscn` 独立于地图、对话、战斗和转场。按键图案在 `assets/ui/touch/`，使用半透明墨色底和细金边，按下时亮起。方向键和 A、B 键从系统安全区向内留出手指边距，A 在右上，B 在左下。行军菜单中 B 键淡化，便于阅读资源数值。菜单和对白只避让系统安全区。桌面默认隐藏触控层。
 
-安卓和 Windows 共用项目的手柄输入映射。十字键或左摇杆移动，A 确认，B 打开菜单或返回。连接手柄时自动释放正在按住的触屏按键并隐藏触控层，断开最后一只手柄时恢复。触控预览也会检测电脑上的手柄。
+安卓和 Windows 均可在「设置 → 按键映射」自定义键盘、手柄按键和摇杆方向。默认十字键或左摇杆移动，A 确认，B 打开菜单或返回。触屏版还可以在此交换虚拟 A、B 的位置。
+
+安卓和桌面触控预览默认显示虚拟按键。游戏不检查手柄连接状态，手柄和触屏可以同时使用。需要隐藏时，进入「设置 → 虚拟按键」关闭。该设置在重启后保留，双指同时轻点屏幕即可重新开启。
 
 ## 纯 2D 渲染
 
@@ -38,6 +40,8 @@ godot --path . --windowed --resolution 1440x648 --rendering-method gl_compatibil
 godot --path . --windowed --resolution 1440x648 --rendering-method gl_compatibility -s res://tests/smoke/android_touch_smoke.gd -- --touch-controls
 godot --path . --windowed -s res://tests/smoke/gamepad_smoke.gd
 godot --path . --windowed -s res://tests/smoke/gamepad_smoke.gd -- --touch-controls
+godot --path . --windowed -s res://tests/smoke/input_mapping_smoke.gd
+godot --path . --windowed -s res://tests/smoke/input_mapping_smoke.gd -- --touch-controls
 godot --path . --windowed --resolution 1440x648 --rendering-method gl_compatibility -s res://tests/smoke/hd2d_smoke.gd -- --touch-controls
 godot --path . --windowed --resolution 2340x1080 --rendering-method gl_compatibility -s res://tests/smoke/hd2d_scroll_smoke.gd -- --touch-controls
 ```

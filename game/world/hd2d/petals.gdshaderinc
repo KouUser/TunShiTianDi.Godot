@@ -1,4 +1,6 @@
+#include "res://game/world/hd2d/perspective.gdshaderinc"
 uniform float seconds;
+uniform float detail;
 varying flat float tint;
 
 void vertex() {
@@ -9,6 +11,8 @@ void vertex() {
 	float sway = sin(angle);
 	vec2 drift = vec2(2.9 * cycle + 0.29 * sway - 0.45, 2.8 * cycle - 1.6 + 0.17 * cos(angle));
 	VERTEX += floor(drift * vec2(16.0, -16.0));
+	vec2 pos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy / detail;
+	VERTEX += projected_point(pos) - pos;
 	tint = sway;
 }
 

@@ -8,44 +8,66 @@ const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
 
 class SettingsData extends RefCounted:
 	var instant_dialogue: bool = false
+	var input_memory: bool = false
 	var skip_random_encounters: bool = false
 	var no_food_consumption: bool = false
 	var walk_through_walls: bool = false
 	var pixel_font: bool = true
+	var crt_filter: bool = false
+	var hd2d_perspective: bool = true
 	var actor_outline: bool = true
+	var virtual_buttons: bool = true
+	var swap_touch_ab: bool = false
+	var input_bindings: Dictionary = {}
 	var fc_bgm: bool = true
 	var experience_multiplier: int = 1
 	var gold_multiplier: int = 1
 
-	## JsonUtility.ToJson(data) 的字段顺序。
 	func to_dict() -> Dictionary:
 		return {"instantDialogue": instant_dialogue,
+			"inputMemory": input_memory,
 			"skipRandomEncounters": skip_random_encounters,
 			"noFoodConsumption": no_food_consumption,
 			"walkThroughWalls": walk_through_walls,
 			"pixelFont": pixel_font,
+			"crtFilter": crt_filter,
+			"hd2dPerspective": hd2d_perspective,
 			"actorOutline": actor_outline,
+			"virtualButtons": virtual_buttons,
+			"swapTouchAB": swap_touch_ab,
+			"inputBindings": input_bindings,
 			"fcBgm": fc_bgm,
 			"experienceMultiplier": experience_multiplier,
 			"goldMultiplier": gold_multiplier}
 
-	## JsonUtility.FromJsonOverwrite(text, data)：只覆盖出现的 key。
-	## （内部类看不到外部类的静态函数，跨类调用用全局 class_name 限定。）
+	## 旧版设置只覆盖已保存的字段，新选项沿用默认值。
 	func overwrite(d: Dictionary) -> void:
 		if d.has("instantDialogue"):
-			instant_dialogue = GameplaySettings._flag(d["instantDialogue"])
+			instant_dialogue = JsonFields.saved_flag(d["instantDialogue"])
+		if d.has("inputMemory"):
+			input_memory = JsonFields.saved_flag(d["inputMemory"])
 		if d.has("skipRandomEncounters"):
-			skip_random_encounters = GameplaySettings._flag(d["skipRandomEncounters"])
+			skip_random_encounters = JsonFields.saved_flag(d["skipRandomEncounters"])
 		if d.has("noFoodConsumption"):
-			no_food_consumption = GameplaySettings._flag(d["noFoodConsumption"])
+			no_food_consumption = JsonFields.saved_flag(d["noFoodConsumption"])
 		if d.has("walkThroughWalls"):
-			walk_through_walls = GameplaySettings._flag(d["walkThroughWalls"])
+			walk_through_walls = JsonFields.saved_flag(d["walkThroughWalls"])
 		if d.has("pixelFont"):
-			pixel_font = GameplaySettings._flag(d["pixelFont"])
+			pixel_font = JsonFields.saved_flag(d["pixelFont"])
+		if d.has("crtFilter"):
+			crt_filter = JsonFields.saved_flag(d["crtFilter"])
+		if d.has("hd2dPerspective"):
+			hd2d_perspective = JsonFields.saved_flag(d["hd2dPerspective"])
 		if d.has("actorOutline"):
-			actor_outline = GameplaySettings._flag(d["actorOutline"])
+			actor_outline = JsonFields.saved_flag(d["actorOutline"])
+		if d.has("virtualButtons"):
+			virtual_buttons = JsonFields.saved_flag(d["virtualButtons"])
+		if d.has("swapTouchAB"):
+			swap_touch_ab = JsonFields.saved_flag(d["swapTouchAB"])
+		if d.get("inputBindings") is Dictionary:
+			input_bindings = d["inputBindings"]
 		if d.has("fcBgm"):
-			fc_bgm = GameplaySettings._flag(d["fcBgm"])
+			fc_bgm = JsonFields.saved_flag(d["fcBgm"])
 		if d.has("experienceMultiplier"):
 			experience_multiplier = int(d["experienceMultiplier"])
 		if d.has("goldMultiplier"):
@@ -81,12 +103,40 @@ static func instant_dialogue() -> bool:
 	return _current().instant_dialogue
 
 
+static func input_memory() -> bool:
+	return _current().input_memory
+
+
+static func remembered_selection(previous: int) -> int:
+	return previous if input_memory() else 0
+
+
 static func pixel_font() -> bool:
 	return _current().pixel_font
 
 
+static func crt_filter() -> bool:
+	return _current().crt_filter
+
+
+static func hd2d_perspective() -> bool:
+	return _current().hd2d_perspective
+
+
 static func actor_outline() -> bool:
 	return _current().actor_outline
+
+
+static func virtual_buttons() -> bool:
+	return _current().virtual_buttons
+
+
+static func swap_touch_ab() -> bool:
+	return _current().swap_touch_ab
+
+
+static func input_bindings() -> Dictionary:
+	return _current().input_bindings
 
 
 static func fc_bgm() -> bool:
@@ -117,12 +167,34 @@ static func set_instant_dialogue(enabled: bool) -> void:
 	_update_settings(func(data): data.instant_dialogue = enabled)
 
 
+static func set_input_memory(enabled: bool) -> void:
+	_update_settings(func(data): data.input_memory = enabled)
+
+
 static func set_pixel_font(enabled: bool) -> void:
 	_update_settings(func(data): data.pixel_font = enabled)
 
 
+static func set_crt_filter(enabled: bool) -> void:
+	_update_settings(func(data): data.crt_filter = enabled)
+
+
+static func set_hd2d_perspective(enabled: bool) -> void:
+	_update_settings(func(data): data.hd2d_perspective = enabled)
+
+
 static func set_actor_outline(enabled: bool) -> void:
 	_update_settings(func(data): data.actor_outline = enabled)
+
+
+static func set_virtual_buttons(enabled: bool) -> void:
+	_update_settings(func(data): data.virtual_buttons = enabled)
+
+
+static func set_input_bindings(bindings: Dictionary, swap_ab: bool) -> void:
+	_update_settings(func(data):
+		data.input_bindings = bindings
+		data.swap_touch_ab = swap_ab)
 
 
 static func set_fc_bgm(enabled: bool) -> void:
@@ -145,18 +217,11 @@ static func _load():
 	var data := SettingsData.new()
 	var path := settings_path
 	if FileAccess.file_exists(path):
-		var file := FileAccess.open(path, FileAccess.READ)
-		if file == null:
-			push_warning("Could not read gameplay settings: "
-				+ error_string(FileAccess.get_open_error()))
-			return SettingsData.new()
-		var text := file.get_as_text()
-		var failed := file.get_error()
-		file = null
-		if failed != OK:
-			push_warning("Could not read gameplay settings: " + error_string(failed))
-			return SettingsData.new()
-		var parsed: Variant = JSON.parse_string(text)
+		var read := SaveFiles.read_text(path)
+		if not read[0]:
+			push_warning(str(read[2]))
+			return data
+		var parsed: Variant = JSON.parse_string(read[1])
 		if parsed is Dictionary:
 			data.overwrite(parsed)
 	data.experience_multiplier = _valid_multiplier(data.experience_multiplier)
@@ -169,70 +234,18 @@ static func _update_settings(update: Callable) -> void:
 	update.call(data)
 	settings = data
 	var path := settings_path
-	var temporary := path + "." + _new_guid_n() + ".tmp"
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var reason := ""
-	if not _write_all_text(temporary, JSON.stringify(data.to_dict())):
-		reason = "Could not write " + temporary
-	elif FileAccess.file_exists(path):
-		if not _replace(temporary, path, ""):
-			reason = "Could not replace " + path
-	elif not _move(temporary, path):
-		reason = "Could not move " + temporary
-	if not reason.is_empty():
-		push_warning("Could not save gameplay settings: " + reason)
-		_remove(temporary)
+	var temporary := path + "." + SaveFiles.new_id() + ".tmp"
+	if not SaveFiles.ensure_directory(path.get_base_dir()):
+		push_warning("Could not create settings directory: " + path)
+		return
+	var bytes := JSON.stringify(data.to_dict()).to_utf8_buffer()
+	if not SaveFiles.write_bytes(temporary, bytes) or not SaveFiles.replace(temporary, path):
+		push_warning("Could not save gameplay settings: " + path)
+		if FileAccess.file_exists(temporary):
+			DirAccess.remove_absolute(temporary)
 
 
-## 源: internal static int BoostedReward(int baseReward, int multiplier, int current, int cap)。
-## 配置好的奖励按游戏24-bit 上限实际上账的数额报告。
+## 奖励提示只显示实际入账的数额。
 static func boosted_reward(base_reward: int, multiplier: int, current: int, cap: int) -> int:
 	var remaining: int = maxi(0, cap - maxi(0, current))
 	return mini(remaining, maxi(0, base_reward) * multiplier)
-
-
-
-static func _write_all_text(path: String, text: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(text) # UTF-8 无 BOM == JsonUtility 写出的字节流
-	var failed := file.get_error() != OK
-	file = null
-	return not failed
-
-
-static func _move(source: String, destination: String) -> bool:
-	return DirAccess.rename_absolute(source, destination) == OK
-
-
-static func _remove(path: String) -> bool:
-	return DirAccess.remove_absolute(path) == OK
-
-
-static func _replace(temporary: String, path: String, backup: String) -> bool:
-	if not FileAccess.file_exists(path):
-		return _move(temporary, path)
-	if not backup.is_empty() and FileAccess.file_exists(backup) and not _remove(backup):
-		return false
-	if backup.is_empty():
-		if not _remove(path):
-			return false
-	elif not _move(path, backup):
-		return false
-	return _move(temporary, path)
-
-
-static func _new_guid_n() -> String:
-	var crypto := Crypto.new()
-	return crypto.generate_random_bytes(16).hex_encode()
-
-
-static func _flag(value) -> bool:
-	if value is bool:
-		return value
-	if value is String:
-		return value.to_lower() == "true" or value.to_lower() == "yes"
-	if value == null:
-		return false
-	return int(value) != 0

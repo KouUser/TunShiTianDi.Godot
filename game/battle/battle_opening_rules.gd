@@ -24,7 +24,14 @@ static func is_special_music_battle(battle_id: int) -> bool:
 	return battle_id >= 0 and SPECIAL_MUSIC_BYTES.find(battle_id & 255) >= 0
 
 
-static func music_id(battle_id: int, first_enemy_id: int) -> int:
+static func music_id(battle_id: int, first_enemy_id: int, rift_stage: int = 0) -> int:
+	if battle_id == TimeRiftBattle.PATROL:
+		return SoundRules.RIFT_PATROL_MUSIC
+	if TimeRiftBattle.is_guard(battle_id):
+		# 二代 $E2C4 的决战表命中袁术、刘璋和司马懿。鲁城曹操和司马师沿用剧情战曲。
+		if battle_id == TimeRiftBattle.FINAL or rift_stage in [1, 2]:
+			return SoundRules.RIFT_DECISIVE_MUSIC
+		return SoundRules.RIFT_STORY_MUSIC
 	var id: int = 0x80 if battle_id < 0 else battle_id & 255
 	if SPECIAL_MUSIC_BYTES.find(id) >= 0:
 		return 0x25
@@ -41,20 +48,21 @@ static func appearance_indices(enemies) -> Array:
 
 # 9BAB-9BC0 scans all 25 original D774/D78D offsets: a full 5x5
 # square, including the current tile. Only behavior 0x10 is water.
-static func water_nearby(db, x: int, y: int, category: int, map_variants = null) -> bool:
-	return nearby_terrain(db, x, y, category, map_variants, 0x10)
+static func water_nearby(db, x: int, y: int, category: int, map_variants = null, place := -1) -> bool:
+	return nearby_terrain(db, x, y, category, map_variants, 0x10, -1, place)
 
 
 # Translate the source wood/rock terrain test to this world's forest
 # (03) and mountain (04) tiles, with the same five-by-five search.
-static func wood_nearby(db, x: int, y: int, category: int, map_variants) -> bool:
-	return nearby_terrain(db, x, y, category, map_variants, 3, 4)
+static func wood_nearby(db, x: int, y: int, category: int, map_variants, place := -1) -> bool:
+	return nearby_terrain(db, x, y, category, map_variants, 3, 4, place)
 
 
-static func nearby_terrain(db, x: int, y: int, category: int, map_variants, first: int, second: int = -1) -> bool:
+static func nearby_terrain(db, x: int, y: int, category: int, map_variants,
+		first: int, second: int = -1, place := -1) -> bool:
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
-			var behavior: int = db.behavior_at(x + dx, ViewportRules.offset_tile_y(y, dy), category, map_variants)
+			var behavior: int = db.behavior_at(x + dx, ViewportRules.offset_tile_y(y, dy), category, map_variants, place)
 			if behavior == first or behavior == second:
 				return true
 	return false

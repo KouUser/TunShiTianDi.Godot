@@ -23,6 +23,7 @@ const int PILLAR = 9;
 const int RAMPART = 10;
 const int HALL_PROP = 11;
 const int CHEST = 12;
+const int HALL_SCREEN = 15;
 const int CAVERN = 2;
 const int RUIN = 6;
 
@@ -103,7 +104,7 @@ void light_surface(vec2 st, vec2 p, vec3 src, int surface, float height, out vec
 			}
 			sun *= 0.88 + 0.21 * light;
 		}
-		if (surface == STONE) color *= 0.76 + 0.31 * height;
+		if (surface == STONE || surface == HALL_SCREEN) color *= 0.76 + 0.31 * height;
 	}
 
 	// 原始水纹按地形里的水帧流动，亮斑也沿正 X 向东走。

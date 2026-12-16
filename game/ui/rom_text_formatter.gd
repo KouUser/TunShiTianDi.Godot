@@ -48,6 +48,8 @@ func format(source, state, context = null) -> String:
 	if regex == null:
 		return ""
 	var text: String = ("" if source.text == null else source.text).replace("\r", "")
+	if state is GameState and source.id >= 0x080:
+		text = NpcDialogue.text_for(source.id, state, text)
 	var out := ""
 	var pos := 0
 	while pos < text.length():

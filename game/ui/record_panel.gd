@@ -35,6 +35,10 @@ static func local_date(stamp: int) -> String:
 
 
 static func location(database, state) -> String:
+	if state.rift_stage > 0:
+		return "%d·%s" % [state.rift_stage, TimeRiftMap.NAMES[state.rift_stage]]
+	if state.campaign_cleared:
+		return "时空已破" if state.rift_clears > 0 else "通关·洛阳" if state.place == 81 else "已通关"
 	var place = database.place(state.place)
 	if place != null and not place.name.is_empty() and place.name.length() <= 5:
 		return place.name

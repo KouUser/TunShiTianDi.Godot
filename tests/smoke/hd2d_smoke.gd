@@ -38,8 +38,8 @@ func _check_air(stage: HdField, expected: int, tag: String) -> void:
 	_expect((count > 0) == active, tag + " particles")
 	var beams: float = stage.landscape.get_shader_parameter("beam_strength")
 	_expect((beams > 0.0) == (expected in [AIR.CITY, AIR.COAST]), tag + " sunbeams")
-	_expect(air.particles.get_shader_parameter("extent") == Vector2(stage.size) / StitchedMap.DETAIL,
-		tag + " particle canvas")
+	var extent := Vector2(stage.size) / StitchedMap.DETAIL if stage is HdBattlefield else stage.projection.extent
+	_expect(air.particles.get_shader_parameter("extent") == extent, tag + " particle canvas")
 
 
 func _particle_motion() -> void:
@@ -124,15 +124,43 @@ func _visit(x: int, y: int, place: int, tag: String, mood: int, direction := 2) 
 	await _shot(tag)
 	var stage := app.world_scene.hd_field
 	_expect(stage.lighting.mood == mood, tag + " lighting")
+	var lens := stage.projection
+	var presets := {"blossom": HdProjection.TOWN, "city": HdProjection.TOWN,
+		"overworld": HdProjection.WORLD, "snow": HdProjection.WORLD,
+		"court": HdProjection.HALL, "camp": HdProjection.CAMP, "inn": HdProjection.FLAT,
+		"tent": HdProjection.FLAT, "cave": HdProjection.CAVE}
+	if presets.has(tag):
+		_expect(lens.lens == presets[tag], tag + " lens")
+	var flat := lens.lens == HdProjection.FLAT
+	_expect((stage.canvas.lit_surface.material == null) == flat, tag + " surface lens")
+	if not flat:
+		_expect(lens.actor_scale(40) < lens.actor_scale(200), tag + " actor perspective")
+		for ink: ShaderMaterial in [stage.canvas.surface_material, stage.canvas.actor_material,
+				stage.canvas.contact_material, stage.atmosphere.particles]:
+			_expect(ink.get_shader_parameter("lens") == lens.lens, tag + " inconsistent lens")
 	_expect(stage.canvas._height_map != null and stage.focus.get_shader_parameter("relief")
 			== stage.canvas._height_map, tag + " missing relief")
 	_expect((stage.canvas.petals.multimesh != null) == (place == 127), tag + " petals")
 	var effects := {"blossom": AIR.PETALS, "city": AIR.CITY, "camp": AIR.DUST,
+		"north_corner": AIR.CITY, "river_wall": AIR.CITY,
 		"snow": AIR.SNOW, "jizhou": AIR.SNOW, "changshan": AIR.SNOW,
 		"cave": AIR.CAVERN, "ruins": AIR.EMBERS, "rebuilt": AIR.CITY}
 	_check_air(stage, effects.get(tag, AIR.CLEAR), tag)
 	if tag in ["blossom", "city", "coast", "overworld", "cave"]:
 		await _field_motion(stage, tag, tag in ["blossom", "city", "coast"])
+
+
+## 墙帽和各排砖共用墙脚，纵墙沿街连续延伸。覆盖北侧补景、南侧外延和临水单层墙。
+func _check_wall(canvas: CanvasTerrain, top: Vector2i, rows: int, cap: int) -> void:
+	var pos := (top - canvas._area.position) * 16 + Vector2i(6, 0)
+	var roof := canvas._relief.get_pixelv(pos)
+	var face := canvas._relief.get_pixelv(pos + Vector2i(0, cap))
+	var foot := canvas._relief.get_pixelv(pos + Vector2i(0, rows * 16 - 1))
+	for pixel in [roof, face, foot]:
+		_expect(pixel.r8 == HdScenery.Surface.CITY_WALL, "missing wall " + str(top))
+	_expect(roof.b8 > face.b8 and face.b8 == foot.b8, "wall face slope " + str(top))
+	_expect((roof.a8 - 1) >> 4 == rows and (face.a8 - 1) >> 4 == rows
+		and (foot.a8 - 1) >> 4 == 1, "wall baseline " + str(top))
 
 
 ## 徐州南门，脚下的石路紧贴右侧墙砖。对照未裁切和无投影两帧，避免整片抹掉脚影。
@@ -147,29 +175,41 @@ func _check_gate_shadow() -> void:
 	app.set_process(false)
 	var field := app.world_scene.hd_field
 	var canvas := field.canvas
-	var actors := canvas.get_node("Actors") as Node2D
-	var start := Vector2i(actors.to_global(Vector2(gate + Vector2i.DOWN) * 16).round())
-	var area := Rect2i(start, Vector2i(28, 8) * StitchedMap.DETAIL)
-	var clipped := field.get_texture().get_image().get_region(area)
+	_check_wall(canvas, Vector2i(33, 134), 2, 8)
+	var projection := field.projection
+	var start := Vector2(gate + Vector2i.DOWN) * 16 - app.world_scene.camera.position
+	var clipped := field.get_texture().get_image()
 	canvas.contact_material.set_shader_parameter("clip_to_ground", false)
 	await _settle(2)
-	var raw := field.get_texture().get_image().get_region(area)
+	var raw := field.get_texture().get_image()
 	canvas.contact_material.set_shader_parameter("clip_to_ground", true)
 	canvas.hide_unused(0)
 	await _settle(2)
-	var clean := field.get_texture().get_image().get_region(area)
+	var clean := field.get_texture().get_image()
 	app.set_process(true)
-	var road := Rect2i(0, 0, 16 * StitchedMap.DETAIL, area.size.y)
-	var wall := Rect2i(road.end.x, 0, area.size.x - road.size.x, area.size.y)
-	for part: Rect2i in [road, wall]:
-		var full := raw.get_region(part).get_data()
-		var bare := clean.get_region(part).get_data()
-		_expect(full != bare, "missing shadow sample at gate " + str(part))
-		_expect(clipped.get_region(part).get_data() == (full if part == road else bare),
-				"gate shadow on wall or missing from road " + str(part))
+	# 城门的路和右侧墙沿在画面上是梯形。沿投影后的两条边逐行核对每个输出像素。
+	var detail := app.world_scene.scale.x
+	for part in [Rect2(0, 0, 16, 8), Rect2(16, 0, 12, 8)]:
+		var nw := projection.ground(start + part.position) * detail
+		var se := projection.ground(start + part.end) * detail
+		var ne := projection.ground(start + Vector2(part.end.x, 0)) * detail
+		var sw := projection.ground(start + Vector2(part.position.x, 8)) * detail
+		var samples := 0
+		var errors := 0
+		for y in range(ceili(nw.y - 0.5), ceili(se.y - 0.5)):
+			var t := inverse_lerp(nw.y, se.y, y + 0.5)
+			var left := lerpf(nw.x, sw.x, t)
+			var right := lerpf(ne.x, se.x, t)
+			for x in range(ceili(left - 0.5), ceili(right - 0.5)):
+				var full := raw.get_pixel(x, y)
+				var bare := clean.get_pixel(x, y)
+				samples += int(full != bare)
+				errors += int(clipped.get_pixel(x, y) != (full if part.position.x == 0 else bare))
+		print("Gate ", part, " samples=", samples, " errors=", errors)
+		_expect(samples > 0 and errors == 0, "gate shadow missing or misplaced " + str(part))
 
 
-## 保持底图和灯光不变，分别撤去柱子和鼎、卧榻的高度。地面应变亮，墙上不能有重影。
+## 分别撤去物件的高度。柱、鼎和卧榻只投影到地面，撤去王座后的屏风应不影响地面。
 func _check_hall_shadows() -> void:
 	app.set_process(false)
 	var stage := app.world_scene.hd_field
@@ -180,7 +220,13 @@ func _check_hall_shadows() -> void:
 	var offset: Vector2 = stage.landscape.get_shader_parameter("cell_origin")
 	var start := Vector2i((origin * 16).floor() - (offset * 16).round())
 	var relief := canvas._relief
-	for kind in [HdScenery.Surface.PILLAR, HdScenery.Surface.HALL_PROP]:
+	var frame: Vector4 = stage.landscape.get_shader_parameter("interior_frame")
+	var throne := Vector2i((stage._base + Vector2(frame.x, frame.y)).floor())
+	for dx in range(-4, 5):
+		var point := (throne + Vector2i(dx, -1) - canvas._area.position) * 16 + Vector2i(8, 12)
+		var expected := HdScenery.Surface.HALL_SCREEN if abs(dx) <= 3 else HdScenery.Surface.STONE
+		_expect(relief.get_pixelv(point).r8 == expected, "palace screen boundary " + str(dx))
+	for kind in [HdScenery.Surface.PILLAR, HdScenery.Surface.HALL_PROP, HdScenery.Surface.HALL_SCREEN]:
 		var flat := relief.duplicate() as Image
 		for y in flat.get_height():
 			for x in flat.get_width():
@@ -202,7 +248,10 @@ func _check_hall_shadows() -> void:
 				elif surface.r8 == HdScenery.Surface.STONE:
 					wall_pixels += 1
 		print("Court shadow ", kind, " floor=", floor_pixels, " wall=", wall_pixels)
-		_expect(floor_pixels >= 24 and wall_pixels == 0, "court shadow on wrong surface " + str(kind))
+		if kind == HdScenery.Surface.HALL_SCREEN:
+			_expect(floor_pixels == 0 and wall_pixels == 0, "shadow stripe in front of palace screen")
+		else:
+			_expect(floor_pixels >= 24 and wall_pixels == 0, "court shadow on wrong surface " + str(kind))
 	stage.landscape.set_shader_parameter("relief", canvas._height_map)
 	light.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await _settle(2)
@@ -240,6 +289,27 @@ func _check_chest_shadow() -> void:
 					dark += int(clear.get_pixelv(p).v - shaded.get_pixelv(p).v > 0.10)
 			_expect(dark >= 12, tag + " faint ground shadow " + str(side))
 	app.state.set_flag(key, saved)
+
+
+## 纵墙上下格的交界必须连续，否则每 16 像素会重现一次高光和暗边。
+func _check_interior_walls(canvas: CanvasTerrain, page: TerrainPage) -> void:
+	var relief := canvas._relief
+	var joints := 0
+	for y in range(8, relief.get_height() - 16, 16):
+		for x in range(8, relief.get_width(), 16):
+			var upper := relief.get_pixel(x, y)
+			if upper.r8 != HdScenery.Surface.STONE:
+				continue
+			var lower := relief.get_pixel(x, y + 16)
+			if lower.r8 != HdScenery.Surface.STONE:
+				continue
+			# 与 height_at 的高度和坡度解码一致，允许 RGBA8 的量化误差。
+			var end_height := upper.g * 4.0 + (upper.b * 8.0 - 4.0)
+			if absf(end_height - lower.g * 4.0) > 0.035:
+				_expect(false, page.image_path + " wall seam at " + str(canvas._area.position + Vector2i(x / 16, y / 16)))
+				return
+			joints += 1
+	_expect(joints > 0, page.image_path + " no interior wall joints sampled")
 
 
 func _all_maps() -> void:
@@ -286,13 +356,28 @@ func _all_maps() -> void:
 				_check_air(field, AIR.EMBERS, page.image_path)
 			else:
 				_expect(field.atmosphere.kind != AIR.EMBERS, page.image_path + " stale ember")
+			# 分页房间沿用原先的镜头。侧殿不能拉偏正殿的灯光。
+			if field.lighting.mood in [HdLighting.Mood.HOME, HdLighting.Mood.COURT]:
+				_check_interior_walls(field.canvas, page)
+				var region: Vector4 = field.landscape.get_shader_parameter("interior_frame")
+				_expect(region.z > 0 and region.w > 0, page.image_path + " empty lighting bounds")
+				var center := Vector2(region.x, region.y) + field._base
+				var tile := Vector2i(center.floor())
+				_expect(page.bounds.has_point(tile), page.image_path + " light on another page")
+				if field.lighting.mood == HdLighting.Mood.COURT:
+					_expect(page.bounds.has_point(tile) and page.block_at(tile) == 0x2c, page.image_path + " light off throne")
+				else:
+					_expect(field.projection.lens == HdProjection.FLAT, page.image_path + " changed room lens")
 			var strength: float = field.landscape.get_shader_parameter("cloud_strength")
 			_expect((strength > 0.0) == (layout.category in [0, 5]), page.image_path + " sunlight")
 			var display := world.get_node("Display").texture as ViewportTexture
 			_expect(field.disable_3d and display == field.get_texture() and world.viewport.disable_3d
 				and world.actors_root.visible and world.actors_root.get_parent() == field.canvas,
 				page.image_path + " duplicate presentation")
-			_expect(field.size == world.viewport.size, page.image_path + " resolution")
+			var extent := Vector2(world.viewport.size) / StitchedMap.DETAIL
+			_expect(field.size == Vector2i((extent * world.scale).round())
+				and world.get_node("Display").global_scale.is_equal_approx(Vector2.ONE),
+				page.image_path + " screen pixel alignment")
 			var frame := field.get_texture().get_image()
 			var lit := false
 			for dy in range(-64, 65, 8):
@@ -403,6 +488,7 @@ func _battlefields() -> void:
 		_expect(scene.terrain_image.visible and scene.battlefield.terrain == terrain, "battle backdrop")
 		_check_air(scene.battlefield, effects[terrain], BattleBackdrop.TERRAIN_NAMES[terrain])
 		_expect(scene.battlefield._foot_count == 10, "contact shadows")
+		_expect(scene.battlefield.landscape.get_shader_parameter("snow") == 0.0, "snow on dry ground")
 		var strength: float = scene.battlefield.landscape.get_shader_parameter("cloud_strength")
 		_expect((strength > 0.0) == (terrain != BattleBackdrop.BackdropTerrain.CAVE), "outdoor clouds")
 		if terrain == BattleBackdrop.BackdropTerrain.FOREST:
@@ -438,6 +524,7 @@ func _snow_battle() -> void:
 	_expect(stage.terrain == BattleBackdrop.BackdropTerrain.CITY, "snow changed siege")
 	var strength: float = stage.landscape.get_shader_parameter("cloud_strength")
 	_expect(strength > 0.0 and strength < 1.0, "snow softens clouds")
+	_expect(stage.landscape.get_shader_parameter("snow") > 0.0, "snow light on ground")
 	_check_air(stage, AIR.SNOW, "snowy siege")
 	_expect(stage.atmosphere.particles != app.world_scene.hd_field.atmosphere.particles, "shared weather")
 
@@ -520,8 +607,16 @@ func _run() -> void:
 	await _visit(311, 27, 104, "changshan", HdLighting.Mood.DAY)
 	await _visit(28, 130, 126, "city", HdLighting.Mood.DAY)
 	await _check_gate_shadow()
+	await _visit(22, 115, 126, "north_corner", HdLighting.Mood.DAY)
+	var canvas := app.world_scene.hd_field.canvas
+	_check_wall(canvas, Vector2i(19, 104), 2, 8)
+	var walk := canvas._relief.get_pixelv((Vector2i(16, 107) - canvas._area.position) * 16 + Vector2i(6, 6))
+	_expect(walk.r8 == HdScenery.Surface.WALL_WALK and walk.a8 == 1, "segmented side wall")
+	await _visit(247, 437, 86, "river_wall", HdLighting.Mood.DAY)
+	_check_wall(canvas, Vector2i(241, 410), 1, 4)
 	await _visit(24, 60, 3, "court", HdLighting.Mood.COURT)
 	await _check_hall_shadows()
+	await _visit(58, 22, 1, "inn", HdLighting.Mood.HOME)
 	await _visit(68, 391, 9, "cell", HdLighting.Mood.CELL)
 	await _visit(66, 54, 4, "cave", HdLighting.Mood.CAVERN)
 	await _check_chest_shadow()

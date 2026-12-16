@@ -466,7 +466,7 @@ static func quote_shop_sale(app, shop, seller, index: int) -> void:
 			show_shop_sale_items(app, shop, seller, row, "物品已变动，请重新选择。")
 			return
 		app.state.gold = mini(0xFFFFFF, app.state.gold + quote)
-		show_shop_sale_items(app, shop, seller, row, "售出%s，获得%d金。" % [item.name, quote])
+		show_shop_sale_items(app, shop, seller, row, "售出%s，\n获得%d金。" % [item.name, quote])
 	show_shop_feedback(app, "以%d金卖出一件%s？" % [quote, item.name])
 	shop_question(app, shop, yes, show_shop_sale_items.bind(app, shop, seller, row))
 

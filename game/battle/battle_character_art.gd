@@ -5,6 +5,7 @@ extends RefCounted
 const RESOURCE_FOLDER := "res://assets/resources/SanguowaiArt/"
 const SOURCE_SHA256 := "8c2d24803049a9a834a81050137cab17734eec6943e3a3a3ab41946796768c94"
 const CHARACTER_COUNT := 240
+const ZUO_CI_PORTRAIT := "Portraits/portrait_second_57b4e15b062f"
 
 class Entry:
 	var id: int = 0
@@ -85,6 +86,8 @@ static func battle_source_id(id: int) -> int:
 
 var database: RomDatabase
 var entries = null
+var _host := Entry.from_dict({"id": TimeRift.LIN_KE_SI, "walking": "walk_lin_ke_si",
+		"portrait": "Portraits/portrait_lin_ke_si"})
 var cache: Dictionary = {}
 var _mirrored_pairs: Dictionary = {}
 var _fallen_frames: Dictionary[PixelImage, PixelImage] = {}
@@ -122,7 +125,13 @@ func walk(id: int) -> PixelImage:
 			walking[id] = load_data(entries[id].walking, 96, 16)
 	return walking[id]
 
+func field_entry(id: int) -> Entry:
+	return _host if id == TimeRift.LIN_KE_SI else entries[clampi(id, 0, CHARACTER_COUNT - 1)]
+
+
 func field_walk(id: int) -> PixelImage:
+	if id == TimeRift.LIN_KE_SI:
+		return load_data(_host.walking, 96, 16)
 	id = clampi(id, 0, CHARACTER_COUNT - 1)
 	if entries[id].field_walking == "":
 		return walk(id)
@@ -177,6 +186,10 @@ func get_battle_colors(id: int) -> Variant:  # Array[Color] 或 null
 	return battle_colors[id]
 
 func portrait(id: int) -> PixelImage:
+	if id == ZuoCiTrial.SPEAKER_ID:
+		return load_data(ZUO_CI_PORTRAIT, 48, 48)
+	if id == TimeRift.LIN_KE_SI:
+		return load_data(_host.portrait, 48, 48)
 	if id < 0 or id >= CHARACTER_COUNT:
 		return null
 	var character = database.character(id)
@@ -187,6 +200,10 @@ func portrait(id: int) -> PixelImage:
 	return portraits[id]
 
 func full_size_portrait(id: int) -> PixelImage:
+	if id == ZuoCiTrial.SPEAKER_ID:
+		return load_data(ZUO_CI_PORTRAIT + "_native", 96, 96)
+	if id == TimeRift.LIN_KE_SI:
+		return portrait(id)
 	if id < 0 or id >= CHARACTER_COUNT:
 		return null
 	var character = database.character(id)

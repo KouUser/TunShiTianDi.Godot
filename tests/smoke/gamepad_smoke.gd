@@ -82,10 +82,7 @@ func _run() -> void:
 	app.saves = SaveStore.new("user://PadProbe/records")
 	await frames(8)
 	var touch := GameDisplay.touch_enabled
-	var prompt: Label = app.get_node("TitleScene/Headings/StartPrompt")
-	check(GameDisplay.gamepad_connected == (not Input.get_connected_joypads().is_empty()), "boot detection")
-	for existing in Input.get_connected_joypads():
-		Input.joy_connection_changed.emit(existing, false)
+	check(app.records_active and app.menu is RecordPanel, "boot to main menu")
 	await frames(2)
 	check(controls.visible == touch, "initial virtual controls")
 	var original := GameDisplay.hud_width(500)
@@ -93,23 +90,29 @@ func _run() -> void:
 		var finger := InputEventScreenTouch.new()
 		finger.pressed = true
 		finger.index = 1
-		finger.position = controls._center(controls._keys[TouchControls.A])
+		# 方向键的箭头位于方向盘的局部坐标系，触点要使用屏幕坐标。
+		finger.position = controls._center(controls._pad) + Vector2.UP * controls._pad_unit * 100
 		send(finger)
-		check(Input.is_action_pressed("fc_confirm"), "finger down")
-	Input.joy_connection_changed.emit(PAD, true)
+		check(Input.is_action_pressed("move_up"), "finger down")
+		Input.joy_connection_changed.emit(PAD, true)
+		check(controls.visible and Input.is_action_pressed("move_up"), "connecting a pad keeps held touch")
+		var release := finger.duplicate() as InputEventScreenTouch
+		release.pressed = false
+		send(release)
+	else:
+		Input.joy_connection_changed.emit(PAD, true)
 	await frames(3)
-	check(GameDisplay.gamepad_connected and not controls.visible, "switch to gamepad")
-	check(not Input.is_action_pressed("fc_confirm") and controls._down == 0, "cancel touch on connect")
-	check(prompt.text == "按 A 开始", "start prompt")
+	check(controls.visible == touch, "connection leaves virtual keys unchanged")
+	check(not Input.is_action_pressed("move_up") and controls._down == 0, "finger release after connect")
+	check(not app.title_scene.visible and app.records_active, "changing input keeps the main menu")
 	if touch:
-		check(GameDisplay.hud_width(500) == original, "no HUD jump when controls hide")
+		check(GameDisplay.hud_width(500) == original, "no HUD jump on connection")
+	app.menu.selection = 0
 	_check_map()
-	# 片头动画中按 A 只会跳过动画。进入实际等待输入的标题帧后再验证进档。
-	app.title_clock.frame = app.title_clock.data.title_wait_start_frame + 12
 	await frames(3)
 	await tap(JOY_BUTTON_A)
-	check(app.records_active, "A opens records")
-	app.begin_new_game()
+	await frames(5)
+	check(app.mode == ScreenMode.OPENING, "one A starts new game")
 	app.start_village_preview()
 	await frames(15)
 	var start: int = app.state.x
@@ -128,10 +131,10 @@ func _run() -> void:
 		check(app.mode == ScreenMode.WORLD, "B returns")
 	Input.joy_connection_changed.emit(PAD + 1, true)
 	Input.joy_connection_changed.emit(PAD, false)
-	check(GameDisplay.gamepad_connected and not controls.visible, "second pad still present")
+	check(controls.visible == touch, "second pad still present")
 	Input.joy_connection_changed.emit(PAD + 1, false)
 	await frames(2)
-	check(not GameDisplay.gamepad_connected and controls.visible == touch, "unplug last pad")
+	check(controls.visible == touch, "unplug last pad")
 	check(GameDisplay.hud_width(500) == original, "restore layout")
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_X

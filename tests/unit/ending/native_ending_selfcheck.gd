@@ -122,8 +122,13 @@ func _run() -> void:
 				for i in app.ending_actors.size():
 					var actor = app.ending_actors[i]
 					var sprite: FieldActor = app.world_scene.actor_pool[i]
-					var relative := sprite.position - app.world_scene.camera.position
-					_ok(relative == Vector2(actor.x + 8, actor.y + 8), tag + " 演员坐标 " + str(i))
+					var world := app.world_scene
+					var expected: Vector2 = Vector2(actor.x + 8, actor.y + 8) - world.get_node("Display").position
+					if world.hd_field != null and world.backdrop != null:
+						# 帧表记录平面位置，窗口中人物按脚底投影并对齐到输出像素。
+						expected = world.hd_field.projection.actor_center(expected, actor.bed)
+						expected = (expected * world.scale.x).round() / world.scale.x
+					_ok(sprite.position == world.camera.position + expected, tag + " 演员坐标 " + str(i))
 			elif app.ui_scene.visible:
 				for label in app.ui_scene.find_children("*", "Label", true, false):
 					visible_labels += int(label.is_visible_in_tree())

@@ -14,7 +14,7 @@ func _init(db: RomDatabase) -> void:
 
 
 func map_for(place: int, category: int) -> PlaceMap:
-	if place < 0:
+	if place < 0 or TimeRiftMap.contains(place):
 		return null
 	if not _maps.has(place):
 		_maps[place] = catalog.load_place(place)

@@ -169,8 +169,8 @@ func _initialize() -> void:
 	_ok(FR.castle_multiplier(fid.SQUARE, fid.CRANE, 0, 128) == 192 and FR.castle_multiplier(fid.SQUARE, fid.WHITE_HORSE, 0, 128) == 128 and FR.castle_multiplier(fid.SQUARE, fid.CRANE, 1, 128) == 128, "B13 攻城折半回升")
 	_ok(FR.speed(fid.SQUARE, 0, 250, false) == 14 and FR.speed(fid.SQUARE, 0, 250, true) == 24, "B14 Speed 236/F6 回绕")
 	_ok(FR.speed(fid.FISH, 1, 250, true) == 4 and FR.speed(fid.ARROW, 1, 250, true) == 0, "B15 Speed 鱼鳞零行+F6=246/雁行251不受")
-	_ok(FR.hit_threshold(fid.ARROW, fid.SCATTER, 8, false) == 11, "B16 HitThreshold 雁行+3")
-	_ok(FR.hit_threshold(fid.SCATTER, fid.FISH, 5, false) == 2 and FR.hit_threshold(fid.WHITE_HORSE, fid.SCATTER, 5, true) == 2, "B17 HitThreshold 水/鱼龙半")
+	_ok(FR.hit_threshold(fid.ARROW, fid.SCATTER, 8) == 11, "B16 HitThreshold 锋箭+3")
+	_ok(FR.hit_threshold(fid.SCATTER, fid.FISH, 5) == 2 and FR.hit_threshold(fid.WHITE_HORSE, fid.SCATTER, 5) == 5, "B17 鱼麟减半，白马不减命中")
 	_ok(FR.blocks_retreat(fid.BACKWATER) and not FR.blocks_retreat(fid.LINE), "B18 BlocksRetreat")
 	_ok(FR.blocks_tactic(fid.BACKWATER, fid.SCATTER, 0x0A) and not FR.blocks_tactic(fid.BACKWATER, fid.SCATTER, 0x0B) and FR.blocks_tactic(fid.SILENCE, fid.CRANE, 0x13) and not FR.blocks_tactic(fid.SILENCE, fid.SILENCE, 0x13), "B19 BlocksTactic 表")
 	_ok(FR.timed_rounds(fid.BACKWATER, 7) == 4 and FR.timed_rounds(fid.SILENCE, 13) == 2 and FR.timed_rounds(fid.CRANE, 99) == 0, "B20 TimedRounds")
@@ -371,16 +371,23 @@ func _initialize() -> void:
 	_ok(BF.tactic_power_multiplier(eng, 0, 5) == 256 and BF.tactic_power_multiplier(eng, 0, 7) == 256, "J5 TacticPowerMultiplier 默认")
 	eng.formations[0].id = fid.WHITE_HORSE
 	eng.formations[1].id = fid.BACKWATER
-	_ok(BF.tactic_power_multiplier(eng, 0, 7) == 256, "J6 白马128×溪水2")
+	for id in [1, 5, 6, 7, 10, 0x4B, 0x4F, 0x6F]:
+		_ok(BF.tactic_power_multiplier(eng, 0, id) == 512, "J6 背水承受双倍计伤 %d" % id)
+		_ok(BF.tactic_power_multiplier(eng, 1, id) == 384, "J6 白马承受一点五倍计伤 %d" % id)
+	for id in [0x0B, 0x16, 0x1A, 0x6C, 0x74]:
+		_ok(BF.tactic_power_multiplier(eng, 0, id) == 256 and BF.tactic_power_multiplier(eng, 1, id) == 256, "J6 非伤害计不受影响 %d" % id)
 	eng.formations[1].id = 0
-	_ok(BF.tactic_power_multiplier(eng, 0, 7) == 128, "J7 白马火计半")
+	_ok(BF.tactic_power_multiplier(eng, 0, 7) == 256 and BF.tactic_threshold(eng, 0, 100, 90, 7) == 8, "J7 白马水计威力和命中正常")
+	eng.formations[1].id = fid.FISH
+	_ok(BF.tactic_threshold(eng, 0, 100, 90, 7) == 4, "J7 白马水计仍受鱼麟抵抗")
+	eng.formations[1].id = 0
 	eng.formations[0].id = 0
 	_ok(BF.tactic_formation_error(eng, 0, 0x70) == "对方没有阵势可解。" and BF.tactic_formation_error(eng, 0, 0x75) == "对方没有可识别的阵门。", "J8 解阵/识阵无对象文案")
 	eng.effects[0].tactic_immunity = 3
 	_ok(BF.tactic_formation_error(eng, 0, 0x70) == "封策时无法使用此计。", "J9 封策拦截")
 	eng.effects[0].tactic_immunity = 0
 	eng.formations[0].id = fid.BACKWATER
-	_ok(BF.tactic_formation_error(eng, 0, 0x0A) == "当前阵势无法使用此计。", "J10 断水拦截火计")
+	_ok(BF.tactic_formation_error(eng, 0, 0x0A) == "当前阵势无法使用此计。", "J10 背水阵禁用水计")
 	eng.formations[0].id = 0
 	eng.formations[1].gate_candidates = 0
 	_ok(not BF.formation_gate_known(eng, 0), "J11 未知门")

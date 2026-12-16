@@ -45,10 +45,10 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
 	app = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
-	root.focus_entered.connect(NativeSmokeDriver.simulate_touch_only)
-	NativeSmokeDriver.simulate_touch_only()
 	await process_frame
 	app.start_village_preview()
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	GameplaySettings.settings.input_memory = true
 	var store := SaveStore.new("user://LoadSmoke/%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
 	app.saves = store
 	app.state.gold = 4321

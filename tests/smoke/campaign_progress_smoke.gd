@@ -104,7 +104,7 @@ func face(slot: int) -> bool:
 	return false
 
 
-func settle(answer := 0) -> void:
+func settle(answer := 0, answer_count := 1) -> void:
 	for i in 4200:
 		if app.mode == ScreenMode.WORLD and app.field_talk_phase == 0:
 			tick(false)
@@ -112,9 +112,9 @@ func settle(answer := 0) -> void:
 			return
 		if app.mode == ScreenMode.BATTLE:
 			break
-		if app.mode == ScreenMode.MENU and answer > 0:
+		if app.mode == ScreenMode.MENU and answer > 0 and answer_count > 0:
 			app.menu.entries[answer].selected.call()
-			answer = 0
+			answer_count -= 1
 		if app.kong_ming_phase in [GameKongMing.KongMingPhase.ENTRY_SAMPLE, GameKongMing.KongMingPhase.WAITING]:
 			tick(false)
 		else:
@@ -280,6 +280,101 @@ func test_search_and_departure() -> void:
 	print("SEARCH failures=", failures)
 
 
+func test_luoyang_seal() -> void:
+	var seal := OfficerLoot.FAQIU_SEAL
+	fresh()
+	check(not GameSearch.has_search_tile(app, 479, 235, true), "洛阳以外的同坐标没有发丘印")
+	fill_bags()
+	enter(0x71, 479, 234)
+	state.direction = 2
+	check(app.navigation.can_enter(state, 479, 235) and not GameSearch.has_search_tile(app, 479, 235, false),
+			"两池之间可走，没有可见宝箱")
+	check(not press_a() and count_item(seal) == 0, "不能隔一格取得发丘印")
+	enter(0x71, 479, 235)
+	tick(false)
+	tick(true)
+	check(app.search_dialogue_ids == [0x002] and app.dialogue != null
+			and app.dialogue.current == "刘备环顾四周。" and not state.flag(F.FAQIU_SEAL_FOUND)
+			and count_item(seal) == 0, "调查发丘印先显示领队环顾四周，尚未入包")
+	tick(true, 16)
+	tick(false)
+	settle()
+	check(app.search_dialogue_ids == [0x002, 0x007], "发丘印沿用隐藏物品的调查和发现对白")
+	check(state.flag(F.FAQIU_SEAL_FOUND) and state.equipment_bag.count(seal) == 1,
+			"道具满包时发丘印直接进装备袋")
+	for i in 3:
+		press_a()
+	reload_record()
+	enter(0x71, 479, 235)
+	check(not press_a() and count_item(seal) == 1 and not GameSearch.has_search_tile(app, 479, 235, true),
+			"连按、重进和读档后不重复获得发丘印")
+
+	fresh()
+	enter(0x71, 464, 237)
+	talk(7)
+	talk(4)
+	check(db.dialogue(0x0F7).text.contains("发丘中郎将") and db.dialogue(0x0F4).text.contains("两池之间")
+			and count_item(seal) == 0 and not state.flag(F.FAQIU_SEAL_FOUND), "洛阳两人只提供线索")
+	state.give_item(seal)
+	state.set_flag(F.place_changed(0x71), true)
+	enter(0x71, 479, 235)
+	check(press_a() and state.equipment_bag.count(seal) == 2, "洛阳对白切换和贾诩掉落不影响隐藏搜索")
+	print("LUOYANG_SEAL failures=", failures)
+
+
+func test_shui_jing_book() -> void:
+	var book := OfficerLoot.DUNJIA_BOOK
+	for id in [0xD5, 0x9D]:
+		fresh()
+		state.recruit(id, db)
+		enter(0x0E, 487, 18)
+		talk(0)
+		check(not state.flag(F.DUNJIA_CLUE) and not GameSearch.has_search_tile(app, 489, 18, true),
+				"只有一位贤士时沿用原剧情")
+
+	fresh()
+	state.recruit(0xD5, db)
+	state.recruit(0x9D, db)
+	state.member(0xA8).add_item(0x1A)
+	state.set_flag(F.place_changed(0x0E), true)
+	enter(0x0E, 487, 23)
+	talk(1)
+	talk(0)
+	check(state.flag(F.DUNJIA_CLUE) and count_item(0x1A) == 0, "二贤在队时取得线索并交还介绍信")
+
+	fresh()
+	fill_party()
+	state.recruit(0x9D, db)
+	state.recruit(0xD5, db)
+	fill_bags()
+	state.give_item(book)
+	reload_record()
+	check(state.is_in_reserve(0xD5) and state.is_in_reserve(0x9D), "二贤都在编成所")
+	enter(0x0E, 487, 23)
+	check(press_a() and state.flag(CampaignRuntime.GUARD_MOVED_FLAG)
+			and app.world_actors.get_actor(0x0E, 1).x != 487, "错过介绍信时书童也会让路")
+	check(app.navigation.can_enter(state, 489, 18) and not GameSearch.has_search_tile(app, 489, 18, true),
+			"回访前青瓮左边可站立但不能提前得到天书")
+	talk(0)
+	talk(0)
+	check(state.flag(F.DUNJIA_CLUE) and not state.flag(F.DUNJIA_FOUND) and count_item(book) == 1,
+			"重复回访只给线索，已有掉落不影响寻书")
+	reload_record()
+	enter(0x0E, 489, 18)
+	check(not GameSearch.has_search_tile(app, 490, 18, true) and not GameSearch.has_search_tile(app, 489, 18, false),
+			"只可在青瓮左侧脚下调查")
+	check(press_a() and state.flag(F.DUNJIA_FOUND) and state.equipment_bag.count(book) == 2,
+			"读档后满背包调查，额外一卷直接进装备袋")
+	check(app.search_dialogue_ids == [0x002, 0x007], "遁甲天书沿用隐藏物品的调查和发现对白")
+	reload_record()
+	talk(0)
+	enter(0x0E, 489, 18)
+	press_a()
+	check(count_item(book) == 2 and not GameSearch.has_search_tile(app, 489, 18, true),
+			"领取后存读档、再对话和调查都不能重复获得")
+	print("SHUI_JING failures=", failures)
+
+
 func test_materials() -> void:
 	fresh()
 	state.member(0xA8).add_item(0x1D)
@@ -345,13 +440,27 @@ func test_full_story() -> void:
 	talk(0)
 	press_a()
 	check(state.reserve.count(0xD6) == 1 and state.flag(F.story_bit(0x1C)), "旧档恢复徐庶，满编仅收一次")
-	enter(0x69)
+	enter(0x69, 423, 245)
+	check(not app.navigation.can_enter(state, 423, 244) and npc_reply(6).id == 0x16F,
+			"徐庶到场仍须先向姑娘借道")
 	talk(6)
-	check(state.flag(F.story_bit(8)), "编成所徐庶过桥")
+	check(state.flag(F.story_bit(8)) and npc_reply(2).id < 0 and npc_reply(6).id < 0,
+			"编成所徐庶过桥，姑娘和村民当场改口")
+	reload_record()
+	check(app.navigation.can_enter(state, 423, 244), "渤海桥口读档后仍可通行")
 	enter(0x1D, 0, 0, 0x64)
 	talk(0)
 	press_a()
 	check(state.story_phase == 6 and state.flag(F.story_bit(0x11)) and not state.owns_character(0xD6), "编成所徐庶读信离队")
+	enter(0x69, 423, 245)
+	Input.action_press("move_up")
+	for i in 60:
+		tick(false)
+		if state.y <= 243:
+			break
+	Input.action_release("move_up")
+	tick(false, 16)
+	check(state.y == 243 and npc_reply(6).id < 0, "徐庶离队后重返渤海，可从南侧走过桥口")
 	enter(0x17)
 	check(not face(0), "离队后不可重收徐庶")
 	enter(0x64)
@@ -406,6 +515,94 @@ func fixed_win(id: int) -> void:
 	check(SiegeRules.is_owned(state, id) and not SiegeRules.can_trigger_battle(state, id), "胜利后关闭据点 %02X" % id)
 
 
+func test_yuan_shu() -> void:
+	# 先测伏诛，再读放走的档，确保同一份战斗表和对白不会被上一次选择改写。
+	for refusals in [4, 0, 3]:
+		var executed: bool = refusals == 4
+		var label := "南阳拒绝%d次 " % refusals
+		fresh()
+		state.detach_story_member(0xA8)
+		state.level = 45
+		state.experience = Progression.next_level_experience(44)
+		for member in state.party:
+			member.soldiers = 10000
+			member.maximum_soldiers = 10000
+		NativeSmokeDriver.validation_fixed_victory(app, 0x13)
+		settle(1, refusals)
+		reload_record()
+		check(state.flag(F.YUAN_SHU_EXECUTED) == executed and CampaignRuntime.pending_court(state) == 0x6A,
+				label + "读档保留处置结果和迁都")
+		enter(0x6A)
+		check(app.world_actors.get_actor(0x6A, 6).visible == (not executed), label + "南阳目击者")
+		var notice = db.dialogue(app.world_actors.deployed_dialogues[5])
+		var warning: String = app.format_rom_text(notice, GameDialogue.create_rom_dialogue_context(app, notice.id))
+		check(warning.contains("报仇" if executed else "投奔"), label + "南阳军情")
+		enter(0x12)
+		check(app.world_actors.deployed_dialogues[0] == (0x16B if executed else 0x16A), label + "村民传闻")
+		enter(0x69)
+		check(app.world_actors.deployed_dialogues[5] == (0x16D if executed else 0x16C), label + "渤海传闻")
+		for id in [0x48, 0x1A]:
+			var record = db.data.battles[id]
+			enter(0, record.x, record.y + 1)
+			GameBattle.start_fixed_battle(app, id)
+			for i in 300:
+				tick(false)
+				if app.battle_controller != null and app.battle_controller.reference_dialogue_id >= 0:
+					break
+			var controller = app.battle_controller
+			if controller == null:
+				check(false, label + "未进入战斗 %02X" % id)
+				return
+			if id == 0x48:
+				check(controller.presentation.speaker_id == 0x26 and controller.presentation.message.contains(
+						"报仇" if executed else "袁术"), label + "袁绍拦路")
+			else:
+				var ids: Array = app.battle.enemies.map(func(enemy): return enemy.id)
+				check(ids == ([0x26, 0x2F, 0x30, 0xC4] if executed else [0x26, 0x1B, 0x2F, 0x30, 0xC4]),
+						label + "冀州守军")
+				check(controller.reference_dialogue_id == (0x26D if executed else 0x26E)
+						and controller.presentation.speaker_id == (0x26 if executed else 0x1B), label + "冀州叫阵和头像")
+			finish_fights(label + "%02X" % id)
+			check(SiegeRules.is_owned(state, id), label + "据点结算 %02X" % id)
+		check(state.flag(F.story_bit(4)), label + "平定冀州")
+	print("YUAN SHU failures=", failures)
+
+
+func npc_reply(slot: int) -> CampaignContracts.CampaignAction:
+	var actor = app.world_actors.get_actor(state.place, slot)
+	var actions = app.world_actors.interaction(app.world_actors.definition(actor), state)
+	for action in actions:
+		if action.kind == K.SHOW_DIALOGUE:
+			return action
+	return null
+
+
+func test_story_followups() -> void:
+	fresh()
+	state.story_phase = 4
+	enter(0x0D)
+	check(npc_reply(2).id == 0x15C and npc_reply(3).id == 0x2A5, "营救前两位酒客都在求救")
+	state.set_flag(F.map_variant(0x0D), true)
+	enter(0x68)
+	talk(0)
+	reload_record()
+	enter(0x0D)
+	check(count_item(0x22) == 1 and npc_reply(2).id == 0x147 and npc_reply(3).id == 0x2A6,
+			"赵云妹妹交信后，酒客不再说她被抓")
+	fresh()
+	state.story_phase = 5
+	enter(0x63)
+	check(npc_reply(1).id == 0x305, "零陵初访保留出兵线索")
+	talk(1)
+	check(state.flag(0x639D98), "初访开启庞统伏兵")
+	fixed_win(0x4B)
+	reload_record()
+	enter(0x63)
+	check(state.has_character(0x9D) and str(npc_reply(1).text).contains("庞统大人已投"), "庞统加入后零陵村民改口")
+	talk(1)
+	check(not state.flag(0x639D98), "零陵回访不再触发庞统伏兵")
+
+
 func test_events() -> void:
 	fresh()
 	for id in [0, 1, 2, 3]:
@@ -425,6 +622,9 @@ func test_events() -> void:
 	app.queue_actions(app.campaign.resolve_callback(0xAC1F, state))
 	settle()
 	check(state.strategist_id == -1 and not state.owns_character(0xD6), "徐庶军师读信正常离队")
+	enter(0x69, 422, 244)
+	check(state.flag(F.story_bit(8)) and app.world_actors.get_actor(0x69, 6).x == 424
+			and app.navigation.can_enter(state, 423, 244), "旧档缺过桥标记时恢复通行并避开队伍")
 	fresh()
 	enter(0x14)
 	talk(0)
@@ -449,6 +649,9 @@ func test_events() -> void:
 	fixed_win(0x4B)
 	reload_record()
 	check(state.reserve.count(0x9D) == 1, "庞统满编入编成所并读档")
+	enter(0x63)
+	check(npc_reply(1).id < 0 and app.campaign.resolve_callback(0xAE81, state).is_empty(),
+			"没有初访标记的旧档也不能把编成所庞统写回伏兵")
 	fresh()
 	fill_party()
 	for row in [[0x17, 1, 0x99], [0x78, 6, 0xB9], [0x71, 9, 0x09], [0x6F, 11, 0x08],
@@ -487,15 +690,23 @@ func test_events() -> void:
 	press_a()
 	check(count_item(0x1A) == 0, "水镜先生从离队背包取介绍信")
 	fresh()
+	enter(0x7B)
+	check(npc_reply(1).id == 0x1E3, "招降前保留韩忠线索")
 	enter(0x04)
 	talk(3)
 	check(not state.flag(F.map_variant(1)), "缺韩忠不能开偏门")
 	state.recruit(0x38, db)
+	enter(0x7B)
+	check(str(npc_reply(1).text).contains("最前面"), "招降后提示韩忠带队")
+	enter(0x04)
 	state.formation.erase(0x38)
 	state.formation.push_front(0x38)
 	talk(3)
 	press_a()
 	check(state.flag(F.map_variant(1)), "韩忠带队可以开偏门")
+	reload_record()
+	enter(0x7B)
+	check(str(npc_reply(1).text).contains("已搭好"), "搭桥后不再提示招降韩忠")
 	fresh()
 	for id in [0x0D, 0x13, 0x1A, 0x1C, 0x27, 0x28, 0x29, 0x36, 0x42, 0x47, 0x4F]:
 		fixed_win(id)
@@ -621,17 +832,63 @@ func test_special() -> void:
 		member.helmet = 0x6B
 		member.shield = 0x136
 		member.accessory = accessories[i]
+	enter(0x1C)
+	check(not app.world_actors.get_actor(0x1C, 2).visible, "兵变前关索不提前泄露口诀")
 	GameBattle.start_fixed_battle(app, 0x3D)
 	finish_fights("司马懿兵变")
 	check(state.flag(F.story_bit(0x19)) and SiegeRules.is_owned(state, 0x3D) and not SiegeRules.is_owned(state, 0x4E), "兵变后放开反计战")
 	reload_record()
+	for action in CampaignRuntime.relocate_court_actions(0x57):
+		state.set_flag(action.id, action.value != 0)
+	enter(0x27, 0, 0, 0x57)
+	talk(0)
+	reload_record()
+	enter(0x1C)
+	check(state.flag(F.GUAN_SUO_INTRODUCED) and app.world_actors.get_actor(0x1C, 2).visible
+			and npc_reply(2).id == 0x2CF, "刘备引见后关索在长沙传授口诀")
+	talk(2)
 	GameBattle.start_fixed_battle(app, 0x4E)
 	finish_fights("司马懿反计失败")
 	check(not SiegeRules.is_owned(state, 0x4E) and state.flag(F.story_bit(0x19)), "失败回城可以再战")
+	enter(0x1C)
+	check(npc_reply(2).id == 0x2CF, "破计失败还能回去问关索")
 	GameBattle.start_fixed_battle(app, 0x4E)
 	finish_fights("司马懿反计成功", true)
 	check(SiegeRules.is_owned(state, 0x4E), "反计成功推进")
+	reload_record()
+	enter(0x1C)
+	check(str(npc_reply(2).text).contains("破了"), "破计后关索不再让玩家去破计")
+	test_dian_wei()
 	print("SPECIAL failures=", failures)
+
+
+func test_dian_wei() -> void:
+	# 汝南后典韦解除禁招，后面还有一场由他领军的守城战。
+	var general_state := func(id: int): return GameBattle.encounter_general_state(app, id)
+	var army := func(): return GameBattle.build_garrison(app, db.data.battles[0x43]).map(func(e): return e.id)
+	fixed_win(0x42)
+	check(app.campaign.can_trigger_battle(0x43, state) and EncounterRules.candidate_ids(db, 8, general_state).has(0x79)
+			and SurrenderRules.eligible(0x79, general_state.call(0x79)), "汝南后可在野外招降典韦")
+	check(army.call() == [0x79, 0x82, 0x7F, 4, 4], "未招降时典韦仍为守将")
+	var remaining := [0x82, 0x7F, 4, 4]
+	state.recruit(0x79, db)
+	reload_record()
+	check(state.has_character(0x79) and army.call() == remaining, "已入队的典韦不再守城")
+	state.store_member(0x79)
+	state.set_flag(0x637990, true)
+	reload_record()
+	check(state.is_in_reserve(0x79) and army.call() == remaining
+			and not EncounterRules.candidate_ids(db, 8, general_state).has(0x79), "旧档编成所典韦不再出现在敌方")
+	state.dismiss_reserve(state.reserve.find(0x79))
+	check(army.call().front() == 0x79, "遣散后典韦恢复敌方资格")
+	state.recruit(0x79, db)
+	state.store_member(0x79)
+	var stored := state.general_state(0x79, db.character(0x79))
+	GameBattle.start_fixed_battle(app, 0x43)
+	finish_fights("招降典韦后攻城")
+	check(SiegeRules.is_owned(state, 0x43) and state.is_in_reserve(0x79)
+			and state.general_state(0x79, db.character(0x79)) == stored, "攻城胜利保留编成所典韦的状态")
+
 
 func run() -> void:
 	app = load("res://game/main/main.tscn").instantiate()
@@ -644,8 +901,12 @@ func run() -> void:
 	audit_tables()
 	test_gifts()
 	test_search_and_departure()
+	test_luoyang_seal()
+	test_shui_jing_book()
 	test_materials()
 	test_full_story()
+	test_yuan_shu()
+	test_story_followups()
 	test_events()
 	test_battles()
 	test_special()

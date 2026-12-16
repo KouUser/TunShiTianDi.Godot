@@ -26,11 +26,13 @@ var source_record_window: bool = false
 var source_retain_page_rows: bool = false
 var source_page_continuations = null  # Array[bool] 或 null（HasSourcePageControls 判据）
 var source_trailing_pages: int = 0
+var _wrapped_breaks: Array[int] = []
 
 var source_held_confirmation: bool = false
 # Some original callers own their final D456 delay themselves.
 var source_final_held_confirmation: bool = false
 var source_confirmation_ticks: int = 0
+var page_hold := DialogueWaitRules.PageHold.new()
 var current: String = ""
 var revealed: int = 0
 var elapsed: float = 0.0
@@ -39,6 +41,11 @@ var has_source_page_controls: bool:
 	get: return source_page_continuations != null
 
 func set_source_page_continuations(continuations) -> void:
+	# 姓名和数值代入后产生的额外分页只换页，不继承原稿下一段的续行标记。
+	if continuations != null and not _wrapped_breaks.is_empty():
+		continuations = continuations.duplicate()
+		for index in _wrapped_breaks:
+			continuations.insert(index, false)
 	# The legacy constructor trims terminal form feeds. In a typed
 	# source stream they are real FC/FD waits, even with no following
 	# visible glyph, so restore those empty continuation parts.
@@ -138,7 +145,11 @@ func _init(text, speaker: int, completion_: Callable, formatter_: RomTextFormatt
 	for part in segments:
 		if formatter.database is RomDatabase and not formatter.database.revised_dialogues.is_empty():
 			# 头像右侧可用 1060，旁白可用 1320。按 42 号字在右侧留出翻页提示。
-			parts.append("\n".join(FieldTextLayout.wrap_chinese(part, 24 if portrait else 30)))
+			var lines := FieldTextLayout.wrap_chinese(part, 24 if portrait else 30)
+			for first in range(0, lines.size(), 3):
+				if first > 0:
+					_wrapped_breaks.append(parts.size() - 1)
+				parts.append("\n".join(lines.slice(first, first + 3)))
 		else:
 			parts.append("\n".join(formatter.wrap_text(part, 144)))
 	if parts.is_empty():
@@ -181,6 +192,7 @@ func continue_page() -> void:
 	if is_typing or completed:
 		return
 	if parts.size() != 0:
+		page_hold.elapsed = 0.0
 		var next: String = parts.pop_front()
 		var append: bool = source_page_continuations.pop_front() if source_page_continuations != null else source_retain_page_rows
 		if append:

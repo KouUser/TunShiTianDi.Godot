@@ -93,7 +93,7 @@ static func candidate_ids(database: RomDatabase, chapter: int, general_state = n
 ## rebel forces accompany generals. The seed replaces only the original
 ## frame-dependent random-byte stream.
 static func build_party(database: RomDatabase, chapter: int, terrain_behavior: int, seed_box: Array,
-		general_state = null, excluded_ids = null, neighbor_behaviors = null) -> Array:
+		general_state = null, excluded_ids = null, neighbor_behaviors = null, force_officer := false) -> Array:
 	if chapter < 1 or chapter > 8:
 		push_error("ArgumentOutOfRangeException: chapter")
 		return []
@@ -113,6 +113,11 @@ static func build_party(database: RomDatabase, chapter: int, terrain_behavior: i
 		mask = 1
 	var count: int = FORMATION_SIZES[next(seed_box, 16)]
 	var candidates: Array = candidate_ids(database, chapter, general_state, excluded_ids)
+	if force_officer:
+		# 无可用武将时略过这次遭遇，避免重复招将或提前拉出剧情守军。
+		if candidates.is_empty():
+			return []
+		mask = 0  # 只保证首位，随后恢复原有的副将抽选。
 	var units: Array = []
 	var started_troops: bool = false
 	for slot in range(count):

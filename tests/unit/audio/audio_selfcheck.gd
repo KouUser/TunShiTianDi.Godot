@@ -169,7 +169,7 @@ func _run() -> void:
 	_check(tactics_ok, "Tactics2 技能音 8 个 mp3 全存在")
 
 	# ---- GameAudio 状态机（headless：play() no-op 允许，断言状态量）----
-	audio.track(0x99) # 未知大 id（≥0x33）：忽略不崩
+	audio.track(0x99) # 未知曲号忽略
 	audio.track(0x1F) # <0x20：忽略
 	_check(audio.current_music == -1 and audio.music_start_count(0x22) == 0,
 		"Track(未知id)：越界一律忽略，无状态变化")
@@ -239,6 +239,25 @@ func _run() -> void:
 					"FC 版和新版均为 48 kHz " + path.get_file())
 			pairs += 1
 	_check(pairs == 34, "两套配乐各 34 段")
+	# 时空错乱的三首曲子在同一个文件里保留前奏和原曲的循环点。
+	for row in [[SoundRules.RIFT_PATROL_MUSIC, "03", 5.341875],
+			[SoundRules.RIFT_STORY_MUSIC, "05", 6.140416667],
+			[SoundRules.RIFT_DECISIVE_MUSIC, "06", 7.3385]]:
+		var track_id: int = row[0]
+		GameplaySettings.settings.fc_bgm = false
+		audio.track(track_id)
+		var rift := audio.looping.stream as AudioStreamOggVorbis
+		_check(rift != null and rift.resource_path.ends_with("/FC2/music_%s.ogg" % row[1])
+			and rift.packet_sequence.sampling_rate == 48000 and rift.loop
+			and absf(rift.loop_offset - row[2]) < 0.0001 and rift.get_length() > rift.loop_offset
+			and audio._intro_pending == -1, "二代原声和循环点 " + row[1])
+		GameplaySettings.settings.fc_bgm = true
+		audio.track(track_id)
+		_check(audio.music_start_count(track_id) == 1 and audio.looping.stream == rift,
+			"切换设置不重播二代战斗曲 " + row[1])
+	audio.track(0x20)
+	_check(audio.introduction.stream == fc_intro and audio.looping.stream == fc_loop,
+		"离开时空错乱恢复主线配乐")
 	# ---- Effect 折叠 + 计数 ----
 	audio.effect(0x07)
 	audio.effect(0x17) # 折叠 → 0x07

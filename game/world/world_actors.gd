@@ -116,6 +116,26 @@ func enter_scene(state, runtime) -> void:
 			actor.y = dest.y
 			actor.previous_x = dest.x
 			actor.previous_y = dest.y
+	ZuoCiTrial.deploy(self, state)
+	GuanYuHealing.deploy(self, state)
+	TimeRift.deploy(self, state)
+
+
+## 支线访客只存在于当次场景，沿用地图角色的碰撞、朝向和交谈判定。
+func add_stationary_guest(slot: int, sprite: int, cell: Vector2i) -> void:
+	var npc := RomData.RomNpc.new()
+	npc.place = place
+	npc.slot = slot
+	npc.general_id = sprite
+	npc.x = cell.x
+	npc.y = cell.y
+	npc.x_packed = 0x80
+	var actor: NpcMotionRules.NpcMotionState = NpcMotionRules.create(npc)
+	actor.direction = 2
+	actor.visible = true
+	actor.visibility_override = 1
+	definitions[slot] = npc
+	actors.append(actor)
 
 
 func definition(actor):
@@ -176,7 +196,7 @@ func _behavior_at(actor, x: int, y: int, scene: int, state, opened_chests: int) 
 
 
 func _occupied(actor, x: int, y: int, state) -> bool:
-	return occupied(actor, state, x, y)
+	return occupied(actor, state, x, y) or GuanYuHealing.can_find_bag(state, x, y)
 
 
 func get_actor(scene: int, slot: int):

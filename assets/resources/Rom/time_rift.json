@@ -1,0 +1,162 @@
+[
+	[
+		{
+			"agility": 115,
+			"id": 19,
+			"intelligence": 135,
+			"strength": 190
+		},
+		{
+			"agility": 100,
+			"id": 105,
+			"intelligence": 70,
+			"strength": 155
+		},
+		{
+			"agility": 70,
+			"id": 28,
+			"intelligence": 115,
+			"strength": 150
+		},
+		{
+			"agility": 80,
+			"id": 20,
+			"intelligence": 80,
+			"strength": 175
+		},
+		{
+			"agility": 85,
+			"id": 24,
+			"intelligence": 35,
+			"strength": 120
+		}
+	],
+	[
+		{
+			"agility": 80,
+			"id": 78,
+			"intelligence": 160,
+			"strength": 115
+		},
+		{
+			"agility": 100,
+			"id": 90,
+			"intelligence": 105,
+			"strength": 140
+		},
+		{
+			"agility": 105,
+			"id": 76,
+			"intelligence": 165,
+			"strength": 65
+		},
+		{
+			"agility": 130,
+			"id": 89,
+			"intelligence": 190,
+			"strength": 145
+		},
+		{
+			"agility": 90,
+			"id": 77,
+			"intelligence": 170,
+			"strength": 45
+		}
+	],
+	[
+		{
+			"agility": 155,
+			"id": 135,
+			"intelligence": 230,
+			"strength": 215
+		},
+		{
+			"agility": 140,
+			"id": 175,
+			"intelligence": 50,
+			"strength": 240
+		},
+		{
+			"agility": 135,
+			"id": 151,
+			"intelligence": 65,
+			"strength": 230
+		},
+		{
+			"agility": 125,
+			"id": 195,
+			"intelligence": 75,
+			"strength": 235
+		},
+		{
+			"agility": 85,
+			"id": 140,
+			"intelligence": 240,
+			"strength": 95
+		}
+	],
+	[
+		{
+			"agility": 175,
+			"id": 246,
+			"intelligence": 240,
+			"strength": 100
+		},
+		{
+			"agility": 155,
+			"id": 247,
+			"intelligence": 230,
+			"strength": 120
+		},
+		{
+			"agility": 105,
+			"id": 219,
+			"intelligence": 65,
+			"strength": 195
+		},
+		{
+			"agility": 95,
+			"id": 220,
+			"intelligence": 105,
+			"strength": 195
+		},
+		{
+			"agility": 0,
+			"id": 252,
+			"intelligence": 0,
+			"strength": 0
+		}
+	],
+	[
+		{
+			"agility": 210,
+			"id": 177,
+			"intelligence": 250,
+			"strength": 205
+		},
+		{
+			"agility": 120,
+			"id": 191,
+			"intelligence": 160,
+			"strength": 225
+		},
+		{
+			"agility": 115,
+			"id": 172,
+			"intelligence": 120,
+			"strength": 225
+		},
+		{
+			"agility": 115,
+			"id": 223,
+			"intelligence": 190,
+			"strength": 185
+		},
+		{
+			"agility": 135,
+			"id": 226,
+			"intelligence": 140,
+			"strength": 220
+		}
+	]
+]

@@ -8,7 +8,7 @@ const TITLE_CARD := preload("res://assets/resources/Opening/title_card.png")
 static var _logo: AtlasTexture
 
 
-static func record_directory(app):
+static func record_directory(app) -> RecordStore:
 	if app.record_store == null or app.record_backing != app.saves:
 		app.record_backing = app.saves
 		app.record_store = RecordStore.new(app.saves)
@@ -56,15 +56,14 @@ static func _present(app, panel: RecordPanel) -> void:
 
 
 static func show_original_records_main(app, selected: int = 0) -> void:
-	var directory = record_directory(app)
-	var occupied: int = directory.occupied_mask
-	var actions := RecordRules.main_actions(directory.valid_mask, occupied)
+	var listing := record_directory(app).list_slots()
+	var actions := RecordRules.main_actions(listing.valid_mask, listing.occupied_mask)
+	var free := listing.free_slots()
 	var panel := RecordPanel.new("", app.restart_title)
 	for action in actions:
 		match action:
 			Action.CREATE:
 				panel.entries.append(MenuEntry.new("新的游戏", func() -> void:
-					var free := RecordRules.ui_slots(RecordRules.ALL_SLOTS ^ occupied)
 					app.active_slot = 1 if free.is_empty() else free[0]
 					start_original_record_new_game(app)))
 			Action.START:
@@ -88,12 +87,14 @@ static func draw_original_records(app, target) -> void:
 	target.blit_ui_sprite(_logo, 0, Rect2i(8, 8, 240, 88), Color.WHITE)
 
 
-static func _slots(app, heading: String, preferred: int, choose: Callable, back: Callable) -> void:
+static func _slots(app, heading: String, preferred: int, choose: Callable, back: Callable,
+		listing: RecordStore.SlotList = null) -> void:
 	var panel := RecordPanel.new(heading, back)
-	var directory = record_directory(app)
+	if listing == null:
+		listing = record_directory(app).list_slots()
 	var latest := -1
-	for slot in range(1, RecordRules.UI_SLOT_COUNT + 1):
-		var info = directory.get_slot(slot)
+	for info in listing.slots:
+		var slot := info.slot
 		panel.slots.append(RecordPanel.snapshot(app.database, info))
 		if preferred <= 0 and info.can_start and info.saved_at > latest:
 			latest = info.saved_at
@@ -135,7 +136,7 @@ static func show_load(app, preferred: int = 0) -> void:
 	var from_title: bool = app.records_active
 	var back := func(): show_original_records_main(app, 1)
 	if not from_title:
-		back = func(): app.show_field_command_menu(GameMenus.FieldCommand.LOAD)
+		back = GameMenus.show_commands.bind(app, GameMenus.FieldCommand.LOAD)
 		if not _recover(app, back):
 			return
 	var choose := func(slot: int, kind: int) -> void:
@@ -159,9 +160,23 @@ static func open_save(app, back: Callable, completed: Callable) -> void:
 		_save_slots(app, app.active_slot, back, completed)
 
 
-static func _save_slots(app, preferred: int, back: Callable, completed: Callable) -> void:
+## 通关后只在玩家选定的档位写入。优先停在空槽，覆盖仍需确认。
+static func open_clear_save(app) -> void:
+	var retry := func() -> void: open_clear_save(app)
+	var back := func() -> void:
+		_dialog(app, "放弃保存通关记录，返回标题？", retry, "返回标题", app.restart_title)
+	if not _recover(app, back):
+		return
+	var listing := record_directory(app).list_slots()
+	var free := listing.free_slots()
+	var preferred: int = app.active_slot if free.is_empty() else free[0]
+	_save_slots(app, preferred, back, app.restart_title, true, listing)
+
+
+static func _save_slots(app, preferred: int, back: Callable, completed: Callable,
+		cleared := false, listing: RecordStore.SlotList = null) -> void:
 	var choose := func(slot: int, kind: int) -> void:
-		var retry := func(): _save_slots(app, slot, back, completed)
+		var retry := func(): _save_slots(app, slot, back, completed, cleared)
 		var save := func() -> void:
 			var result: Array = record_directory(app).try_save(app.state, slot, kind == Kind.STARTED)
 			if not result[0]:
@@ -171,12 +186,15 @@ static func _save_slots(app, preferred: int, back: Callable, completed: Callable
 			app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.RECORD_SAVED))
 			# 成功提示下方立即显示刚写入的快照，不能继续显示被覆盖的队伍。
 			app.menu.slots[slot - 1] = RecordPanel.snapshot(app.database, record_directory(app).get_slot(slot))
-			_dialog(app, "已保存到存档 %d。" % slot, completed)
+			var message := "已保存到存档 %d。" % slot
+			if cleared:
+				message = "通关记录已保存至存档 %d。\n读档后，去洛阳东北角找林克斯。" % slot
+			_dialog(app, message, completed)
 		if kind == Kind.STARTED:
 			_dialog(app, "是否覆盖存档 %d？" % slot, retry, "覆盖", save)
 		else:
 			save.call()
-	_slots(app, "保存进度", preferred, choose, back)
+	_slots(app, "保存通关记录" if cleared else "保存进度", preferred, choose, back, listing)
 
 
 static func _delete(app, preferred: int = 0) -> void:
@@ -203,7 +221,8 @@ static func _copy_source(app, preferred: int = 0) -> void:
 
 static func _copy_target(app, source: int) -> void:
 	var back := func(): _copy_source(app, source)
-	var free := RecordRules.ui_slots(RecordRules.ALL_SLOTS ^ record_directory(app).occupied_mask)
+	var listing := record_directory(app).list_slots()
+	var free := listing.free_slots()
 	if free.is_empty():
 		record_storage_error(app, "没有空位。", back)
 		return
@@ -216,7 +235,7 @@ static func _copy_target(app, source: int) -> void:
 			show_original_records_main(app)
 		else:
 			record_storage_error(app, result[1], back)
-	_slots(app, "复制到空位", free[0], choose, back)
+	_slots(app, "复制到空位", free[0], choose, back, listing)
 
 
 static func apply_original_record_paragraph_indent(app, id: int, text) -> String:

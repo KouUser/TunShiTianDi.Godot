@@ -35,6 +35,7 @@ class FakeApp extends Node:
 	var menu = null
 	var dialogue = null
 	var field_overview_menu = null
+	var field_command_cursor := 0
 	var repeat_at: float = 0.0
 	var return_to_world_calls: int = 0
 

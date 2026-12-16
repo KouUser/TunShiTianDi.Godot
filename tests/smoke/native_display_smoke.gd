@@ -52,6 +52,8 @@ func _initialize() -> void:
 		await process_frame
 
 	app.set_process(false)
+	_ok(app.records_active and app.menu is RecordPanel, "boot directly to main menu")
+	GameOpening.validation_restart_original_title(app, true)
 	app.title_clock.frame = 300
 	var output: String = _native_output()
 	DirAccess.make_dir_recursive_absolute(output)
@@ -176,7 +178,8 @@ func _verify_world(app: GameApplication, output: String) -> void:
 		var rect := GameDisplay.frame_rect(window.x, window.y)
 		var ui_scale := rect.size.y / PixelScreen.HEIGHT
 		var display: Sprite2D = world.get_node("Display")
-		var extent := Vector2(world.viewport.size) * display.global_scale
+		# Display 显示的是合成后的纹理，底图视口单独保留固定倍率。
+		var extent := display.texture.get_size() * display.global_scale
 		_ok(world.visible and is_equal_approx(world.scale.x, GameDisplay.art_scale(ui_scale))
 				and is_equal_approx(ui_scale, app.ui_scene.ratio)
 				and (display.global_position + extent / 2).is_equal_approx(Vector2(window) / 2)

@@ -4,6 +4,8 @@ extends SceneTree
 const T := 16
 const SOURCE := "res://assets/tilesets/scenery_cutouts.png"
 const Cutouts := preload("res://tools/scenery_cutouts.gd")
+const Signs := preload("res://tools/town_signs.gd")
+var sign_strip := Image.load_from_file(Signs.STRIP)
 var atlas: Image
 var errors := 0
 var patterns := {}
@@ -238,7 +240,48 @@ func _check_ruins(page: Dictionary, blocks: PackedByteArray) -> void:
 	var actual := Image.load_from_file(ProjectSettings.globalize_path("res://assets/maps/" + str(page.image)))
 	actual.convert(Image.FORMAT_RGBA8)
 	preload("res://tools/map_colors.gd").new().paint(image, 113, 6, ids)
+	# 两扇门只有东南这扇通往客栈。
+	image.blend_rect(sign_strip, Rect2i(Signs.Sign.INN * T, 0, T, T), Vector2i(20 * T, 24 * T + 1))
 	_expect(image.get_data() == actual.get_data(), "Luoyang map is stale")
+
+
+func _check_signs(catalog: Dictionary, blocks: PackedByteArray) -> void:
+	# 从实际前景图集读回字面，避免门牌在拆分屋顶、门楣时被裁掉。
+	var faces := {}
+	var counts := [0, 0, 0, 0, 0, 0]
+	for sign in Signs.Sign.size():
+		faces[sign_strip.get_region(Rect2i(sign * T, 1, T, 14)).get_data()] = sign
+	_expect(faces.size() == counts.size(), "distinct town signs")
+	for key in catalog:
+		var page: Dictionary = catalog[key][0]
+		var category := int(page.image[0])
+		if category not in [5, 6] or int(key) == PlaceMap.LOU_SANG_PLACE:
+			continue
+		var w := int(page.width)
+		var pattern: TileMapPattern = patterns[int(key)]
+		for i in int(page.height) * w:
+			if blocks[int(page.offset) + i] not in [0x35, 0x36, 0xc3]:
+				continue
+			var roof := Vector2i(i % w, i / w + TerrainPage.wall_margin(int(key), category) - 1)
+			var uv := pattern.get_cell_atlas_coords(roof) + Vector2i(0, HdField.STATIC_ROW)
+			var face := atlas.get_region(Rect2i(uv * T + Vector2i(0, 2), Vector2i(T, 14)))
+			var sign: int = faces.get(face.get_data(), -1)
+			if sign >= 0:
+				counts[sign] += 1
+	print("Town signs (inn, roster, record, grain, weapon, item): ", counts)
+	_expect(counts == [25, 9, 15, 16, 13, 23], "town sign coverage")
+	# 帐顶的牌子同时跨四格，右下角也应在前景里。
+	for place in [89, 120]:
+		var pattern: TileMapPattern = patterns[place]
+		var origin := Vector2i(8, 6) * T + Vector2i(2, 2)
+		for y in T:
+			for x in T:
+				var ink := sign_strip.get_pixel(Signs.Sign.INN * T + x, y)
+				if ink.a8 == 0:
+					continue
+				var p := origin + Vector2i(x, y)
+				var uv := pattern.get_cell_atlas_coords(p / T) + Vector2i(0, HdField.STATIC_ROW)
+				_expect(atlas.get_pixelv(uv * T + p % T) == ink, "camp inn sign %d at %s" % [place, p])
 
 
 func _check_blue_roofs(body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
@@ -375,6 +418,7 @@ func _initialize() -> void:
 	_check_torches(tiles, body, catalog, blocks)
 	_check_blue_roofs(body, catalog, blocks)
 	_check_town_parts(body, catalog, blocks)
+	_check_signs(catalog, blocks)
 	_check_halls(tiles, body, catalog, blocks)
 	_check_ruins(catalog["113"][0], blocks)
 	# 东屋屋檐有两格沿用树的碰撞编号，按实际前景归属检查。

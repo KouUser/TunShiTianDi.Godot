@@ -100,10 +100,12 @@ class OpeningDriver extends Node:
 			return
 		_require(app.database.translation_sha256 == TitleView.REFERENCE_SHA256,
 			"Selected source translation is loaded")
+		_require(app.records_active and app.menu is RecordPanel, "Boot displays the main menu immediately")
+		OpeningMod.validation_restart_original_title(app, true)
 		_require(OpeningMod.validation_original_title_active(app) \
 			and OpeningMod.validation_original_title_loops(app) == 0 \
 			and OpeningMod.validation_original_title_frame(app) <= 2,
-			"First cycle begins at fresh startup without API fast-forward")
+			"Title animation fixture starts at frame zero")
 		_require(app.has_method("render_frame") and app.title_scene is TitleScene and app.opening_scene is OpeningScene,
 			"Native render and present entry points are reachable")
 		var transitions_script: Variant = TransitionsMod
@@ -234,9 +236,9 @@ class OpeningDriver extends Node:
 				var text_width: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x * label.scale.x
 				var tolerance: float = label.scale.x + 0.01 if GameplaySettings.pixel_font() else 1.5
 				_require(absf(label.global_position.x * 2.0 + text_width - root_width) < tolerance,
-						"Title prompt and copyrights share the screen center", label.text)
+						"Copyrights share the screen center", label.text)
 				centered += 1
-		_require(centered == 3, "Title prompt and both copyright labels are visible together")
+		_require(centered == 2, "Only the two copyright labels remain")
 		stage = 3  # TitleReady
 		capturing_dialogue = true
 		pending_capture = "title-ready-display.png"
@@ -274,9 +276,8 @@ class OpeningDriver extends Node:
 		if fade_ticks < 41:
 			_render_normal()
 			return
-		_require(not _is_transition() and OpeningMod.validation_original_title_active(app) \
-			and OpeningMod.validation_original_title_frame(app) == 13,
-			"Original41tick fade returns to title13")
+		_require(not _is_transition() and app.records_active and app.menu is RecordPanel,
+			"Attract fade returns directly to the main menu")
 		_require(audio.current_music == 0x22, "Attract return fade retains original22 scheduling")
 		_sample_now("api-return-fade-complete")
 		app.begin_new_game()

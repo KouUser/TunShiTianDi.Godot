@@ -73,13 +73,21 @@ static func advance_accumulator(ac: int, ae: int) -> int:
 # RandomRules packs AC/AD/AE/AF low-to-high. A477 updates only
 # AC after ReceiveChoice succeeds; it does not invoke FA9D or a new
 # random generator. The caller owns every other original RNG tick.
-static func advance_response(packed_state: int) -> Array:
+static func advance_response(packed_state: int, imperial_seal := false) -> Array:
 	var value: int = packed_state & 0xFFFFFFFF
 	var ac := advance_accumulator(value & 255, (value >> 16) & 255)
 	var packed: int = (value & 0xFFFFFF00) | ac
 	if packed >= 0x80000000:
 		packed -= 0x100000000  # unchecked((int)(uint)) 的 int32 符号回绕
-	return [classify_demand(ac), packed]
+	var demand := classify_demand(ac)
+	# 原版 16 份中有 10 份索金或索马。将其中 12/25 改为无偿归顺，
+	# 总免费率从 3/16 提至 48.75%。不改变拒降和不可招降的判定。
+	if imperial_seal and demand in [SurrenderDemand.GOLD, SurrenderDemand.HORSE]:
+		var seed_box := [packed]
+		if EncounterRules.next(seed_box, 25) < 12:
+			demand = SurrenderDemand.FREE
+		packed = seed_box[0]
+	return [demand, packed]
 
 
 static func classify_demand(updated_ac: int) -> int:

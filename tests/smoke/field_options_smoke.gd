@@ -46,9 +46,14 @@ func settings() -> bool:
 	await press("fc_confirm")
 	if app.mode != ScreenMode.MENU or app.menu.title != "设置":
 		return false
-	for i in 5:
+	await press("move_down")
+	await press("move_down")
+	await press("fc_confirm")
+	if app.menu.title != "游戏辅助":
+		return false
+	for i in 3:
 		await press("move_down")
-	return app.menu.selection == 5
+	return app.menu.entries[app.menu.selection].caption == "兵粮不消耗"
 
 
 func _initialize() -> void:
@@ -71,39 +76,92 @@ func _initialize() -> void:
 		printerr("Settings menu inaccessible ", app.mode, " ", app.menu)
 		quit(1)
 		return
-	check(app.menu.entries[5].menu_label == "兵粮不消耗　关闭" and app.menu.entries[6].menu_label == "穿墙　关闭", "defaults off")
+	check(app.menu.entries[3].menu_label == "兵粮不消耗　关闭" and app.menu.entries[4].menu_label == "穿墙　关闭", "defaults off")
 	await press("fc_confirm")
-	check(app.menu.selection == 5 and GameplaySettings.no_food_consumption() and not GameplaySettings.walk_through_walls(), "food independent")
+	check(app.menu.selection == 3 and GameplaySettings.no_food_consumption() and not GameplaySettings.walk_through_walls(), "food independent")
 	await press("move_down")
 	await press("fc_confirm")
-	check(app.menu.selection == 6 and app.menu.entries[6].menu_label == "穿墙　开启", "wall toggle selected")
+	check(app.menu.selection == 4 and app.menu.entries[4].menu_label == "穿墙　开启", "wall toggle selected")
+	await press("fc_cancel")
+	check(app.menu.entries[app.menu.selection].menu_label == "常用设置", "旧配置默认返回首项")
+	await press("fc_confirm")
 	await press("move_down")
-	check(app.menu.entries[7].menu_label == "像素字体　开启", "old settings default to pixels")
-	await press("fc_confirm")
-	GameplaySettings.settings = null
-	check(not GameplaySettings.pixel_font() and app.menu.selection == 7, "serif option persisted")
-	await press("fc_confirm")
-	check(app.menu.entries[7].menu_label == "像素字体　开启", "pixel font restored")
 	await press("move_down")
 	var track := app.audio_player.current_music
 	var original := app.audio_player.looping_clip
-	check(app.menu.entries[8].menu_label == "背景音乐　FC版" and "/FC/" in original.resource_path, "FC by default")
+	check(app.menu.entries[2].menu_label == "背景音乐　FC版" and "/FC/" in original.resource_path, "FC by default")
 	await press("fc_confirm")
 	GameplaySettings.settings = null
 	var arranged := app.audio_player.looping_clip
-	check(not GameplaySettings.fc_bgm() and app.menu.selection == 8 and app.menu.entries[8].menu_label == "背景音乐　新版", "arranged music persisted")
+	check(not GameplaySettings.fc_bgm() and app.menu.selection == 2 and app.menu.entries[2].menu_label == "背景音乐　新版", "arranged music persisted")
 	check(app.audio_player.current_music == track and arranged != original and "/FC/" not in arranged.resource_path, "same track, new arrangement")
 	await press("fc_confirm")
 	GameplaySettings.settings = null
 	check(GameplaySettings.fc_bgm() and app.audio_player.looping_clip == original, "FC music restored")
+	await press("move_down")
+	check(app.menu.entries[app.menu.selection].menu_label == "按键记忆　关闭", "按键记忆默认关闭")
+	await press("move_right")
+	GameplaySettings.settings = null
+	check(GameplaySettings.input_memory() and app.menu.entries[app.menu.selection].menu_label == "按键记忆　开启", "开启并从磁盘重读")
+	await press("fc_cancel")
+	await press("move_down")
+	await press("fc_confirm")
+	check(app.menu.entries[0].menu_label == "像素字体　开启", "old settings default to pixels")
+	await press("fc_confirm")
+	GameplaySettings.settings = null
+	check(not GameplaySettings.pixel_font() and app.menu.selection == 0, "serif option persisted")
+	await press("fc_confirm")
+	check(app.menu.entries[0].menu_label == "像素字体　开启", "pixel font restored")
+	var crt_row: int = app.menu.entries.find_custom(func(entry):
+		return entry is FieldSettings.Option and entry.caption == "CRT滤镜")
+	check(crt_row >= 0 and not GameplaySettings.crt_filter() and not app.crt_layer.visible, "CRT off by default")
+	for i in range(app.menu.selection, crt_row):
+		await press("move_down")
+	check(app.menu.selection == crt_row, "CRT menu reachable")
+	await press("fc_confirm")
+	GameplaySettings.settings = null
+	check(GameplaySettings.crt_filter() and app.crt_layer.visible, "CRT enabled and persisted")
+	await press("fc_confirm")
+	GameplaySettings.settings = null
+	check(not GameplaySettings.crt_filter() and not app.crt_layer.visible, "CRT disabled and persisted")
+	await press("move_down")
+	check(app.menu.entries[app.menu.selection].menu_label == "HD-2D透视　开启", "HD-2D on by default")
+	var field := app.world_scene.hd_field
+	await press("move_left")
+	GameplaySettings.settings = null
+	check(not GameplaySettings.hd2d_perspective(), "flat perspective persisted")
 	if DisplayServer.get_name() != "headless":
+		check(field != null and field == app.world_scene.hd_field and field.projection.lens == HdProjection.FLAT,
+				"flat view keeps lighting and actors")
+	await press("move_right")
+	GameplaySettings.settings = null
+	check(GameplaySettings.hd2d_perspective() and not GameplaySettings.crt_filter(), "HD-2D restored independently")
+	if DisplayServer.get_name() != "headless":
+		check(field == app.world_scene.hd_field, "view changes reuse the same scene")
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://field_options.png")
 	GameplaySettings.settings = null
 	check(GameplaySettings.no_food_consumption() and GameplaySettings.walk_through_walls(), "disk reload")
 	check(GameplaySettings.pixel_font(), "pixel font persisted")
 	await press("fc_cancel")
+	check(app.menu.entries[app.menu.selection].menu_label == "画面设置", "开启时返回原设置分组")
 	await press("fc_cancel")
+	check(app.menu.selection == GameMenus.FieldCommand.SETTINGS, "开启时返回设置指令")
+	await press("fc_cancel")
+	await press("fc_cancel")
+	check(app.menu.selection == GameMenus.FieldCommand.SETTINGS, "行军菜单重开后保留选择")
+	await press("fc_confirm")
+	await press("fc_confirm")
+	for i in 3:
+		await press("move_down")
+	await press("move_left")
+	GameplaySettings.settings = null
+	check(not GameplaySettings.input_memory(), "关闭后从磁盘重读")
+	await press("fc_cancel")
+	await press("fc_cancel")
+	check(app.menu.selection == GameMenus.FieldCommand.GENERALS, "立即恢复部将指令")
+	await press("fc_cancel")
+	check(app.mode == ScreenMode.WORLD, "settings closed")
 	await press("move_up")
 	await press("move_up")
 	check(state.y == 467 and not app.moving, "walk through room divider")
@@ -146,6 +204,8 @@ func _initialize() -> void:
 	await press("fc_confirm")
 	await press("fc_cancel")
 	await press("fc_cancel")
+	await press("fc_cancel")
+	check(app.mode == ScreenMode.WORLD, "settings closed")
 	GameplaySettings.settings = null
 	check(not GameplaySettings.no_food_consumption() and not GameplaySettings.walk_through_walls(), "off persisted")
 	state.food = 12

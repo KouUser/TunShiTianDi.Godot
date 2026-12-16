@@ -1,13 +1,6 @@
 extends RefCounted
 class_name NativeSmokeDriver
 
-## 只在当前测试进程模拟拔出手柄，保证接着实体手柄的电脑也能测触屏。
-static func simulate_touch_only() -> void:
-	if GameDisplay.touch_enabled:
-		for device in Input.get_connected_joypads():
-			Input.joy_connection_changed.emit(device, false)
-
-
 const M_LUO_GATE := "res://game/story/game_luo_gate.gd"
 const M_MENUS := "res://game/ui/game_menus.gd"
 const M_TRANSITIONS := "res://game/rendering/game_transitions.gd"
@@ -190,6 +183,7 @@ static func validation_use_fixture_state(app, fixture) -> bool:
 		push_error("InvalidOperationException: Fixture replacement requires a settled field.")
 		return false
 	_reset_confirm(app)
+	app.cancel_records()
 	_rt(M_SPECIAL_BATTLES_VSD, "cancel_special_battle", [app])
 	_rt(M_ENDING_VSD, "cancel_ending", [app])
 	var saved_trail = fixture.world_trail
@@ -337,7 +331,8 @@ static func sample_validation_source_confirm_buttons(app, held: int) -> int:
 
 
 static func validation_confirm(app) -> void:                              # L768-817
-	if app.level_up_sequence != null:
+	# 升级序列只处理级间确认。报告内部的翻页仍由下方的战报或野外对话处理。
+	if app.level_up_sequence != null and not app.level_up_message:
 		# This directed API supplies AB; normal Update owns printing
 		# and the ten D456 frames, including field-level continuations.
 		var held: int = app.held_dialogue_buttons
@@ -521,20 +516,36 @@ static func validation_capture_world_buffer(app: GameApplication, path: String) 
 	return image.save_png(path) == OK
 
 
+# 世界快照取自最终合成前的视口。开启 CRT 时按窗口采样坐标计算预期颜色，
+# 保留原来的逐通道容差，避免把扫描线的明暗变化当成场景错位。
+static func _crt_sample(color: Color, pixel: Vector2i, size: Vector2i) -> Color:
+	var scale := float(size.y) / GameDisplay.LOGICAL_HEIGHT
+	var pitch := maxf(2.0, floorf(scale + 0.5))
+	var strength := smoothstep(1.0, 3.0, scale)
+	var gap := 0.5 + 0.5 * cos(TAU * pixel.y / pitch)
+	var scan := 1.0 + 0.19 * (0.25 - gap * gap)
+	var d := (Vector2(pixel) + Vector2(0.5, 0.5)) * 2.0 / Vector2(size) - Vector2.ONE
+	var edge := 1.0 - 0.035 * (d * d).length_squared()
+	for c in 3:
+		var grille := 1.0 + 0.035 * (float(c == pixel.x % 3) - 1.0 / 3.0)
+		color[c] = minf(1.0, color[c] * lerpf(1.0, scan * grille * edge, strength))
+	return color
+
+
 ## captureWidth/Height=回读图尺寸；captureTopLeftOrigin=true 时 Godot 顶左原点
 static func validation_captured_scene_match(app, captured_pixels: Array,
-		capture_width: int, capture_height: int, capture_top_left_origin: bool = false) -> float:
+		capture_width: int, capture_height: int, capture_top_left_origin: bool, reference: Image) -> float:
 	var surface: Viewport = app.get_viewport()
 	if captured_pixels.is_empty() or surface == null \
 			or capture_width != surface.get_texture().get_size().x \
 			or capture_height != surface.get_texture().get_size().y \
 			or app.mode != ScreenMode.WORLD:
 		return 0.0
-	var reference := world_canvas_image(app)
-	if reference == null:
+	if reference == null or reference.is_empty():
 		return 0.0
-	var padding: int = (app.world_scene.canvas_width() - 256) >> 1
-	var detail := reference.get_height() / 240.0
+	# 快照在游戏窗口中心对齐，宽屏画布的两侧可能比窗口多出少量像素。
+	var offset := (reference.get_size() - Vector2i(capture_width, capture_height)) / 2
+	var bounds := Rect2i(Vector2i.ZERO, reference.get_size())
 	var scale: float = app.world_scene.scale.x
 	var origin := Vector2(capture_width, capture_height) * 0.5 - Vector2(128, 120) * scale
 	var matched: int = 0
@@ -549,7 +560,12 @@ static func validation_captured_scene_match(app, captured_pixels: Array,
 					0, capture_height - 1)
 			var src_y: int = py if capture_top_left_origin else capture_height - 1 - py
 			var actual: Color = captured_pixels[src_y * capture_width + px]
-			var expected := reference.get_pixel(floori((padding + x + 0.5) * detail), floori((y + 0.5) * detail))
+			var sample := Vector2i(px, py) + offset
+			if not bounds.has_point(sample):
+				return 0.0
+			var expected := reference.get_pixelv(sample)
+			if GameplaySettings.crt_filter():
+				expected = _crt_sample(expected, Vector2i(px, py), Vector2i(capture_width, capture_height))
 			if absi(actual.r8 - expected.r8) <= 4 and absi(actual.g8 - expected.g8) <= 4 \
 					and absi(actual.b8 - expected.b8) <= 4:
 				matched += 1

@@ -44,6 +44,7 @@ const SILVER_KEY_PRICE: int = 4000
 
 const COURT_PLACES: Array = [0x7E, 0x6F, 0x6A, 0x66, 0x64, 0x5D, 0x57, 0x51]
 const GUARD_MOVED_FLAG: int = 0xA709
+const SHUI_JING_HOME := 0x0E
 
 var song_recruit_second: int = 0
 var db = null
@@ -164,8 +165,77 @@ func get_deployed_npc_interaction(npc, context, text_id: int, one_time_line: boo
 	# A later retreat can discard a callback without undoing this talk.
 	if one_time_line:
 		result.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.npc_spoken(npc.place, npc.slot), 1))
+	# 赵云所在酒馆的密室没有门。只有里面的酒客触发彩蛋，其余 000 仍是“那里没人”。
+	if npc.place == 0x0D and npc.slot == 1 and GameplaySettings.walk_through_walls():
+		if context.flag(CampaignFlags.TAVERN_FAN_RECEIVED):
+			result.append(CampaignAction.new(CampaignActionKind.SHOW_DIALOGUE, -1, 0,
+					"扇子都给你了，你倒是教教我怎么出去啊！"))
+		else:
+			result.append(act(CampaignActionKind.GIVE_ITEM, OfficerLoot.WHITE_FEATHER_FAN))
+			result.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.TAVERN_FAN_RECEIVED, 1))
+			result.append(CampaignAction.new(CampaignActionKind.SHOW_DIALOGUE, -1, 0,
+					"哎呀！你、你是从墙里钻进来的？！\n如今科技都这么发达了，连墙都能穿了？\f这把白羽扇送你，教教我怎么出去吧！\n获得了白羽扇！"))
+		return result
+	var followup := followup_text(text_id, context)
+	if not followup.is_empty():
+		var line := CampaignAction.new(CampaignActionKind.SHOW_DIALOGUE, -1, 0, followup)
+		if npc.general_id == 0xA4:
+			line.dialogue_speaker_id = npc.general_id
+		result.append(line)
+		return result
+	if npc.place == SHUI_JING_HOME and CampaignKeyEventsScript.owns_officer(context, 0xD5) \
+			and CampaignKeyEventsScript.owns_officer(context, 0x9D):
+		if npc.slot == 0:
+			result.append_array(shui_jing_gift(context, npc.general_id))
+			return result
+		if npc.slot == 1 and text_id == 0x14C:
+			# 错过介绍信的队伍也能回访，沿用书童让路的原事件。
+			result.append(CampaignAction.new(CampaignActionKind.SHOW_DIALOGUE, -1, 0, "先生早有吩咐，若将军来访，请入内一叙。"))
+			result.append_array(resolve_callback(GUARD_MOVED_FLAG, context))
+			return result
 	result.append(act(CampaignActionKind.SHOW_DIALOGUE, text_id))
 	return result
+
+
+## 同一场景中进度也会改变。交谈时再查一次，避免重复触发原对白的让路或伏兵回调。
+static func followup_text(text_id: int, context) -> String:
+	match text_id:
+		0x163:
+			if bit(context, 8):
+				return "桥头的姑娘让开了，现在可以过河了。"
+		0x16E, 0x16F:
+			if bit(context, 8):
+				return "将军，桥上请慢走。"
+		0x1E3:
+			if context.flag(CampaignFlags.map_variant(1)):
+				return "山里的桥已搭好了，过了桥便是密道。"
+			if CampaignKeyEventsScript.owns_officer(context, 0x38):
+				return "让韩忠走在队伍最前面，他能叫对岸的守军搭桥。"
+		0x2CF:
+			if territory(context, 0x4E):
+				return "将军果然破了司马懿的落雷计！"
+		0x305:
+			if CampaignKeyEventsScript.owns_officer(context, 0x9D):
+				return "听说庞统大人已投到将军麾下了！"
+			if territory(context, 0x4B):
+				return "原来是场误会，庞统大人已经收兵了。"
+	return ""
+
+
+func shui_jing_gift(context, speaker: int) -> Array:
+	var line := CampaignAction.new(CampaignActionKind.SHOW_DIALOGUE, -1)
+	line.dialogue_speaker_id = speaker
+	var actions := [line]
+	if context.flag(CampaignFlags.DUNJIA_FOUND):
+		line.text = "兵书虽好，亦须知人善任。望将军善用二贤。"
+	elif context.flag(CampaignFlags.DUNJIA_CLUE):
+		line.text = "那卷书就藏在东墙青瓮左边的地上。\n将军到那里仔细找找吧。"
+	else:
+		line.text = "昔日老夫曾言，伏龙、凤雏，得一可安天下。\n如今二人皆归将军麾下，实乃天意。\n老夫有一卷奇书，藏在东墙青瓮左边，赠予将军。"
+		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.DUNJIA_CLUE, 1))
+	# 第一次拜访就带齐二贤时，仍由原回调收走介绍信。
+	actions.append_array(resolve_callback(0xA71E, context))
+	return actions
 
 
 func get_kong_ming_standing_interaction(npc, context) -> Array:
@@ -368,7 +438,7 @@ func resolve_callback(cpu_address: int, context) -> Array:
 		# A6D6 is an answer, not9CE9's officer recruitment.
 		return prompt(CampaignKeyEventsScript.ANSWER_A6D6_YES, CampaignKeyEventsScript.ANSWER_A6D6_NO)
 	elif cpu_address == 0xAE81:
-		if context.flag(CampaignFlags.story_bit(0x0A)):
+		if bit(context, 0x0A) or territory(context, 0x4B) or CampaignKeyEventsScript.owns_officer(context, 0x9D):
 			return empty()
 		return [
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(0x0A), 1),
@@ -838,6 +908,8 @@ func try_scene_npc_visibility(npc, context) -> Array:
 		0x1C:
 			if slot <= 1:
 				return [true, bit(context, 0x12)]  # AD82
+			if slot == 2:
+				return [true, context.flag(CampaignFlags.GUAN_SUO_INTRODUCED)]
 		0x1D:  # AB8A runs once for the complete castle deployment.
 			if slot == 6:
 				return [true, false]
@@ -911,8 +983,7 @@ func try_scene_npc_visibility(npc, context) -> Array:
 				return [true, not bit(context, 0x0B)]  # A8AF
 		0x6A:
 			if slot == 6:
-				# A735 checks raw631B, not the90 availability alias.
-				return [true, scene_general_state(context, 0x1B, db.character(0x1B)) != 0]
+				return [true, not context.flag(CampaignFlags.YUAN_SHU_EXECUTED)]
 		0x6E:
 			if slot == 7:
 				return [true, context.flag(CampaignFlags.place_changed(0x6E))]  # A69C
@@ -940,20 +1011,24 @@ func try_scene_npc_visibility(npc, context) -> Array:
 
 func adjust_scene_npc_text(npc, context, text: int) -> int:
 	# A86D increments the deployed low text byte only for raw631B=00.
-	if npc.place == 0x12 and npc.slot == 0 and scene_general_state(context, 0x1B, db.character(0x1B)) == 0:
+	if npc.place == 0x12 and npc.slot == 0 and context.flag(CampaignFlags.YUAN_SHU_EXECUTED):
 		text = (text & 0x300) | ((text + 1) & 255)
 	# ABCC is the whole-scene64 prefix; ABF2 writes only05E7.
 	if npc.place == 0x64 and npc.slot == 4 and bit(context, 0x12) and bit(context, 0x13) and bit(context, 0x14):
 		text = (text & 0x300) | 0xCA
 	if npc.place == 0x69:
-		if npc.slot == 5 and scene_general_state(context, 0x1B, db.character(0x1B)) == 0:
+		if npc.slot == 5 and context.flag(CampaignFlags.YUAN_SHU_EXECUTED):
 			text = (text & 0x300) | ((text + 1) & 255)
 		if npc.slot == 6 and CampaignKeyEventsScript.owns_officer(context, 0xD6):
 			text = (text & 0x300) | ((text + 1) & 255)
 	if npc.place == 0x73 and npc.slot == 0 and bit(context, 0x0C):
 		text = (text & 0x300) | 0xEE
-	if npc.place == 0x0D and npc.slot == 2 and story_phase(context) >= 4:
-		text = (text & 0x300) | 0x5C
+	if npc.place == 0x0D and (npc.slot == 2 or npc.slot == 3):
+		# 两个酒客共用获救进度。交信后一个恢复闲聊，另一个报平安。
+		if bit(context, 0x0B) or CampaignKeyEventsScript.owns_officer(context, 0xD7):
+			return npc.text1 if npc.slot == 2 else npc.text2
+		if npc.slot == 2 and story_phase(context) >= 4:
+			return npc.text2
 	if npc.place == 0x65 and bit(context, 0x13) and bit(context, 0x14):
 		if npc.slot == 1:
 			text = (text & 0x300) | 0x96
@@ -968,6 +1043,9 @@ func adjust_scene_npc_text(npc, context, text: int) -> int:
 func on_scene_entered(place: int, context) -> Array:
 	prepare_luo_gate_deployment(place, context)
 	var actions: Array = []
+	# 旧档若已读信送走徐庶，不能再要求他回渤海开路。出城落点也读取此标记。
+	if place == BohaiBridgeRules.PLACE and bit(context, 0x11) and not bit(context, 8):
+		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(8), 1))
 	if place == 0x20 and story_phase(context) == 1:
 		actions.append(act(CampaignActionKind.SET_FLAG, SiegeRulesScript.ownership_flag(6), 1))
 		actions.append(act(CampaignActionKind.SET_FLAG, 0x672004, 0))
@@ -982,6 +1060,11 @@ func on_scene_entered(place: int, context) -> Array:
 ## Source condition-prefix writes applied once to the loaded actors.
 func apply_npc_deployment_changes(actors, context) -> void:
 	for actor in actors:
+		if actor.place == BohaiBridgeRules.PLACE and actor.slot == BohaiBridgeRules.ACTOR_SLOT and bit(context, 8):
+			# 读档和重进城不重播让路动画，按原规则避开队伍，绘制和碰撞一起移到桥侧。
+			var tail_x: int = context.world_trail[2].x if context.world_trail.size() == 3 else context.x
+			actor.x += BohaiBridgeRules.horizontal_delta(actor.x & 15, context.x & 15, tail_x & 15)
+			actor.previous_x = actor.x
 		# ABFC-AC09 frees the five guards only after story0E and a
 		# real redeployment. Do not turn a pre-night blockade into AI.
 		if actor.place == 0x64 and actor.slot >= 1 and actor.slot <= 5 and bit(context, 0x0E):

@@ -12,6 +12,7 @@ var _key := ""
 var _actor_id := -1
 var _pose: AtlasTexture
 var casts_ground_shadow := true
+var field_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -40,10 +41,10 @@ func set_actor(entry, direction: int, gait: int, mirror: Variant, bed := false,
 		sprite_frames = _sheets[pose_key]
 		_key = sheet
 		_actor_id = entry.id
-	set_pose(2 if bed else direction, 0 if bed else gait, false if bed else mirror)
 	# 顺时针转九十度并上下翻转，保持原来的对角线转置姿势。
 	rotation = PI * 0.5 if bed else 0.0
 	flip_v = bed
+	set_pose(2 if bed else direction, 0 if bed else gait, false if bed else mirror)
 	# 卧床人物不在床前的地面上画站立脚影。
 	casts_ground_shadow = not bed
 
@@ -78,7 +79,7 @@ static func outline_material() -> ShaderMaterial:
 # 行走帧直接选图集区域。卧床帧需保留被面处的透明留白和旋转中心。
 func _show_frame(pose: AtlasTexture) -> void:
 	# 停在原地切换描边时，图集帧不会改变。
-	var ink := outline_material()
+	var ink := field_material if field_material != null else outline_material()
 	if _pose == pose and material == ink:
 		return
 	material = ink
@@ -90,7 +91,11 @@ func _show_frame(pose: AtlasTexture) -> void:
 	else:
 		texture = pose
 	if ink != null:
-		set_instance_shader_parameter(&"quad_center", offset + pose.region.size * 0.5)
+		# 卧床帧只画上半身。翻转后透明留白移到上方，描边中心也要跟着移动。
+		var center := offset + pose.region.size * 0.5
+		if flip_v:
+			center.y += pose.margin.size.y
+		set_instance_shader_parameter(&"quad_center", center)
 
 
 func current_texture() -> Texture2D:

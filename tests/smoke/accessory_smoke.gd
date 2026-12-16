@@ -2,6 +2,7 @@ extends SceneTree
 
 const PER_MILLE := BattleOfficerLoot.PARTS_PER_MILLE
 const PER_POINT := BattleOfficerLoot.PARTS_PER_POINT
+const SEAL_RANGE := BattleOfficerLoot.SEAL_RANGE
 
 class StrikeRolls extends BattleEngine:
 	var rolls := []
@@ -45,7 +46,7 @@ class Rolls:
 	func next(limit: int) -> int:
 		if limit <= 5: # 选择持有者或装备部位
 			return slot_roll % limit
-		if limit != roll_range and roll_range in [256, 1280]:
+		if limit != roll_range and roll_range in [256, SEAL_RANGE]:
 			accessory_range = limit
 			return accessory_roll
 		assert(limit == roll_range)
@@ -126,6 +127,8 @@ func check_chapter_balance(db) -> void:
 		for chapter in range(1, 9):
 			var rate := BattleOfficerLoot.accessory_rate(chapter, item)
 			check(rate >= previous and rate <= BattleOfficerLoot.ACCESSORY_RATES[item], "饰品随章节恢复 " + db.item(item).name)
+			var sealed := BattleOfficerLoot.accessory_rate(chapter, item, true)
+			check(sealed == (mini(1000, rate + 200) if rate > 0 else 0), "佩印后饰品千分率 " + db.item(item).name)
 			previous = rate
 	check(BattleOfficerLoot.accessory_rate(1, OfficerLoot.QINGLING_BOOK) == 5
 			and BattleOfficerLoot.accessory_rate(2, OfficerLoot.FAQIU_SEAL) == 40
@@ -170,6 +173,49 @@ func check_repeatable_drops(db) -> void:
 	check(BattleOfficerLoot.roll_rewards(rolls) == [[liu.weapon, liu], [jin.accessory, jin]], "不同武将各掉一件")
 	check(rolls.accessory_range == (256 - 16 - 10) * PER_POINT, "金旋分到 16 点防具、10 点宵练剑，剩余判定虎符")
 	print("Repeatable single drops=", repeatable)
+
+func check_han_xuan(db, setup) -> void:
+	var rolls := Rolls.new()
+	rolls.chapter = 5
+	rolls.is_fixed_battle = true
+	rolls.fixed_battle_id = 0x1F
+	rolls.enemies = GameBattle.build_garrison(setup, db.data.battles[0x1F])
+	var han = rolls.enemies.filter(func(unit): return unit.id == 0x40)[0]
+	check(han.weapon == 0x302 and han.accessory == OfficerLoot.TIGER_TALLY, "韩玄仍装备胜邪剑和虎符")
+	for unit in rolls.enemies:
+		unit.soldiers = 0
+	var ally = BattleLoadout.from_party(db, setup.state, setup.state.party[0])
+	ally.accessory = OfficerLoot.FAQIU_SEAL
+	rolls.allies = [ally]
+	rolls.roll_range = SEAL_RANGE
+	rolls.accessory_roll = 999
+	for outcome in [BattleTypes.BattleOutcome.ONGOING, BattleTypes.BattleOutcome.ESCAPED, BattleTypes.BattleOutcome.DEFEAT]:
+		rolls.outcome = outcome
+		check(BattleOfficerLoot.roll_rewards(rolls).is_empty(), "韩玄战未胜不发虎符")
+	rolls.outcome = BattleTypes.BattleOutcome.VICTORY
+	check(BattleOfficerLoot.roll_rewards(rolls) == [[OfficerLoot.TIGER_TALLY, han]], "佩发丘印仍只得一枚虎符")
+	han.has_fled = true
+	check(BattleOfficerLoot.roll_rewards(rolls).is_empty(), "韩玄逃走不发虎符")
+
+	rolls.is_fixed_battle = false
+	rolls.allies = []
+	rolls.roll_range = 256
+	han = BattleLoadout.from_character(db, 0x40, 1, true)
+	han.soldiers = 0
+	rolls.enemies = [han]
+	check(loot_counts(rolls).get(0x302) == 10, "野战韩玄仍按 10/256 掉胜邪剑")
+	rolls.value = 255
+	rolls.accessory_roll = 30 * PER_MILLE - 1
+	check(BattleOfficerLoot.roll_rewards(rolls) == [[OfficerLoot.TIGER_TALLY, han]], "野战韩玄虎符 3%")
+	rolls.accessory_roll += 1
+	check(BattleOfficerLoot.roll_rewards(rolls).is_empty(), "野战韩玄虎符上界")
+	rolls.allies = [ally]
+	rolls.roll_range = SEAL_RANGE
+	rolls.value = SEAL_RANGE - 1
+	rolls.accessory_roll = 230 * PER_MILLE - 1
+	check(BattleOfficerLoot.roll_rewards(rolls) == [[OfficerLoot.TIGER_TALLY, han]], "佩印野战虎符 3% → 23%")
+	rolls.accessory_roll += 1
+	check(BattleOfficerLoot.roll_rewards(rolls).is_empty(), "佩印野战虎符上界")
 
 func check_yan_liang(db, setup) -> void:
 	var spear := OfficerLoot.CRITICAL_SPEAR
@@ -229,13 +275,14 @@ func check_yan_liang(db, setup) -> void:
 		if boosted:
 			defender.accessory = OfficerLoot.FAQIU_SEAL
 			rolls.allies = [defender]
-		rolls.roll_range = 1280 if boosted else 256
+		rolls.roll_range = SEAL_RANGE if boosted else 256
 		var counts := loot_counts(rolls)
-		check(counts.get(spear) == (96 if boosted else 16) and not counts.has(tally), "会心枪 6.25%，佩印 7.5%")
+		check(counts.get(spear) == (8400 if boosted else 16) and not counts.has(tally), "会心枪 6.25%，佩印 26.25%")
 		rolls.value = rolls.roll_range - 1
-		rolls.accessory_roll = (60 if boosted else 10) * PER_MILLE - 1
-		check(BattleOfficerLoot.roll_rewards(rolls) == [[tally, yan]] and rolls.accessory_range == (992 if boosted else 208) * PER_POINT,
-				"贲虎符实际掉率 1%，佩印 1.2%")
+		rolls.accessory_roll = (210 if boosted else 10) * PER_MILLE - 1
+		var available := 4125 * PER_MILLE / 10 if boosted else 208 * PER_POINT
+		check(BattleOfficerLoot.roll_rewards(rolls) == [[tally, yan]] and rolls.accessory_range == available,
+				"贲虎符实际掉率 1%，佩印 21%")
 		rolls.accessory_roll += 1
 		check(BattleOfficerLoot.roll_rewards(rolls).is_empty(), "贲虎符概率上界")
 	var guards := GameBattle.build_garrison(setup, db.data.battles[0x15])
@@ -258,7 +305,8 @@ func check_faqiu_seal(db, setup) -> void:
 	var guards := GameBattle.build_garrison(setup, db.data.battles[0x0D])
 	var jia = guards[2]
 	check(jia.id == 0x1A and jia.accessory == seal and EncounterRules.candidate_ids(db, 2).has(jia.id), "贾诩守关和野战")
-	check(db.item(seal).name == "发丘印" and ItemDetails.gear_power(db.item(seal)) == "全队掉率+20%", "发丘印说明")
+	check(db.item(seal).name == "发丘印" and ItemDetails.gear_power(db.item(seal)) == "全队掉率+20个百分点"
+			and ItemDetails.effects(seal).has("加20个百分点"), "发丘印说明")
 	var state := GameState.new_game()
 	var member = state.party[0]
 	var rolls := Rolls.new()
@@ -275,7 +323,10 @@ func check_faqiu_seal(db, setup) -> void:
 	var saved = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(state)))
 	check(saved.validate() and saved.party[0].accessory == seal, "发丘印存档")
 	rolls.allies.append(BattleLoadout.from_party(db, saved, saved.party[0]))
-	rolls.roll_range = 5000
+	rolls.value = 239
+	check(BattleOfficerLoot.roll_accessories(rolls) == [[seal, jia]], "佩印贾诩掉率 4% → 24%")
+	rolls.value = 240
+	check(BattleOfficerLoot.roll_accessories(rolls).is_empty(), "贾诩发丘印 24% 上界")
 	var fan = BattleLoadout.from_character(db, 0x66, 1, true, 0, 0x2B)
 	fan.soldiers = 0
 	rolls.enemies = [fan]
@@ -287,24 +338,24 @@ func check_faqiu_seal(db, setup) -> void:
 		for i in rolls.roll_range:
 			rolls.value = i
 			hits += BattleOfficerLoot.roll_accessories(rolls).size()
-		check(hits == 300, "发丘印 %d 枚，白羽扇掉率 6%%" % copies)
+		check(hits == 250, "发丘印 %d 枚，白羽扇掉率 25%%" % copies)
 	rolls.is_fixed_battle = true
 	rolls.fixed_battle_id = 0x2B
-	rolls.roll_range = 1280
-	check(loot_counts(rolls) == {0x266: 384, 0: 896}, "荡寇刀 25% → 30%")
-	rolls.value = 383
+	rolls.roll_range = SEAL_RANGE
+	check(loot_counts(rolls) == {0x266: 14400, 0: 17600}, "荡寇刀 25% → 45%")
+	rolls.value = 14399
 	check(BattleOfficerLoot.roll_rewards(rolls) == [[fan.weapon, fan]], "佩印周瑜出刀时不出扇")
-	rolls.value = 384
-	rolls.accessory_roll = 300 * PER_MILLE - 1
-	check(BattleOfficerLoot.roll_rewards(rolls) == [[fan.accessory, fan]] and rolls.accessory_range == 3500 * PER_MILLE,
-			"佩印周瑜未出刀时按 6/70 出扇")
-	rolls.accessory_roll = 300 * PER_MILLE
+	rolls.value = 14400
+	rolls.accessory_roll = 250 * PER_MILLE - 1
+	check(BattleOfficerLoot.roll_rewards(rolls) == [[fan.accessory, fan]] and rolls.accessory_range == 550 * PER_MILLE,
+			"佩印周瑜未出刀时按 25/55 出扇")
+	rolls.accessory_roll = 250 * PER_MILLE
 	check(BattleOfficerLoot.roll_rewards(rolls).is_empty(), "佩印周瑜仍可无掉落")
 	rolls.fixed_battle_id = 0x0D
 	rolls.chapter = 2
 	guards[0].soldiers = 0
 	rolls.enemies = guards
-	check(loot_counts(rolls) == {0x30F: 1280}, "董卓必掉不变")
+	check(loot_counts(rolls) == {0x30F: SEAL_RANGE}, "董卓必掉不变")
 	rolls.accessory_roll = 0
 	check(BattleOfficerLoot.roll_rewards(rolls) == [[0x30F, guards[0]], [seal, jia]], "董卓项羽刀与贾诩发丘印可同场获得")
 	rolls.is_fixed_battle = false
@@ -314,14 +365,37 @@ func check_faqiu_seal(db, setup) -> void:
 	enemy.intelligence = 200
 	rolls.enemies = [enemy]
 	var counts := loot_counts(rolls)
-	check(counts.get(enemy.weapon) == 60 and counts.get(SupplementalItems.TACTICS_PILL) == 48
-			and counts.get(0) == 980, "佩印后胜邪剑 60/1280、智复丹 3.75%、普通装备 15%")
+	check(counts.get(enemy.weapon) == 7650 and counts.get(SupplementalItems.TACTICS_PILL) == 7400
+			and counts.get(0) == 7360, "同一人合计超限时为虎符留足 23%，保留胜邪剑和智复丹加成")
+	rolls.value = SEAL_RANGE - 1
+	check(BattleOfficerLoot.roll_rewards(rolls) == [[enemy.accessory, enemy]], "仅剩虎符区间时必出虎符")
 	rolls.chapter = 1
 	var soldier := BattleTypes.BattleUnit.new()
 	soldier.id = 4
 	soldier.shield = 0x132
 	rolls.enemies = [soldier]
-	check(loot_counts(rolls) == {0x132: 480, 0: 800}, "黄巾皮盾额外掉率 22.5%")
+	check(loot_counts(rolls) == {0x132: 22800, 0: 9200}, "黄巾皮盾额外 38.75%，普通装备 32.5%")
+	var cao = BattleLoadout.from_character(db, 0x76, 1, true)
+	cao.soldiers = 0
+	rolls.enemies = [cao]
+	rolls.value = 0
+	check(BattleOfficerLoot.roll_officer_loot(rolls)[0] != cao.weapon, "发丘印不解锁本章掉率为零的轩辕剑")
+	# 同类名器只加一次，两个持有者各占一半。另一个人的饰品仍可同场结算。
+	var liu = BattleLoadout.from_character(db, 0x35, 1, true)
+	var jin = BattleLoadout.from_character(db, 0x3E, 1, true)
+	liu.soldiers = 0
+	jin.soldiers = 0
+	rolls.chapter = 5
+	rolls.enemies = [liu, jin]
+	for index in 2:
+		var holder = rolls.enemies[index]
+		var other = rolls.enemies[1 - index]
+		rolls.slot_roll = index
+		rolls.value = 10149 if index == 0 else 8899
+		check(BattleOfficerLoot.roll_rewards(rolls) == [[holder.weapon, holder], [other.accessory, other]],
+				"佩印同场各得一件 " + holder.name)
+		rolls.value += 1
+		check(BattleOfficerLoot.roll_officer_loot(rolls)[0] != holder.weapon, "名器只加一次 " + holder.name)
 
 func check_white_feather_fan(db, setup) -> void:
 	var fan := OfficerLoot.WHITE_FEATHER_FAN
@@ -435,12 +509,50 @@ func check_story_prizes(db, setup) -> void:
 	check(BattleOfficerLoot.previous_wave_reward(front, 0x47) == [0, null], "持有人逃走则无剑")
 	print("Story prizes=", expected.size(), " jade=", OfficerLoot.JADE_GARRISONS.size(), " chained reward checked")
 
+func check_tiger_tally_growth(db) -> void:
+	var state := GameState.new_game(true)
+	state.level = 65
+	state.recruit(0xD7, db)
+	var zhao = state.member(0xD7)
+	check(zhao.base_soldiers == 69340, "历练65赵云基础兵力")
+	check(BattleLoadout.troop_limit(54614, OfficerLoot.TIGER_TALLY) == 65536
+			and BattleLoadout.troop_limit(54614, OfficerLoot.TIGER_TALLY, true) == 65535,
+			"跨越旧上限时我方按比例取整，敌方保留原上限")
+	zhao.add_item(OfficerLoot.TIGER_TALLY)
+	var index: int = OfficerInventory.SPARES + zhao.equipment_bag.size() - 1
+	var app := {"state": state, "database": db}
+	var panel := FieldEquipmentView.new(app, zhao)
+	panel.preview(app, zhao, index)
+	check(panel.projected[0] == 83208 and zhao.soldiers == 69340, "虎符预览超过65535且不改变实兵")
+	check(zhao.toggle_equipment(index) and zhao.soldiers == 83208, "满兵佩戴虎符仍为满兵")
+	var unit = BattleLoadout.from_party(db, state, zhao)
+	check(unit.max_soldiers == 83208 and unit.soldiers == 83208, "虎符战斗兵力与预览一致")
+	var old: Dictionary = zhao.to_dict()
+	old.erase("equippedMaximumSoldiers")
+	for current in [65535, 21845, 0]:
+		old["soldiers"] = current
+		var migrated := GameState.PartyMember.from_dict(old)
+		check(migrated.soldiers == current * 83208 / 65535, "旧档虎符按比例恢复 %d" % current)
+	zhao.soldiers = 65535
+	var saved = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(state)))
+	zhao = saved.member(0xD7)
+	check(zhao.soldiers == 65535 and zhao.maximum_soldiers == 83208, "新档伤兵不重复补偿")
+	zhao.soldiers = 41604
+	check(zhao.toggle_equipment(OfficerInventory.WORN + 4) and zhao.soldiers == 34670
+			and zhao.maximum_soldiers == 69340, "卸下虎符保留半兵")
+	zhao.accessory = OfficerLoot.TIGER_TALLY
+	LevelUpRules.apply_maximums(saved, LevelUpRules.project(db, saved, 76))
+	check(zhao.maximum_soldiers == 109608 and zhao.soldiers == 109608 - 41604, "虎符随历练成长至六位数")
+
+
 func _initialize() -> void:
 	var db = RomDatabase.load_data()
 	var rolls := Rolls.new()
 	var setup := {"database": db, "state": GameState.new_game(true)}
+	check_tiger_tally_growth(db)
 	check_chapter_balance(db)
 	check_repeatable_drops(db)
+	check_han_xuan(db, setup)
 	check_story_prizes(db, setup)
 	check_yan_liang(db, setup)
 	check_faqiu_seal(db, setup)
@@ -473,6 +585,7 @@ func _initialize() -> void:
 		if id != 0x70: # 曹操仅预置配装，现有守军和初始野战表中均不出场。
 			check(field or encounters.has(id), "missing " + enemy.name)
 		if item == OfficerLoot.TIGER_TALLY:
+			check(count == 30, "韩玄攻城以外虎符基础掉率 3% " + enemy.name)
 			var base := NostalgicOfficer.army_cap(db.character(id), enemy.level, true)
 			check(enemy.max_soldiers == base * 120 / 100, "enemy troops")
 		if item == OfficerLoot.MENGDE_BOOK:

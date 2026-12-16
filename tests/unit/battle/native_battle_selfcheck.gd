@@ -68,6 +68,8 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 			if hd:
 				var backdrop := BattleBackdrop.panorama(terrain)
 				var coverage := Rect2()
+				if scene.terrain_image.is_visible_in_tree():
+					coverage = scene.terrain_image.transform * scene.terrain_image.get_rect()
 				for sprite: Sprite2D in scene.get_node("SpriteRoot").get_children():
 					if sprite.visible and sprite.texture == backdrop.source_texture:
 						var tile := Rect2(sprite.position + sprite.offset * sprite.scale,
@@ -232,7 +234,22 @@ func _run() -> void:
 		var sprites := []
 		var labels := []
 		var bars := []
-		for node in scene.find_children("*", "", true, false):
+		var native_ground := DisplayServer.get_name() != "headless"
+		if native_ground:
+			var ground := scene.battlefield
+			if spec[1] == Terrain.NONE:
+				_ok(not scene.terrain_image.visible and (ground == null or
+						ground.render_target_update_mode == SubViewport.UPDATE_DISABLED), tag + "hide panorama")
+			else:
+				_ok(ground != null and ground.terrain == spec[1] and scene.terrain_image.is_visible_in_tree()
+						and ground.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+						and scene.terrain_image.texture == ground.get_texture()
+						and ground.landscape.get_shader_parameter("panorama") == BattleBackdrop.panorama(spec[1]).source_texture,
+						tag + "native panorama source")
+		for node in scene.find_children("*", "CanvasItem", true, false):
+			# 原生地形在独立视口合成，包含足影和粒子；仅对比主画布上的精灵。
+			if node == scene.terrain_image or node.get_viewport() != scene.get_viewport():
+				continue
 			if not node.is_visible_in_tree():
 				continue
 			if node is Sprite2D or node is AnimatedSprite2D:
@@ -249,6 +266,8 @@ func _run() -> void:
 		var expected_text := []
 		var expected_bars := 0
 		for c in source.commands:
+			if native_ground and c.layer == BattleBackdrop.DRAW_LAYER:
+				continue
 			if c.texture != null and scene.accepts(c.layer):
 				expected.append(c)
 			if c.text != "":

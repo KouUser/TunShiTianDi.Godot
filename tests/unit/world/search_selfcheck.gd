@@ -243,6 +243,8 @@ func _initialize() -> void:
 
 
 func _run_in_tree() -> void:
+	# 行军耗粮、断粮演出使用默认规则，不读取本机的免耗粮设置。
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var real = load("res://game/main/main.tscn").instantiate()
 	root.add_child(real)
 	real.set_process(false)

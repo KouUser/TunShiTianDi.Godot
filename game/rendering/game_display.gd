@@ -10,8 +10,7 @@ const WINDOWED_HEIGHT: int = 960
 
 ## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。
 static var touch_enabled := OS.has_feature("android") or "--touch-controls" in OS.get_cmdline_user_args()
-## 手机连接手柄后仍要保留系统安全区和移动端帧率限制。
-static var gamepad_connected := false
+## 安全区和移动端帧率限制与虚拟按键的显示开关相互独立。
 static var safe_margin := Vector2i.ZERO
 static var touch_hud_width := 0
 ## 按方向盘的基础尺寸保留行内留白，放大触控键不会改变菜单排版。

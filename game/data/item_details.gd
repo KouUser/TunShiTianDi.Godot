@@ -1,6 +1,8 @@
 class_name ItemDetails
 extends RefCounted
 
+const SEAL_INSCRIPTION := "小篆刻「受命于天，既寿永昌」。磕缺一角，以金镶补。"
+
 ## 道具说明与野外、战斗的回复量共用数值。
 static func healing_amount(id: int) -> int:
 	match id:
@@ -53,7 +55,7 @@ static func inventory_description(item) -> String:
 	return item.name + "　" + text
 
 
-## 行军菜单的单行装备说明。无法穿戴时需给右侧提示留出空间。
+## 行军菜单的装备说明。换行后的器物题记单列一行。
 static func equipment_description(item, compact := false) -> String:
 	if item == null:
 		return "暂无装备"
@@ -62,7 +64,9 @@ static func equipment_description(item, compact := false) -> String:
 		OfficerLoot.TIGER_TALLY:
 			effect = "兵力上限提高20%，现有兵力按比例调整"
 		OfficerLoot.FAQIU_SEAL:
-			effect = "上阵时全队掉率提高20%，多枚不叠加"
+			effect = "上阵时全队掉率增加20个百分点，多枚不叠加"
+		OfficerLoot.IMPERIAL_SEAL:
+			effect = ("首领战，免费招募+30%" if compact else effect) + "\n" + SEAL_INSCRIPTION
 		OfficerLoot.TAIPING_ART, OfficerLoot.WHITE_FEATHER_FAN:
 			effect = "造成的计策伤害提高%d%%" % OfficerLoot.TACTIC_DAMAGE_BONUSES[item.id]
 		OfficerLoot.JADE_GUI:
@@ -101,7 +105,9 @@ static func effects(id: int) -> Array:
 	if id == OfficerLoot.BENHU_TALLY:
 		return ["奋战率+80%", "配会心枪时", "命中必奋战"]
 	if id == OfficerLoot.FAQIU_SEAL:
-		return ["上阵全队生效", "掉率乘1.2", "多枚不叠加"]
+		return ["上阵全队掉率", "加20个百分点", "多枚不叠加"]
+	if id == OfficerLoot.IMPERIAL_SEAL:
+		return ["野战必遇首领", "免费招募率", "加30个百分点"]
 	if id == OfficerLoot.DUNJIA_BOOK:
 		return ["免疫暗杀、疑心、", "离间、叛离、缚杀"]
 	if id == OfficerLoot.QINGNANG_BOOK:

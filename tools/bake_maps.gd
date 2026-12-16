@@ -12,10 +12,12 @@ const REGION := Vector2i(16, ViewportRules.REGION_HEIGHT)
 const COLUMNS := MapSceneryRules.COLUMNS
 const PAGE := 8 # 世界按 8×8 区分页，最大纹理 2048×1920。
 const NAMES := {0: "world", 5: "starting_house", 124: "daxing", 125: "qingzhou",
-	126: "xuzhou", 127: "lousang", 113: "luoyang"}
+	126: "xuzhou", 127: "lousang", 113: "luoyang",
+	TimeRiftMap.CAVE: "yuan_shu", TimeRiftMap.WORLD: "rift"}
 
 var painter := preload("res://tools/fc2_map_sections.gd").new()
 var colors := preload("res://tools/map_colors.gd").new()
+var signs := preload("res://tools/town_signs.gd").new()
 const Cutouts := preload("res://tools/scenery_cutouts.gd")
 var db: RomDatabase
 var rules: MapSceneryRules
@@ -26,7 +28,8 @@ var failed := false
 
 
 func _initialize() -> void:
-	if painter.library == null or painter.library.get_size() != Vector2i(1024, 1024):
+	if painter.library == null or painter.library.get_size() != Vector2i(1024, 1024) \
+			or signs.strip == null or signs.strip.get_size() != Vector2i(96, 16):
 		printerr("缺少二代场景素材，请先运行 bake_fc2_tiles.gd")
 		quit(1)
 		return
@@ -34,7 +37,31 @@ func _initialize() -> void:
 	rules = MapSceneryRules.new(db)
 	for group in GROUPS:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ROOT + group))
-	for place in 128:
+	var rift_only := OS.get_cmdline_user_args().has("--rift")
+	if rift_only:
+		# 保持已编辑地点的素材和偏移不变。两张附加地图始终排在原始数据之后。
+		index = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
+		var end := 0
+		for key in index.keys():
+			if TimeRiftMap.contains(int(key)):
+				index.erase(key)
+				continue
+			for page in index[key]:
+				for field in ["x", "y", "width", "height", "offset"]:
+					page[field] = int(page[field])
+				end = maxi(end, page.offset + page.width * page.height)
+		blocks = FileAccess.get_file_as_bytes(ROOT + "blocks.bytes").slice(0, end)
+	var rift := FileAccess.get_file_as_bytes(preload("res://tools/fc2_rift.gd").PARTS)
+	var cave_size := TimeRiftMap.CAVE_RECT.get_area()
+	if rift.size() != cave_size + TimeRiftMap.WORLD_RECT.get_area():
+		printerr("请先用 bake_fc2_tiles.gd --rift 制作隐藏关地形。")
+		quit(1)
+		return
+	var places := [] if rift_only else range(128)
+	places.erase(TimeRiftMap.CAVE)
+	places.erase(TimeRiftMap.WORLD)
+	places.append_array([TimeRiftMap.CAVE, TimeRiftMap.WORLD])
+	for place: int in places:
 		var category: int = db.place(place).category
 		var bounds := _bounds_for(place, category)
 		if bounds.is_empty():
@@ -43,14 +70,18 @@ func _initialize() -> void:
 		var source := texture.get_image()
 		source.convert(Image.FORMAT_RGBA8)
 		index[str(place)] = []
-		if place == 0:
+		if place == TimeRiftMap.CAVE:
+			var rect := TimeRiftMap.CAVE_RECT
+			var cells := rift.slice(0, cave_size)
+			_save_page(place, category, rect, cells, painter.compose(place, category, rect.size, cells, source))
+		elif place == 0 or place == TimeRiftMap.WORLD:
 			# 大地图整幅合成再分页。分页边界两边必须能互相查询山脊、林冠和河岸。
 			var world: Rect2i = bounds[0]
 			for page: Rect2i in bounds:
 				world = world.merge(page)
-			var data := _layout(place, category, world)
+			var data := _layout(place, category, world) if place == 0 else rift.slice(cave_size)
 			var panorama := painter.compose(place, category, world.size, data, source)
-			if painter.Terrain.ridge_atlas(painter).save_png(WorldVisualRules.RIDGE_ATLAS) != OK:
+			if place == 0 and painter.Terrain.ridge_atlas(painter).save_png(WorldVisualRules.RIDGE_ATLAS) != OK:
 				printerr("写入动态山脊失败")
 				failed = true
 			colors.paint(panorama, place, category, data)
@@ -70,10 +101,10 @@ func _initialize() -> void:
 				else:
 					data = _layout(place, category, rect)
 				_save_page(place, category, rect, data, painter.compose(place, category, rect.size, data, source))
-	if painter.banks.build(painter).save_png(WorldVisualRules.SHORE_ATLAS) != OK:
+	if not rift_only and painter.banks.build(painter).save_png(WorldVisualRules.SHORE_ATLAS) != OK:
 		printerr("写入村镇岸线失败")
 		failed = true
-	if not failed and not colors.overlays():
+	if not rift_only and not failed and not colors.overlays():
 		printerr("写入补景色板失败")
 		failed = true
 	if not failed:
@@ -89,6 +120,10 @@ func _initialize() -> void:
 
 ## 同一个地点号可能指向相隔很远的多间屋子，按相邻区分组，避免中间铺满空白。
 func _bounds_for(place: int, category: int) -> Array[Rect2i]:
+	if place == TimeRiftMap.CAVE:
+		return [TimeRiftMap.CAVE_RECT]
+	if place == TimeRiftMap.WORLD:
+		return _pages(Rect2i(Vector2i.ZERO, TimeRiftMap.WORLD_RECT.size / REGION))
 	var regions := {}
 	if place == 0:
 		# 保留已发布的 12 页坐标和编辑范围，即使最南几行仅为海面补景。
@@ -174,10 +209,11 @@ func _save_page(place: int, category: int, area: Rect2i, data: PackedByteArray, 
 	if NAMES.has(place):
 		name += "_" + NAMES[place]
 	var file := "%s/%s_%03d_%03d.png" % [GROUPS[category], name, area.position.x, area.position.y]
-	# 只有地点 0 是已整幅分色的大地图。独立关隘也使用地表图集。
-	if place != 0:
+	# 两幅大地图已在分页前整幅分色。
+	if place not in [0, TimeRiftMap.WORLD]:
 		var is_dungeon: bool = category == 3 and not index[str(place)].is_empty()
 		Cutouts.paint_page(image, painter, colors, place, category, data, is_dungeon)
+		signs.paint_page(image, db, place, category, area, data)
 	var err := image.save_png(ROOT + file)
 	if err != OK:
 		push_error("Cannot write %s (%s)" % [file, error_string(err)])

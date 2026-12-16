@@ -536,9 +536,16 @@ func _smoke_village_capture(done: Array, res: Array) -> void:
 	if NativeSmokeDriver.validation_capture_world_buffer(app, output + "/" + buffer_name):
 		report.world_pixel_buffer_artifact = buffer_name
 	report.full_screen_capture_status = "unavailable"
+	# 原始图块缓冲区不含透视、光照和角色。用独立镜头渲染同一时刻的完整地图核对窗口。
+	var frozen: SceneCapture
+	if DisplayServer.get_name() != "headless":
+		frozen = SceneCapture.new(app, app.world_scene.canvas_width())
+		frozen.render_world(app, true)
 	await process_frame
+	var reference: Image = frozen.texture().get_image() if frozen != null else null
+	frozen = null
 	var first := _read_window_pixels()
-	var outcome: Array = _capture_contains_village(first)   # [valid, detail]
+	var outcome: Array = _capture_contains_village(first, reference)   # [valid, detail]
 	report.full_screen_capture_method = "CaptureScreenshotAsTexture"
 	if first["pixels"].size() != 0:
 		# 空回读即等价失败面（上方 size 判定），有像素则必落盘。
@@ -560,7 +567,7 @@ func _smoke_village_capture(done: Array, res: Array) -> void:
 			var second := _read_window_pixels()
 			if second["pixels"].size() == 0:
 				continue
-			var outcome2: Array = _capture_contains_village(second)
+			var outcome2: Array = _capture_contains_village(second, reference)
 			NativeSmokeDriver.write_buffer_png(output + "/capture-diagnostic-async.png",
 					second["pixels"], int(second["width"]), int(second["height"]))
 			outcome[0] = bool(outcome2[0])
@@ -610,7 +617,7 @@ func _read_window_pixels() -> Dictionary:
 	return {"pixels": pixels, "width": w, "height": h, "topLeft": true}
 
 
-func _capture_contains_village(capture: Dictionary) -> Array:
+func _capture_contains_village(capture: Dictionary, reference: Image) -> Array:
 	var pixels: Array = capture["pixels"]
 	if pixels.is_empty():
 		return [false, "No image returned"]
@@ -624,7 +631,7 @@ func _capture_contains_village(capture: Dictionary) -> Array:
 			colored += 1
 		colors[(pixel.r8 << 16) | (pixel.g8 << 8) | pixel.b8] = true
 	var scene_match: float = NativeSmokeDriver.validation_captured_scene_match(app,
-			pixels, int(capture["width"]), int(capture["height"]), bool(capture["topLeft"]))
+			pixels, int(capture["width"]), int(capture["height"]), bool(capture["topLeft"]), reference)
 	var detail := str(capture["width"]) + "x" + str(capture["height"]) \
 		+ ", opaque=" + str(opaque) + "/" + str(pixels.size()) \
 		+ ", colored=" + str(colored) + ", colors=" + str(colors.size()) \
@@ -714,10 +721,11 @@ func _smoke_field_menu(done: Array, res: Array) -> void:
 			and NativeSmokeDriver.validation_menu_count(app) == 3,
 		"K from the equipment list returns to the equipment member list")
 	await NativeSmokeDriver.validation_press_mapped_button(app, 0x40)
+	var expected := GameMenus.FieldCommand.EQUIPMENT if GameplaySettings.input_memory() else GameMenus.FieldCommand.GENERALS
 	check_result(NativeSmokeDriver.validation_is_menu(app) \
-			and NativeSmokeDriver.validation_menu_selection(app) == 2 \
+			and NativeSmokeDriver.validation_menu_selection(app) == expected \
 			and NativeSmokeDriver.validation_menu_count(app) == 8,
-		"K from the equipment member list returns to 装备 in the field menu")
+		"K from the equipment member list returns to " + GameMenus.FIELD_COMMAND_LABELS[expected])
 	await NativeSmokeDriver.validation_press_mapped_button(app, 0x40)
 	check_result(NativeSmokeDriver.validation_is_world(app),
 		"K from the field menu returns to the world")

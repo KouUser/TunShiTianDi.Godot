@@ -104,6 +104,9 @@ static func continue_original_field_attrition(app, slot: int, returned_y: int, c
 
 static func start_field_defeat_recovery(app) -> void:
 	app.moving = false
+	if app.state.rift_stage > 0:
+		TimeRift.return_home(app, false)
+		return
 	app.march_fourteen_handled = false
 	app.march_step_behavior = -1
 	app.battle_defeat_key_wait = false

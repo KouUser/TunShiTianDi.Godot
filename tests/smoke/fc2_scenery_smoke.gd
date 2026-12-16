@@ -46,6 +46,8 @@ var camp_trees := 0
 
 
 func _initialize() -> void:
+	var db: RomDatabase = RomDatabase.load_data()
+	var signs := preload("res://tools/town_signs.gd").new()
 	var blocks := FileAccess.get_file_as_bytes(ROOT + "blocks.bytes")
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
 	banks = image(WorldVisualRules.SHORE_ATLAS)
@@ -101,6 +103,7 @@ func _initialize() -> void:
 				var painted := raw.duplicate() as Image
 				var dungeon: bool = category == 3 and page != pages[0]
 				Cutouts.paint_page(painted, painter, colors, int(key), category, ids, dungeon)
+				signs.paint_page(painted, db, int(key), category, box, ids)
 				if category == Palette.Scene.CAVE or int(key) == 17 or dungeon:
 					check_step_edges(page.image, raw, painted, ids, dungeon)
 				if category == Palette.Scene.ROOM and int(key) not in [17, 34]:

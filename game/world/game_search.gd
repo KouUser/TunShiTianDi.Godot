@@ -1,6 +1,10 @@
 extends RefCounted
 class_name GameSearch
 
+const DUNJIA_TILE := Vector2i(489, 18)  # 水镜先生家东墙青瓮左侧
+const LUOYANG_RUINS := LuoyangRuins.PLACE
+const FAQIU_SEAL_TILE := Vector2i(479, 235)  # 旧皇宫北面两池之间的小路尽头
+const CampaignFlags := CampaignContracts.CampaignFlags
 
 
 class SearchTransaction extends RefCounted:
@@ -15,6 +19,7 @@ class SearchTransaction extends RefCounted:
 	var pending: bool = false
 	var committed: bool = false
 	var amount = null  # int? 已入包的搜索货币数额
+	var description := ""
 
 
 static func search(app) -> void:
@@ -79,11 +84,26 @@ static func try_interact_with_quest_item(app) -> bool:
 	return true
 
 
+static func can_find_dunjia(state, x: int, y: int) -> bool:
+	return state.place == CampaignRuntime.SHUI_JING_HOME and Vector2i(x, y) == DUNJIA_TILE \
+		and state.flag(CampaignFlags.DUNJIA_CLUE) and not state.flag(CampaignFlags.DUNJIA_FOUND)
+
+
+static func can_find_faqiu_seal(state, x: int, y: int) -> bool:
+	return state.place == LUOYANG_RUINS and Vector2i(x, y) == FAQIU_SEAL_TILE \
+		and not state.flag(CampaignFlags.FAQIU_SEAL_FOUND)
+
+
 static func has_search_tile(app, x: int, y: int, include_hidden: bool) -> bool:
 	var chest = ChestMapRules.find_at(app.state.place, x, y)
 	if chest != null:
 		return not app.state.flag(ChestMapRules.flag_key(app.state.place, chest.slot))
-	var hidden = ChestMapRules.find_hidden_at(x, y) if include_hidden else null
+	if not include_hidden or TimeRiftMap.contains(app.state.place):
+		return false
+	if can_find_dunjia(app.state, x, y) or can_find_faqiu_seal(app.state, x, y) \
+			or GuanYuHealing.can_find_bag(app.state, x, y):
+		return true
+	var hidden = ChestMapRules.find_hidden_at(x, y)
 	return hidden != null and not app.state.flag(ChestMapRules.hidden_flag_key(hidden.slot))
 
 
@@ -109,6 +129,10 @@ static func search_at(app, x: int, y: int) -> void:
 
 
 static func search_delay(app, completed: Callable) -> void:
+	# 同一页接着往下写时，不播放按键音也不插入确认延迟。
+	if app.search_transaction != null and not app.search_transaction.description.is_empty():
+		completed.call()
+		return
 	app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.CONFIRM))
 	if GameplaySettings.instant_dialogue():
 		completed.call()
@@ -165,13 +189,47 @@ static func search_say(app, id: int, completed: Callable, automatic: bool = fals
 		final: bool = false, context: RomTextContext = null) -> void:
 	app.search_final_acknowledge = final
 	app.search_dialogue_ids.append(id)
+	var transaction: SearchTransaction = app.search_transaction
+	var join: bool = id in [0x002, 0x003, 0x004, 0x006, 0x007, 0x008, 0x30C] \
+		and app.database.revised_dialogues.has(id)
+	var found_chest := join and id == 0x004
+	if join and not found_chest:
+		automatic = not final
 	var wait: int = DialogueWaitRules.DialogueWait.FRESH_FIELD_BUTTON if final \
+		else DialogueWaitRules.DialogueWait.FRESH_AB if found_chest \
 		else DialogueWaitRules.DialogueWait.AUTOMATIC if automatic \
 		else DialogueWaitRules.DialogueWait.LEGACY
 	app.say_reference_field(id, context if context != null else search_text_context(app), -1,
 		completed, wait, automatic)
+	if join:
+		_continue_description(transaction, app.dialogue)
+	if found_chest:
+		# 第一页到“发现了一个宝箱！”为止。确认后才结算，所得或空箱另起一页。
+		transaction.description = ""
 	if app.dialogue != null and not final and not automatic:
 		app.dialogue.source_final_held_confirmation = true
+
+
+## 调查、开箱、入包仍按各自的时点执行，已显示的文字不会重新打字。
+static func _continue_description(transaction: SearchTransaction, panel: DialoguePanel) -> void:
+	if panel == null or not panel.is_last_page:
+		return
+	var prefix := transaction.description
+	if not prefix.is_empty():
+		var text := prefix + panel.current
+		var lines := FieldTextLayout.wrap_chinese(text, 30)
+		if lines.size() > 3:
+			lines = FieldTextLayout.wrap_chinese(text.replace("\n", ""), 30)
+		# 长物品名或满包提示确实放不下时保留整句，不能覆盖尚未确认的上文。
+		if lines.size() > 3:
+			panel.parts.push_front(panel.current)
+			if panel.source_page_continuations != null:
+				panel.source_page_continuations.push_front(false)
+			panel.current = prefix
+		else:
+			panel.current = "\n".join(lines)
+		panel.reveal_source_prefix(prefix.length())
+	transaction.description = panel.current if panel.is_last_page else panel.parts.back()
 
 
 static func search_final(app, id: int) -> void:
@@ -209,6 +267,23 @@ static func find_search_target(app) -> void:
 		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.TREASURE_OPENED))
 		search_say(app, 0x004, func() -> void: search_delay(app, func() -> void: commit_search_payload(app)))
 		return
+	if TimeRiftMap.contains(transaction.place):
+		search_final(app, 0x003)
+		return
+	if can_find_dunjia(app.state, transaction.x, transaction.y):
+		_commit_hidden_equipment(app, OfficerLoot.DUNJIA_BOOK, CampaignFlags.DUNJIA_FOUND)
+		return
+	if can_find_faqiu_seal(app.state, transaction.x, transaction.y):
+		_commit_hidden_equipment(app, OfficerLoot.FAQIU_SEAL, CampaignFlags.FAQIU_SEAL_FOUND)
+		return
+	if GuanYuHealing.can_find_bag(app.state, transaction.x, transaction.y):
+		# 随剧情保管，避免满包、寄存或出售造成药囊丢失。
+		app.state.set_flag(CampaignFlags.HUA_TUO_BAG_FOUND, true)
+		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.TREASURE_OPENED))
+		app.say("找到了华佗的药囊！\n快送回零陵城西墙外的民宅吧。", -1,
+			func() -> void: finish_search(app))
+		_continue_description(transaction, app.dialogue)
+		return
 	var hidden = ChestMapRules.find_hidden_at(transaction.x, transaction.y)
 	if hidden == null:
 		search_final(app, 0x003)
@@ -225,6 +300,14 @@ static func find_search_target(app) -> void:
 		app.state.set_flag(CampaignContracts.CampaignFlags.story_bit(0x0C), true)
 		search_final(app, 0x30C)
 		return
+	commit_search_payload(app)
+
+
+static func _commit_hidden_equipment(app, item: int, flag_key: int) -> void:
+	var transaction: SearchTransaction = app.search_transaction
+	transaction.hidden = true
+	transaction.item = item
+	transaction.flag_key = flag_key
 	commit_search_payload(app)
 
 
@@ -255,6 +338,11 @@ static func commit_search_payload(app) -> void:
 			transaction.committed = app.state.try_give_shared_item(transaction.item)
 		ChestMapRules.SearchPayloadKind.CHARACTER_ITEM:
 			transaction.committed = app.state.try_give_search_character_item(transaction.item)
+		ChestMapRules.SearchPayloadKind.EQUIPMENT:
+			# 扩展装备直接进全队大背包，入包成功后再记为已找到。
+			transaction.committed = app.state.give_item(transaction.item)
+			if transaction.committed:
+				app.state.set_flag(transaction.flag_key, true)
 		_:
 			# 0D..0F and negative non-FF synthetic entries have no valid
 			# natural loot record. Do not turn machine-code bytes into items.

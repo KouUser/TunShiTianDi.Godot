@@ -147,6 +147,7 @@ static func _draw_stats(app, target, layout: FieldMenuLayout, bounds: Rect2i, un
 	UiSkin.frame(target, bounds)
 	var strategy: int = app.battle.enemy_points(app.battle.enemies.find(unit)) if enemy \
 		else BattleLoadout.restored_strategy_points(unit.intelligence, app.state.maximum_sp)
+	var unlimited: bool = enemy and app.battle.unlimited_enemy_sp
 	var values := [unit.strength, unit.intelligence, unit.agility, unit.attack, unit.defense, strategy]
 	var inner := bounds.grow(-layout.pixels(30))
 	# 只对整条的宽高取整一次，六行使用同一把尺。超出量表的数值仍原样显示。
@@ -157,7 +158,8 @@ static func _draw_stats(app, target, layout: FieldMenuLayout, bounds: Rect2i, un
 		var line := FieldMenuLayout.row(inner, i, values.size())
 		var label := line
 		label.size.x = layout.pixels(186)
-		_pair(app, target, layout, label, STAT_LABELS[i], str(values[i]))
+		var value := "无限" if unlimited and i == values.size() - 1 else str(values[i])
+		_pair(app, target, layout, label, STAT_LABELS[i], value)
 		var y := line.get_center().y - (height >> 1)
 		target.fill(x, y, width, height, TRACK)
 		var filled := roundi(width * clampf(values[i] / 255.0, 0.0, 1.0))

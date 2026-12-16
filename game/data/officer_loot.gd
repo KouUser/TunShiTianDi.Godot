@@ -19,6 +19,7 @@ const BROCADE_BRACER := 0x177
 const WHITE_FEATHER_FAN := 0x178
 const FAQIU_SEAL := 0x179
 const BENHU_TALLY := 0x17A
+const IMPERIAL_SEAL := 0x17B
 const CRITICAL_SPEAR := BASE_ID + 0x42
 
 const TACTIC_DAMAGE_BONUSES := {TAIPING_ART: 5, WHITE_FEATHER_FAN: 10}
@@ -45,7 +46,8 @@ const ACCESSORY_INFO := {
 	JADE_GUI: ["玉圭", "计伤减10%"],
 	MENGDE_BOOK: ["孟德新书", "智力+20"],
 	TAIPING_ART: ["太平要术", "计伤加5%"],
-	FAQIU_SEAL: ["发丘印", "全队掉率+20%"],
+	FAQIU_SEAL: ["发丘印", "全队掉率+20个百分点"],
+	IMPERIAL_SEAL: ["传国玉玺", "野战必遇首领，免费招募率+30个百分点"],
 	BENHU_TALLY: ["贲虎符", "奋战率+80%"],
 	WHITE_FEATHER_FAN: ["白羽扇", "计伤加10%"],
 	DUNJIA_BOOK: ["遁甲天书", "免疫五计"],
@@ -207,6 +209,8 @@ const ENEMY_TROPHIES := {
 	0x85: 0x121, # 夏侯德
 }
 
+const HAN_XUAN_SIEGE := 0x1F
+
 # 战斗编号 → [实际持有人, 名器]。黄巾复战的两个入口互斥，陈留前阵的剑在后阵获胜后结算。
 const BOSS_DROPS := {
 	0x03: [0x0D, 0x310], # 张宝 · 昆吾剑
@@ -215,7 +219,7 @@ const BOSS_DROPS := {
 	0x0F: [0x1D, 0x21D], # 纪灵 · 三尖两刃刀
 	0x13: [0x1B, 0x30B], # 袁术 · 定秦剑
 	0x1A: [0x26, 0x226], # 袁绍 · 思召剑
-	0x1F: [0x40, 0x302], # 韩玄 · 胜邪剑
+	HAN_XUAN_SIEGE: [0x40, 0x302], # 韩玄仍持胜邪剑，攻城时只交出虎符。
 	0x27: [0x47, 0x305], # 刘璋 · 龙渊剑
 	0x2B: [0x66, 0x266], # 周瑜 · 荡寇刀
 	0x2E: [0x6A, 0x26A], # 程普 · 铁脊蛇矛
@@ -231,6 +235,14 @@ const SIGNATURE_ALIASES := {
 	0x9A: 0x9B, 0x9C: 0x9B, 0x9D: 0x9B, 0xA1: 0xA2, 0xA3: 0xA2, 0xA4: 0xA2,
 	0xB5: 0xBC, 0xB6: 0xBC, 0xB7: 0xBC, 0xC0: 0xBC, 0xC4: 0xBC,
 }
+
+
+## 行军时传入即将出战的武将，战后传入本战的我军。装备袋和后备队不参与。
+static func has_imperial_seal(deployed: Array) -> bool:
+	for member in deployed:
+		if member.accessory == IMPERIAL_SEAL:
+			return true
+	return false
 
 
 static func enemy_accessory(officer_id: int, battle_id: int = -1) -> int:

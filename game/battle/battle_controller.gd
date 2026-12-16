@@ -54,6 +54,7 @@ var script_wait_for_confirmation: bool = false
 var script_accept_held_confirmation: bool = false
 var fresh_field_message_wait: bool = false
 var source_message_wait: bool = false
+var page_hold := DialogueWaitRules.PageHold.new()
 var source_message_wait_accepted: bool = false
 var source_message_wait_frames: int = 0
 var source_message_wait_accumulator: float = 0.0
@@ -89,6 +90,9 @@ var choice_ids = null  # Array[int] | null
 const FORMATION_CHOICE: int = -5
 const EMPTY_TACTIC_CHOICE: int = -1
 var choice_selection: int = 0
+# 记忆只在本场战斗有效。首将与后续武将的指令布局不同，物品也可能用完或换位。
+var _last_command: Dictionary[int, int] = {}
+var _last_choice: Dictionary[Vector2i, int] = {}
 var main_tactic_ids = null  # Array[int] | null
 var available_battle_tactics = null  # Array[RomData.RomTactic] | null
 
@@ -231,6 +235,12 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 	if auto_attack:
 		total_attack_walk_time = fmod(total_attack_walk_time + maxf(0.0, delta_time) * 60.0, 16.0)
 		state.animation_frame = int(total_attack_walk_time)
+	if state.phase == BattlePhase.MESSAGE and has_more_message_pages:
+		var repeat := page_hold.repeat_button(delta_time, held_source_buttons)
+		if reference_message:
+			fresh_buttons |= repeat
+		elif repeat != 0 and state.revealed_characters >= state.message.length():
+			confirm = true
 	if instant_text and state.phase == BattlePhase.MESSAGE:
 		held_source_buttons &= fresh_buttons
 		confirm_held = confirm
@@ -450,7 +460,7 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 			if canceled != null:
 				canceled.call()
 			if choices != null:
-				show_choices(not is_tactic_choice)
+				show_choices()
 			else:
 				show_command()
 		elif confirm:
@@ -475,6 +485,8 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 			move_choice(direction)
 			if cursor_moved != null:
 				cursor_moved.call()
+		if (confirm or cancel) and GameplaySettings.input_memory() and choice_selection < choice_ids.size():
+			_last_choice[_choice_key()] = choice_ids[choice_selection]
 		if cancel:
 			if canceled != null:
 				canceled.call()
@@ -498,7 +510,7 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 				var choice_tactic = database.tactic(data_id)
 				var problem: String = engine.tactic_cast_error(0, choice_tactic, engine.command_strategy_points)
 				if not problem.is_empty():
-					show_tactic_choice_error(-1, problem, func(): show_choices(false))
+					show_tactic_choice_error(-1, problem, show_choices)
 					return
 				if choice_tactic.sanguowai_id == 0x34:
 					show_revival_target(BattleTypes.BattleActionKind.TACTIC)
@@ -506,6 +518,8 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 					queue(BattleTypes.BattleCommand.tactic(data_id, 0))
 				else:
 					show_target(BattleTypes.BattleActionKind.TACTIC, choice_tactic.cursor_attribute == 1, false)
+			elif engine.zuo_ci_stage > 0 and not ZuoCiTrial.item_error(engine.zuo_ci_stage, data_id).is_empty():
+				show_message(ZuoCiTrial.item_error(engine.zuo_ci_stage, data_id), -1, show_command)
 			elif OfficerLoot.is_book(data_id):
 				queue(BattleTypes.BattleCommand.item(data_id, BattleTypes.BattleCommand.ALL_TARGETS))
 			elif data_id == SupplementalItems.TACTICS_PILL:
@@ -526,6 +540,11 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 		selection = BattleView.move_command_selection(selection, direction, first)
 		if cursor_moved != null:
 			cursor_moved.call()
+	if not confirm and not cancel:
+		return
+	var command: int = selection if first else UNIT_COMMAND_ACTIONS[selection]
+	if GameplaySettings.input_memory():
+		_last_command[engine.allies[actor].id] = command
 	if cancel:
 		if actor > first_actor:
 			# do { actor--; } while (actor > firstActor && !CanReceiveCommand(actor));
@@ -536,11 +555,14 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 			canceled.call()
 		show_command()
 		return
-	if not confirm:
-		return
 	if confirmed != null:
 		confirmed.call()
-	var command: int = selection if first else UNIT_COMMAND_ACTIONS[selection]
+	if command in [0, 1] and engine.zuo_ci_stage == ZuoCiTrial.NO_ATTACK:
+		show_message(ZuoCiTrial.ATTACK_BAN, -1, show_command)
+		return
+	if command == 2 and engine.zuo_ci_stage == ZuoCiTrial.NO_TACTICS:
+		show_message(ZuoCiTrial.TACTIC_BAN, -1, show_command)
+		return
 	match command:
 		0:
 			choices = null
@@ -552,7 +574,7 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 		2:
 			open_tactics()
 		3:
-			if FormationRules.blocks_retreat(engine.formation(0)):
+			if engine.zuo_ci_stage == 0 and FormationRules.blocks_retreat(engine.formation(0)):
 				show_tactic_choice_error(-1, "背水阵中不能撤退。")
 			else:
 				engine.queue_command(first_actor, BattleTypes.BattleCommand.retreat())
@@ -642,6 +664,9 @@ func show_command() -> void:
 	choices = null
 	state.choices = null
 	selection = 0
+	if GameplaySettings.input_memory():
+		var command: int = _last_command.get(engine.allies[actor].id, 0)
+		selection = command if actor == first_actor else maxi(0, UNIT_COMMAND_ACTIONS.find(command))
 	statistics_target = false
 	available_battle_tactics = null
 	state.tactic_menu_stage = BattleTacticMenuStage.NONE
@@ -677,7 +702,7 @@ func show_revival_target(action: int) -> void:
 			continue
 		show_target(action, true, true, true)
 		return
-	show_message("没有需要招魂的武将。", -1, func(): show_choices(false))
+	show_message("没有需要招魂的武将。", -1, show_choices)
 
 
 func show_target(action: int, allied: bool, allow_dead: bool, only_dead: bool = false) -> void:
@@ -741,7 +766,7 @@ static func tactic_shortcut_slot(tactic) -> int:
 	return tactic.category if tactic.category >= 0 and tactic.category < 4 else -1
 
 
-func show_battle_tactics(stage: int, selected: int = EMPTY_TACTIC_CHOICE) -> void:
+func show_battle_tactics(stage: int) -> void:
 	state.tactic_menu_stage = stage
 	if stage == BattleTacticMenuStage.MAIN:
 		choice_ids = main_tactic_ids
@@ -768,16 +793,12 @@ func show_battle_tactics(stage: int, selected: int = EMPTY_TACTIC_CHOICE) -> voi
 			choice_ids[i] = tactic.id
 			choices[i] = tactic.name
 	show_choices()
-	if selected != EMPTY_TACTIC_CHOICE:
-		choice_selection = maxi(0, choice_ids.find(selected))
 
 
 func back_from_battle_choice() -> void:
 	match state.tactic_menu_stage:
-		BattleTacticMenuStage.SPECIAL:
-			show_battle_tactics(BattleTacticMenuStage.MAIN, SPECIAL_TACTIC_CHOICE)
-		BattleTacticMenuStage.FORMATION:
-			show_battle_tactics(BattleTacticMenuStage.MAIN, FORMATION_CHOICE)
+		BattleTacticMenuStage.SPECIAL, BattleTacticMenuStage.FORMATION:
+			show_battle_tactics(BattleTacticMenuStage.MAIN)
 		_:
 			show_command()
 
@@ -806,7 +827,7 @@ func confirm_battle_formation(id: int) -> void:
 		return
 	var error = engine.formation_error(0, actor, formation, 0)
 	if error != null:
-		show_tactic_choice_error(-1, error, func(): show_choices(false))
+		show_tactic_choice_error(-1, error, show_choices)
 		return
 	choices = null
 	choice_ids = null
@@ -841,7 +862,7 @@ func _update_gate_prompt(frame: int) -> void:
 func queue_battle_formation(id: int, gate: int) -> void:
 	var error = engine.formation_error(0, actor, id, gate)
 	if error != null:
-		show_tactic_choice_error(-1, error, show_command if gate >= 0 else func(): show_choices(false))
+		show_tactic_choice_error(-1, error, show_command if gate >= 0 else show_choices)
 		return
 	if id == FormationRules.FormationId.BAGUA and engine.confirm_active_bagua_gate(gate):
 		state.allied_formation_gate = gate
@@ -877,7 +898,11 @@ func open_items() -> void:
 	show_choices()
 
 
-func show_choices(reset_selection: bool = true) -> void:
+func _choice_key() -> Vector2i:
+	return Vector2i(engine.allies[actor].id, state.tactic_menu_stage)
+
+
+func show_choices() -> void:
 	state.phase = BattlePhase.CHOICE_LIST
 	state.choices = choices
 	var rows: int
@@ -903,8 +928,12 @@ func show_choices(reset_selection: bool = true) -> void:
 		for id in choice_ids:
 			enabled.append(id < 0 or engine.tactic_cast_error(0, database.tactic(id), state.tactic_choice_points).is_empty())
 		state.formation_choices_enabled = enabled
-	if not reset_selection:
-		return
+	if GameplaySettings.input_memory():
+		var remembered: int = _last_choice.get(_choice_key(), EMPTY_TACTIC_CHOICE)
+		var position: int = choice_ids.find(remembered)
+		if position >= 0 and can_choose(remembered):
+			choice_selection = position
+			return
 	choice_selection = 0
 	while choice_selection < choice_ids.size() - 1 and not can_choose(choice_ids[choice_selection]):
 		choice_selection += 1
@@ -1024,7 +1053,8 @@ func next_event() -> void:
 			show_automatic_message(strip(declaration.replace("<F5>", speaker.name if speaker != null else "")),
 				speaker.id if speaker != null else -1, state.action.side, begin_action)
 		elif state.group_cast != null:
-			show_automatic_message("使用了" + database.tactic(state.action.data_id).name,
+			var caster := "左慈" if state.action.actor_index < 0 else ""
+			show_automatic_message(caster + "使用了" + database.tactic(state.action.data_id).name,
 				speaker.id if speaker != null else -1, state.action.side, begin_action)
 		elif action_tactic_with_visual() != null:
 			var tactic = action_tactic_with_visual()
@@ -1344,13 +1374,14 @@ func show_reference_message(dialogue_id: int, layout, speaker_id: int, side: int
 	state.speaker_id = speaker_id
 	state.message_side = side
 	state.source_aftermath_window = true
+	var revised: bool = database.revised_dialogues.has(dialogue_id)
 	for i in range(pages.size()):
 		var lines: Array = wrap_text(pages[i], 144)
 		# Preserve an explicitly empty final row. Wrap's ordinary
 		# command-message path intentionally omits that trailing row.
 		if pages[i].ends_with("\n"):
 			lines.append("")
-		var rows := 3 if database.revised_dialogues.has(dialogue_id) else maxi(1, lines.size())
+		var rows := 3 if revised else maxi(1, lines.size())
 		for first in range(0, maxi(1, lines.size()), rows):
 			var page := ReferenceMessagePage.new()
 			page.text = "\n".join(lines.slice(first, first + rows))
@@ -1367,6 +1398,10 @@ func next_reference_message_page() -> void:
 	state.phase = BattlePhase.MESSAGE
 	state.message = retained + page.text
 	_start_message_text(retained)
+	# 战果、升级和受降会在下一个阶段等确认，不再让同一页先吞掉一次按键。
+	if state.post_victory_summary and reference_dialogue_id in [0x02A, 0x03D, 0x03E] \
+			and database.revised_dialogues.has(reference_dialogue_id):
+		automatic_message_duration = 0.0
 	state.source_held_confirmation = false
 	state.source_confirmation_ticks = 0
 
@@ -1596,12 +1631,11 @@ func prepare_message(text: String, speaker_id: int, finished: Callable) -> void:
 	source_notice_hold_accumulator = 0.0
 	state.source_aftermath_window = false
 	message_pages.clear()
+	var rows := 3 if database is RomDatabase and not database.revised_dialogues.is_empty() else 4
 	for page in text.split("\f"):
 		var lines: Array = wrap_text(page, 144)
-		var i: int = 0
-		while i < lines.size():
-			message_pages.push_back("\n".join(lines.slice(i, mini(i + 4, lines.size()))))
-			i += 4
+		for i in range(0, lines.size(), rows):
+			message_pages.push_back("\n".join(lines.slice(i, i + rows)))
 	if message_pages.size() == 0:
 		message_pages.push_back("……")
 	message_complete = finished
@@ -1616,6 +1650,7 @@ func next_message_page() -> void:
 
 
 func _start_message_text(retained: String = "") -> void:
+	page_hold.elapsed = 0.0
 	var length: int = state.message.length()
 	state.revealed_characters = length if instant_text else mini(retained.length(), length)
 	text_time = 0.0 if retained.is_empty() else (message_frames(retained) + 0.001) / 60.0

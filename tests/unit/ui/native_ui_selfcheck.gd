@@ -93,7 +93,7 @@ func _run() -> void:
 		GameplaySettings.settings.pixel_font = enabled
 		app.title_scene.present(app.title_view, 300, 0.0)
 		app.ending_scene.show_card(0, 1.0)
-		for node in [app.title_scene.get_node("Headings/StartPrompt"),
+		for node in [app.title_scene.get_node("Headings/Copyright"),
 				app.ending_scene.card_page().get_node("Heading")]:
 			check((node.get_theme_font("font") != UiSkin.FONT) == enabled, "title and credits toggle")
 	app.title_scene.hide()
@@ -103,10 +103,30 @@ func _run() -> void:
 	ui.finish()
 	check(not panel.visible and not ui.get_node("DialogueBox").visible, "hide inactive panels")
 	check(ui.get_node("Shop/Frame1").position.x == (20 + 86) * ui.ratio, "widescreen alignment")
+	_check_section_reuse(ui, panel)
 	ui.set_native_active(false)
 	check(not ui.is_visible_in_tree(), "hidden overlay")
 	print("SMOKE NATIVE-UI ", "OK" if failures == 0 else "FAIL", " CHECKS=", checks, " FAILS=", failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _check_section_reuse(ui: UiScene, panel: HudSection) -> void:
+	ui.begin(256, &"Menu")
+	ui.draw_text("武力", 20, 30, 50, 12, 10, Color.WHITE)
+	ui.use_section(&"DialogueBox")
+	ui.draw_text("计策", 20, 60, 50, 12, 10, Color.WHITE)
+	ui.use_section(&"Menu")
+	ui.draw_text("智力", 20, 90, 50, 12, 10, Color.WHITE)
+	ui.finish()
+	var visible_text: Array[String] = []
+	for label: Label in panel.find_children("*", "Label", false, false):
+		if label.is_visible_in_tree():
+			visible_text.append(label.text)
+	check(visible_text == ["武力", "智力"], "同帧返回菜单保留前一个条目且不显示旧文字")
+	check(ui.get_node("DialogueBox").visible and not ui.get_node("Shop").visible, "换页隐藏旧商店")
+	ui.begin(256, &"Menu")
+	ui.finish()
+	check(not panel.visible and not ui.get_node("DialogueBox").visible, "空帧隐藏之前的全部面板")
 
 
 func _check_pixel_font(panel: HudSection, label: Label) -> void:
