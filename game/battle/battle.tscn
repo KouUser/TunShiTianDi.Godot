@@ -8,6 +8,7 @@
 [node name="BattleScene" type="Node2D"]
 texture_filter = 1
 script = ExtResource("1_main")
+unit_scene = ExtResource("2_unit")
 canvas_scene = ExtResource("4_canvas")
 
 [node name="Allies" type="Node2D" parent="."]

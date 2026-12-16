@@ -51,6 +51,13 @@ func _check_sheet(labels: Array[String]) -> void:
 
 func _run() -> void:
 	app = load("res://game/main/main.tscn").instantiate()
+	# 依赖循环会让场景中的单位全部消失，运行时按需补建会掩盖这个错误。
+	var scene := app.get_node("BattleScene") as BattleScene
+	for side in 2:
+		var officers := scene.get_child(side).get_children()
+		_check(officers.size() == 7, "每侧预置七个阵位")
+		for officer in officers:
+			_check(officer is BattleUnitView, "战斗单位场景载入失败")
 	root.add_child(app)
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(2160, 1080) if GameDisplay.touch_enabled else Vector2i(1280, 720)

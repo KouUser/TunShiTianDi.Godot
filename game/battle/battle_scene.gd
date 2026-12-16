@@ -3,7 +3,8 @@ extends Node2D
 ## 两军按阵位绑定 BattleUnitView，战斗动画只更新本帧涉及的单位和特效。
 
 const SPRITE_LAYERS := ["Actor", "Battle Effect", "Battle Weapon"]
-const UNIT := preload("res://game/battle/battle_unit.tscn")
+
+@export var unit_scene: PackedScene
 
 ## 首次绘制全景时再创建战场视口，标题和行走期间不占用战场显存。
 @export var canvas_scene: PackedScene
@@ -100,7 +101,7 @@ func begin(origin: Vector2, ratio: float, width: int) -> void:
 
 func unit(side: int, slot: int) -> BattleUnitView:
 	if not _formations[side].has(slot):
-		var actor := UNIT.instantiate() as BattleUnitView
+		var actor := unit_scene.instantiate() as BattleUnitView
 		actor.name = "Officer%d" % (slot + 1)
 		get_child(side).add_child(actor)
 		_formations[side][slot] = actor
