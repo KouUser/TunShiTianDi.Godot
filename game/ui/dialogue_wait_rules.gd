@@ -1,10 +1,5 @@
-## 对话推进等待（Fixed D442/D44C 读 fresh F5；D456 读 held F7）。
-##
-##   DialogueWaitRules.DialogueWait.Legacy 或扁平 DialogueWaitRules.Legacy。
-## - 位掩码 FieldMask=0xCF（去掉 A/B? 保留 Up|Down|Select|Start|B|A 组合）与
-##   ABMask=0xC0 原样照抄；无 int 除法/取负。
-## - 无 out/ref、无集合。
-
+## D442 和 D44C 检查本帧新按下的按键，D456 检查持续按住的按键。
+## 即使末页自动关闭，中途的 FD 分页仍按 D456 等待。
 class_name DialogueWaitRules
 extends RefCounted
 
@@ -16,8 +11,6 @@ enum DialogueWait {
 	AUTOMATIC,
 }
 
-## Fixed D442/D44C read fresh F5; D456 reads held F7.
-## Internal FD pages use D456 even when the caller's last page is automatic.
 const FIELD_MASK := 0xCF
 const AB_MASK := 0xC0
 const CONFIRMATION_FRAMES := 10

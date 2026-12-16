@@ -17,7 +17,6 @@ enum RecordSlotKind {
 }
 
 
-## 源: public sealed class RecordSlotInfo（同文件内的槽位读取结果）。
 class RecordSlotInfo extends RefCounted:
 	var slot: int = 0
 	var kind: int = RecordSlotKind.EMPTY
@@ -55,7 +54,6 @@ static func is_legacy_slot(slot: int) -> bool:
 	return slot >= 1 and slot <= LEGACY_SLOT_COUNT
 
 
-## 源: static int RawTextSpeed(int selection)。越界原为 throw → push_error + 返回 -1。
 static func raw_text_speed(selection: int) -> int:
 	if selection < 0 or selection > 2:
 		push_error("ArgumentOutOfRangeException: selection")
@@ -75,7 +73,6 @@ static func main_actions(valid_mask: int, occupied_mask: int) -> Array:
 	return actions
 
 
-## 源: static int[] UiSlots(int mask)。
 static func ui_slots(mask: int) -> Array:
 	if not validate_mask(mask):
 		return []

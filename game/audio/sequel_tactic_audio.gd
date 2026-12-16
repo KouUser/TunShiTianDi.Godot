@@ -1,8 +1,4 @@
-## TSTD2 v1.0.5 计策音规则：施放音挂在技能上、受击音挂在动画上；水一(6/7)延迟半秒。
-##
-##   取名用 SequelTacticCue.keys()[cue]（值密集 0..8，声明序=数值序）。
-##   Smoke=0x72、Revival=0x74、IsWood）、BattleTacticEffects（ApproachTicks=8）。
-
+## 计策施放音按技能选择，受击音跟随动画。水计 6 和 7 的受击音额外延后 30 帧。
 class_name SequelTacticAudio
 extends RefCounted
 

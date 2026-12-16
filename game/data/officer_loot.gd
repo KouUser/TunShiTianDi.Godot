@@ -1,15 +1,4 @@
-## 吞食天地 II 武将掉落表（FC II, bank $28:$B4BA/$B4C0）。
-##
-##   Dictionary Add 重复键异常 → build 内 has() 检查 + push_error）。
-##   对外访问器：Groups()/OfficerGroups()/Items()/ById()（先 build() 再返回）。
-##   索引，仅首次构建）。
-## - RomItem 跨脚本内部类经 preload 别名 RomDataScript 引用；Items() 返回无类型
-##   Array（元素均为 RomDataScript.RomItem）。
-##   0x5D 分支返回 SupplementalItems.CampingTent（preload 别名引用，值 0x70）。
-##   `_ => 0`/`_ => 7` 保留（EquipmentGroup 的 "consumable" → -1 分支保留）。
-##   截断语义一致；`Coefficients[Coefficients.Length-1]` 兜底保留。
-## - byte[,]/byte[] 表 → Array（int 值，十六进制字面量逐字节照抄，行分组与
-
+## 二代武将掉落表（28:B4BA、B4C0）。装备分组、物品和编号索引在第一次查询时构建。
 class_name OfficerLoot
 extends RefCounted
 

@@ -1,7 +1,6 @@
 extends RefCounted
 class_name GameRecordOfficer
 
-## 源: void ClearRecordOfficerCaller()
 static func clear_record_officer_caller(app) -> void:
 	if app.record_officer_caller_menu != null:
 		app.record_officer_caller_menu.retain_during_dialogue = app.record_officer_caller_previous_retain
@@ -11,7 +10,6 @@ static func clear_record_officer_caller(app) -> void:
 	app.record_officer_caller_previous_content = Callable()
 
 
-## 源: void CaptureRecordOfficerCaller()
 static func capture_record_officer_caller(app) -> void:
 	var caller = app.menu
 	var uses_fc_layout: bool = caller != null and caller.fc_layout and caller.x == 177 \
@@ -41,7 +39,6 @@ static func draw_record_officer_caller(app, target, painter) -> void:
 			caller.selection)
 
 
-## 源: void UpdateRecordOfficerCursor(float deltaTime)
 static func update_record_officer_cursor(app, delta_time: float) -> void:
 	if app.mode != ScreenMode.MENU or app.record_officer_retained_menu == null or app.record_officer_cursor_retained \
 			or app.menu != app.record_officer_retained_menu:
@@ -64,7 +61,6 @@ static func draw_record_officer_window(app, target, painter, owner, confirmation
 				10, show_cursor and row == owner.selection)
 
 
-## 源: void ConfigureRecordOfficerWindow(bool confirmation)
 static func configure_record_officer_window(app, confirmation: bool) -> void:
 	if confirmation:
 		app.configure_confirmation_menu()
@@ -82,7 +78,6 @@ static func configure_record_officer_window(app, confirmation: bool) -> void:
 	app.record_officer_cursor_retained = false
 
 
-## 源: void ShowRecordOfficerChoice(List<MenuEntry> entries, Action back, bool confirmation = false)
 static func show_record_officer_choice(app, entries: Array, back: Callable, confirmation: bool = false) -> void:
 	var generation: int = app.record_officer_generation
 	app.record_officer_menu_epoch += 1
@@ -107,7 +102,6 @@ static func show_record_officer_choice(app, entries: Array, back: Callable, conf
 	configure_record_officer_window(app, confirmation)
 
 
-## 源: void FinishRecordOfficerMessages()
 static func finish_record_officer_messages(app) -> void:
 	app.menu = null
 	app.record_officer_retained_menu = null
@@ -115,7 +109,6 @@ static func finish_record_officer_messages(app) -> void:
 	app.pump_actions()
 
 
-## 源: void ShowRecordOfficer()
 static func show_record_officer(app) -> void:
 	app.release_field_talk()
 	app.record_officer_generation += 1
@@ -175,7 +168,6 @@ static func show_record_officer_save_prompt(app) -> void:
 	GameRecords.open_save(app, func(): show_record_officer(app), func(): finish_record_officer_messages(app))
 
 
-## 源: void CallCourtOfficer()
 static func call_court_officer(app) -> void:
 	var call = CourtNoticeRules.project_call(app.state.story_phase, app.state.parent_place,
 			CampaignRuntime.current_court(app.state), CampaignRuntime.pending_court(app.state),
@@ -188,7 +180,6 @@ static func call_court_officer(app) -> void:
 	record_officer_say(app, call.first_dialogue, arrival if call.requires_arrival_fade else Callable())
 
 
-## 源: void StartRecordOfficerFade(Action completed, Action atBlack = null)
 static func start_record_officer_fade(app, completed: Callable, at_black: Callable = Callable()) -> void:
 	var generation: int = app.record_officer_generation
 	app.transition_music_held = true
@@ -224,8 +215,6 @@ static func start_record_officer_fade(app, completed: Callable, at_black: Callab
 	)
 
 
-## BattleView 桩（scripts/presentation/original_battle_view.gd）只落了 ArmyReadoutLayer，
-## BattleView.DrawSurrenderMenu(app 无关，静态)。
 const DOCK_TEXT_SIZE: int = 9
 
 static func _draw_surrender_menu(screen, art, rows: Array, x: int, y: int, width: int, selection: int) -> void:
@@ -233,6 +222,3 @@ static func _draw_surrender_menu(screen, art, rows: Array, x: int, y: int, width
 	for row in range(rows.size()):
 		UiSkin.choice_row(screen, rows[row], Rect2i(x + 2, y + 7 + row * 16, width - 4, 16),
 				DOCK_TEXT_SIZE, selection == row)
-
-
-## 按装配契约经 `app.RecordDirectory()` 转发（见 archive/docs_generated/stubs_RTH.md），本模块不再重复实现。

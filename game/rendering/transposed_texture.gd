@@ -1,8 +1,4 @@
-# game/rendering/transposed_texture.gd
-# transpose 采样（BlitCore: dest(xx,yy) ← src(yy,xx)）＝纹理主对角转置：
-# 预生成转置纹理替身（T'[a,b] = T[b,a]），让 Sprite2D 用普通 region 直贴，
-# 避免旋转+镜像的组合歧义。世界卧床角色（WorldScene）与战斗阵亡精灵
-# （BattleScene）共用。
+## 沿主对角线转置贴图，让卧床和阵亡角色共用同一套 Sprite2D 区域坐标。
 class_name TransposedTexture
 extends RefCounted
 

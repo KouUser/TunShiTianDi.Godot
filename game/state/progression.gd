@@ -1,3 +1,4 @@
+## 从累计经验计算历练和计策点成长。前 50 项沿用原版经验表，此后每升一级，所需的额外经验比上一级多 4000。
 extends RefCounted
 class_name Progression
 

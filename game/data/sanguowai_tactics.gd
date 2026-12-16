@@ -1,3 +1,4 @@
+## 计策、阵法和武将习得表。建表时按编组和武将编号建立索引，战斗和行军菜单共用。
 class_name SanguowaiTactics
 extends RefCounted
 

@@ -1,11 +1,4 @@
-## 原版 ROM 音频事件映射（纯静态规则 + Effect 编号表）；调用方拥有事件时序与播放。
-##
-##   FieldEscapeAnimation=0x13 —— 保留该空洞，不做连续化）。跨文件引用形态
-##   SoundRules.SoundCue.MenuMove。
-## - Math.Max/Math.Min(int) → GDScript 全局 max/min（整数语义一致，sanguowai_tactics.gd 先例）。
-## - int[] tracks = {...} → const Array（只读使用）。
-## - state.Flag(CampaignFlags.StoryBit(0x1D))：CampaignFlags 为 CampaignContracts 内部类
-
+## 将游戏事件映射到原版音效队列和音乐编号。编号 0x12 留空，以免后续音效错位。
 class_name SoundRules
 extends RefCounted
 

@@ -1,21 +1,5 @@
-## 三档 journey-N.json 存档读写（原子替换 + 写后回读校验）。
-##
-##   "user://Records"；Path.Combine → _Combine（"/" 分隔；res:///user:// 虚拟根
-##   FromJson<GameState>，因此 GameState 的字段级 JSON 编解码（本文件
-##   写出 = JSON.stringify(dict, "    ")：4 空格缩进、"key": value；
-##   写入用 FileAccess.store_string = UTF-8 无 BOM，逐字节对齐 new UTF8Encoding(false)。
-##   UTF-8（两边互读都是合法 JSON）。
-## - JsonUtility 语义照搬：缺 key 保留字段初始化值（mapVariants=256×0、
-##   sharedItemSlots=0xC8×0 因此显式补默认）；null 数组 → []；bool 用
-##   is bool / is String 判定（JSON true/false 或 "true"/"True"），其余数字 → !=0。
-##   Godot 的 JSON.parse_string 把**所有数字解析成 float**（实测 4.7），整型字段
-##   （对静态已知类型取 void 返回值甚至是解析错误），所以 _ValidateGate 两种签名都吃：
-##   不变式（version / romSha256 / level / 坐标 / party / formation / mapVariants）
-##   自行判定。不变式检查始终再跑一遍，作为对上游 Validate 的交叉校验。
-## - File.Replace(temp, path, backup, true) → _Replace：备份已存在先删；有备份名
-##   目标文件创建时间/ACL，Godot 只有 rename，两条 rename 之间有极短空窗且创建时间
-##   取新值；读侧永远只会看到完整文件这一点保持一致。
-
+## 读写三份 journey-N.json。先写临时文件并回读校验，再备份旧文件、替换正式文件。
+## 兼容旧存档时保留缺失字段的默认值，把 JSON 中的数值还原为对应的整数类型。
 class_name SaveStore
 extends RefCounted
 
@@ -27,17 +11,14 @@ func _init(directory: String) -> void:
 	_directory = directory
 
 
-## 源: public string PathFor(int slot)。
 func path_for(slot: int) -> String:
 	return _combine(_directory, "journey-" + str(clampi(slot, 1, RecordRules.UI_SLOT_COUNT)) + ".json")
 
 
-## 源: public bool Exists(int slot)。
 func exists(slot: int) -> bool:
 	return FileAccess.file_exists(path_for(slot))
 
 
-## 源: public void Save(GameState state, int slot)。
 func save(state, slot: int) -> bool:
 	if state == null:
 		push_warning("Save called with a null state.")
@@ -64,7 +45,6 @@ func save(state, slot: int) -> bool:
 	return _move(temporary, path)
 
 
-## 源: public bool TryLoad(int slot, out GameState state, out string error)
 func try_load(slot: int) -> Array:
 	var path := path_for(slot)
 	if not FileAccess.file_exists(path):

@@ -219,7 +219,6 @@ static func _copy_target(app, source: int) -> void:
 	_slots(app, "复制到空位", free[0], choose, back)
 
 
-## 源: string ApplyOriginalRecordParagraphIndent(int id, string text)
 static func apply_original_record_paragraph_indent(app, id: int, text) -> String:
 	if id != 0x071 and id != 0x072:
 		return text
@@ -231,7 +230,6 @@ static func apply_original_record_paragraph_indent(app, id: int, text) -> String
 	return "\n".join(lines)
 
 
-## 源: void StartOriginalRecordNewGame()
 static func start_original_record_new_game(app) -> void:
 	# 8B8D->9587 is three source ticks ofC439 black, with noC522.
 	var generation: int = app.records_generation
@@ -245,7 +243,6 @@ static func start_original_record_new_game(app) -> void:
 	)
 
 
-## 源: void StartOriginalRecordResumeTransition()
 static func start_original_record_resume_transition(app) -> void:
 	# One native synchronous preparation tick is explicitly not the
 	# original map-dependent22/26 PPU upload. The verifiedC51A tail
@@ -264,7 +261,6 @@ static func start_original_record_resume_transition(app) -> void:
 	)
 
 
-## 源: void ApplyOriginalRecordResumeLocation()
 static func apply_original_record_resume_location(app) -> void:
 	# Title8BA4->9FAB reconstructs the court's two return records.
 	# This projects location only, never the defeat heal/gold/SP path.
@@ -292,6 +288,5 @@ static func apply_original_record_resume_location(app) -> void:
 	app.party_trail.reset(app.state, true)
 
 
-## 源: public bool ValidationOriginalRecordsActive { get; }（属性 → 同名 static func）
 static func validation_original_records_active(app) -> bool:
 	return app.records_active

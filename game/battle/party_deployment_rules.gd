@@ -1,11 +1,5 @@
-## 出战/地图演员编队（新参考 ROM 0E:9C89 战斗槽 + 0E:842F 地图演员）。
-##
-## - IList<int> 形参不加标注（鸭子类型 .size()/索引），兼容 Array / PackedInt32Array。
-##   异常中止，记录差异；空表即调用方数据错误信号）。
-## - 状态常量 NormalAliveStatus=0x80 / StrategistAliveStatus=0xC0 原样；
-##   `statuses[slot] & 0x80` 位判定、`slot >= 0x80` break 逐行照抄。
-## - 无 out/ref、无除法。
-
+## 从七个队列位置选择五名出战武将和三名地图角色。参见 0E:9C89、0E:842F。
+## 状态 0x80 表示存活，0xC0 表示存活的军师。
 class_name PartyDeploymentRules
 extends RefCounted
 

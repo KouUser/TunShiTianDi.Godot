@@ -59,14 +59,12 @@ static var settings = null
 static var settings_path := "user://GameplaySettings.json"
 
 
-## 源: static SettingsData Current => settings ??= Load()。
 static func _current():
 	if settings == null:
 		settings = _load()
 	return settings
 
 
-## 源: internal static bool SkipRandomEncounters { get; }（#else 分支）。
 static func skip_random_encounters() -> bool:
 	return bool(_current().skip_random_encounters)
 
@@ -95,17 +93,14 @@ static func fc_bgm() -> bool:
 	return _current().fc_bgm
 
 
-## 源: internal static int ExperienceMultiplier { get; }（#else 分支）。
 static func experience_multiplier() -> int:
 	return int(_current().experience_multiplier)
 
 
-## 源: internal static int GoldMultiplier { get; }。
 static func gold_multiplier() -> int:
 	return int(_current().gold_multiplier)
 
 
-## 源: internal static void SetSkipRandomEncounters(bool skip)。
 static func set_skip_random_encounters(skip: bool) -> void:
 	_update_settings(func(data): data.skip_random_encounters = skip)
 
@@ -134,22 +129,18 @@ static func set_fc_bgm(enabled: bool) -> void:
 	_update_settings(func(data): data.fc_bgm = enabled)
 
 
-## 源: internal static void SetExperienceMultiplier(int multiplier)。
 static func set_experience_multiplier(multiplier: int) -> void:
 	_update_settings(func(data): data.experience_multiplier = _valid_multiplier(multiplier))
 
 
-## 源: internal static void SetGoldMultiplier(int multiplier)。
 static func set_gold_multiplier(multiplier: int) -> void:
 	_update_settings(func(data): data.gold_multiplier = _valid_multiplier(multiplier))
 
 
-## 源: static int ValidMultiplier(int multiplier)。
 static func _valid_multiplier(multiplier: int) -> int:
 	return multiplier if REWARD_MULTIPLIERS.find(multiplier) >= 0 else 1
 
 
-## 源: static SettingsData Load()。
 static func _load():
 	var data := SettingsData.new()
 	var path := settings_path
@@ -173,7 +164,6 @@ static func _load():
 	return data
 
 
-## 源: static void UpdateSettings(Action<SettingsData> update)。
 static func _update_settings(update: Callable) -> void:
 	var data = _load()
 	update.call(data)

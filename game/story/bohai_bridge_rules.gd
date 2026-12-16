@@ -1,11 +1,4 @@
-## 渤海桥（place 0x69）守桥 NPC 规则：Bank0D A83F-A862 方向判定 + 9DC6 32 tick 滑动。
-##
-##   GDScript 消费方引用：BohaiBridgeRules.BohaiBridgeStep，
-##   或别名 const BohaiBridgeStep := BohaiBridgeRules.BohaiBridgeStep。
-##   scriptedPixelOffsetX / direction / x / y / previousX / previousY / flags /
-##   progressFrames / scripted / scriptedFrames / animationCounter + ScriptSnapshot()。
-## - 无 out/ref 参数、无结构体返回；inner class 经全局类名引用
-
+## 渤海桥守卫根据角色相对位置选择方向，在 32 帧内让路（0D:A83F–A862、9DC6）。
 class_name BohaiBridgeRules
 extends RefCounted
 

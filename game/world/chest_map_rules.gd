@@ -1,17 +1,4 @@
-## 原版宝箱地图规则（D8FA-D94D 每城 8 格宝箱窗口 + 隐藏搜索 64 槽）。
-##
-## - 5 个 [Serializable] 数据类 → 本文件 inner class（from_dict 同 rom_data 约定）。
-##   res://assets/resources/Rom/chest_map_data.json。
-##   * Data 加载缺文件/解析失败/Validate 失败 → push_error + 返回 null
-##     （原 throw InvalidOperationException/ArgumentException；不缓存，下次重试）。
-##   * FlagKey/HiddenFlagKey 越界 ArgumentOutOfRangeException → push_error + 返回 -1。
-## - TryCurrencyAward 的 out amount/out isFood → 返回 [ok, amount, isFood]
-##   保留对外使用的"便捷版"（走缓存 Data()）原名，"显式 data 版本"重命名加后缀 In：
-##   FindAtIn / FindHiddenAtIn / ResolveBlockIn / TryCurrencyAwardIn /
-##   context 参数不加类型。
-##   preload 别名引用）。
-##   相同的显式边界检查（places 范围检查已照搬）。
-
+## 根据各城的八个宝箱位和 64 个隐藏调查位查询奖励、标记和地块（D8FA–D94D）。
 class_name ChestMapRules
 extends RefCounted
 

@@ -65,8 +65,7 @@ func load_place(place: int) -> PlaceMap:
 	return PlaceMap.build(database, self, place)
 
 
-## 7 类 × 256 地块共享缓存（= Unity tiles[category*256+block]，生成公式见
-## WorldAssetGenerator.BlockTile L388-390）。越界返回 null（原界检逐行照抄）。
+## 每类地形保留 256 个编号，低八位相同的地块共用缓存。
 func tile(category: int, block: int) -> RomBlockTile:
 	var index: int = category * 256 + (block & 255)
 	if category < 0 or category >= 7 or index >= 7 * 256:

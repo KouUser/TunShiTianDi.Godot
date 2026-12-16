@@ -1,8 +1,4 @@
-## 新开局动画（bank0D 9587 程序化开场：黑屏→三英雄行军→结义）。
-##
-## - ArgumentOutOfRangeException("slot") → push_error + 返回失败数组（记录差异）。
-##   且 build≥0、TicksPerStep>0（GDScript 无 `//`，`@/` 为 floor，勿混用）。
-
+## 计算开场行军和结义画面的帧序列（0D:9587）。
 class_name OpeningRules
 extends RefCounted
 

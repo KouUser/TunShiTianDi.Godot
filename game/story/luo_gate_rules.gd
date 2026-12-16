@@ -1,10 +1,4 @@
-## 洛阳城门暗号（Fixed F2B0-F2F1：门前 6 次 fresh Up）。
-##
-##   Step(pushCount, …) 的都是标量字段（PushCount/MapVariant9/Opened 拆开传），
-##   不存在依赖 struct 拷贝的别名写回；返回引用安全，另提供 clone()。
-## - UpButton=8 与 FieldInputRules.Up（8）一致（照抄，不引用以免跨文件耦合）。
-## - `& 255` 收口逐行保留；无除法、无 out/ref。
-
+## 洛阳城门暗号要求在门前分别按下六次上键，长按只计一次（F2B0–F2F1）。
 class_name LuoGateRules
 extends RefCounted
 

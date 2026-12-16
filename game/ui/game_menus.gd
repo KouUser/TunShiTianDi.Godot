@@ -3,7 +3,6 @@ class_name GameMenus
 
 const CampaignContractsScript := preload("res://game/story/campaign_contracts.gd")
 
-## 装配批的 int 字段，duck 比较）。
 enum ScreenMode { TITLE, WORLD, MENU, DIALOGUE, WAITING, BATTLE, STATISTICS, TRANSITION, ENDING, OPENING }
 
 enum FieldCommand { GENERALS, TEAM, EQUIPMENT, ITEMS, TACTICS, SAVE, LOAD, SETTINGS }

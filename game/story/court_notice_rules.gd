@@ -1,10 +1,4 @@
-## 原版朝廷朝会：bank0D A072 场景投影 + 9E9E 拜访分支。
-##
-##   Project/ProjectCall 现场构造→返回→只读消费，无“拷贝后各自修改”的用法；返回引用
-##   原样返回 result（DialogueId 保留 originalTextId）。GDScript 无异常中止，记录差异。
-## - static readonly int[] → const Array（元素值 0x7E… 原样，长度不变）。
-## - 无 out/ref 参数。
-
+## 根据朝廷进度确定场景和拜访时的对白分支（0D:A072、9E9E）。
 class_name CourtNoticeRules
 extends RefCounted
 

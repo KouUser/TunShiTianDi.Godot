@@ -1,5 +1,4 @@
-## 三档存档层：叠在三档原生 JSON SaveStore 之上的
-
+## 协调三个存档槽的进度文件、元数据和事务恢复。具体的存档读写由 SaveStore 负责。
 class_name RecordStore
 extends RefCounted
 
@@ -9,7 +8,7 @@ const RulesScript := preload("res://game/state/record_rules.gd")
 const MARKER_FORMAT := "TSTD.RecordSlot"
 const TRANSACTION_FOLDER := ".record-transactions"
 const MAX_DOT_NET_TICKS: int = 3155378975999999999
-## unix 秒 → .NET ticks：(秒 × 1e7) + 621355968000000000（0001-01-01→1970-01-01）。
+## 为兼容历史存档，时间戳沿用从公元元年起每秒一千万个刻度的计数方式。
 const UNIX_EPOCH_TICKS: int = 621355968000000000
 const TICKS_PER_SECOND: int = 10000000
 
@@ -119,7 +118,6 @@ var directory_path: String:
 		return _directory
 
 
-## 源: public RecordStore(SaveStore legacyStore)。
 func _init(legacy_store) -> void:
 	if legacy_store == null:
 		push_error("ArgumentNullException: legacyStore")
@@ -128,14 +126,12 @@ func _init(legacy_store) -> void:
 	_legacy = SaveStoreScript.new(_directory) # Freeze a relative caller path once.
 
 
-## 源: public string MetadataPathFor(int slot)。
 func metadata_path_for(slot: int) -> String:
 	if not _require_legacy_slot(slot):
 		return ""
 	return _combine(_directory, "journey-" + str(slot) + ".record-meta.json")
 
 
-## 源: public RecordSlotInfo GetSlot(int slot)。
 func get_slot(slot: int):
 	if not _require_legacy_slot(slot):
 		return _bad(slot, "存档位置无效。")
@@ -145,7 +141,6 @@ func get_slot(slot: int):
 	return read_slot(slot)
 
 
-## 源: public int ValidMask { get; }（实例属性 → 只读 getter 属性）。
 var valid_mask: int:
 	get:
 		var mask := 0
@@ -155,7 +150,6 @@ var valid_mask: int:
 		return mask
 
 
-## 源: public int OccupiedMask { get; }。
 var occupied_mask: int:
 	get:
 		var mask := 0
@@ -180,7 +174,6 @@ func try_load(slot: int) -> Array:
 	return [false, null, error]
 
 
-## 源: public bool TryCreate(int slot, out string error) → [ok, error]。
 func try_create(slot: int) -> Array:
 	if not RulesScript.is_ui_slot(slot):
 		return [false, "存档位置无效。"]
@@ -195,7 +188,6 @@ func try_create(slot: int) -> Array:
 	return mutate("create", [slot], check, action, verify)
 
 
-## 源: public bool TryDeleteConfirmed(int slot, out string error) → [ok, error]。
 func try_delete_confirmed(slot: int) -> Array:
 	if not RulesScript.is_ui_slot(slot):
 		return [false, "存档位置无效。"]
@@ -240,7 +232,6 @@ func try_copy(source_slot: int, destination_slot: int) -> Array:
 	return mutate("copy", [destination_slot], check, action, verify)
 
 
-## 源: public bool TrySave(GameState state, int slot, out string error) → [ok, error]。
 func try_save(state, slot: int, allow_overwrite: bool = true) -> Array:
 	if not RulesScript.is_legacy_slot(slot):
 		return [false, "存档位置无效。"]
@@ -264,7 +255,6 @@ func try_save(state, slot: int, allow_overwrite: bool = true) -> Array:
 	return mutate("save-started", [slot], check, action, verify)
 
 
-## 源: public bool TryRecover(out string error) → [ok, error]。
 func try_recover() -> Array:
 	var home := _combine(_directory, TRANSACTION_FOLDER)
 	if not DirAccess.dir_exists_absolute(home):
@@ -317,7 +307,6 @@ func try_recover() -> Array:
 	return [true, ""]
 
 
-## 源: RecordSlotInfo ReadSlot(int slot)。
 func read_slot(slot: int):
 	var path: String = _legacy.path_for(slot)
 	var metadata := metadata_path_for(slot)
@@ -367,7 +356,6 @@ func read_slot(slot: int):
 	return empty
 
 
-## 源: static RecordSlotInfo Bad(int slot, string error)。
 static func _bad(slot: int, message: String):
 	var info = RulesScript.RecordSlotInfo.new()
 	info.slot = slot
@@ -376,13 +364,11 @@ static func _bad(slot: int, message: String):
 	return info
 
 
-## 源: string PendingError(int slot)（out error → 见 PendingRecovery）。
 func pending_error(slot: int) -> String:
 	var pending := pending_recovery(slot)
 	return "" if not pending[0] else str(pending[1])
 
 
-## 源: bool PendingRecovery(int slot, out string error) → [pending, error]。
 func pending_recovery(slot: int) -> Array:
 	var home := _combine(_directory, TRANSACTION_FOLDER)
 	if not DirAccess.dir_exists_absolute(home):
@@ -482,7 +468,6 @@ func _acquire_lock() -> Array:
 	return [true, handle]
 
 
-## 源: Transaction Prepare(string operation, int[] slots) → [ok, tx, 异常文本]。
 func _prepare(operation: String, slots: Array) -> Array:
 	var id := _new_guid_n()
 	var folder := _combine(_combine(_directory, TRANSACTION_FOLDER), id)
@@ -523,7 +508,6 @@ func _prepare(operation: String, slots: Array) -> Array:
 	return [true, tx, ""]
 
 
-## 源: void WriteMarker(int slot, Transaction tx) → bool。
 func _write_marker(slot: int, tx) -> bool:
 	var marker = Marker.new()
 	marker.schema_version = 1
@@ -536,7 +520,6 @@ func _write_marker(slot: int, tx) -> bool:
 	return _write_live(metadata_path_for(slot), _json_bytes(marker.to_dict()), tx)
 
 
-## 源: void WriteLive(string path, byte[] bytes, Transaction tx) → bool。
 func _write_live(path: String, bytes: PackedByteArray, tx) -> bool:
 	var staged := _combine(tx.folder, "staged")
 	if not _create_directory(staged):
@@ -549,7 +532,6 @@ func _write_live(path: String, bytes: PackedByteArray, tx) -> bool:
 	return _move(temporary, path)
 
 
-## 源: void Archive(string path, Transaction tx, string name) → bool。
 func _archive(path: String, tx, name: String) -> bool:
 	var folder := _combine(tx.folder, name)
 	if not _create_directory(folder):
@@ -560,7 +542,6 @@ func _archive(path: String, tx, name: String) -> bool:
 	return _move(path, destination)
 
 
-## 源: void WriteJournal(Transaction tx) → bool。
 func _write_journal(tx) -> bool:
 	var target := _combine(tx.folder, "journal.json")
 	var temporary := target + ".writing"
@@ -571,7 +552,6 @@ func _write_journal(tx) -> bool:
 	return _move(temporary, target)
 
 
-## 源: Journal ReadJournal(string path) → [ok, journal, 异常文本]。
 func _read_journal(path: String) -> Array:
 	var read := _read_all_text(path)
 	if not read[0]:
@@ -610,7 +590,6 @@ func _read_journal(path: String) -> Array:
 	return [true, journal, ""]
 
 
-## 源: void Rollback(Transaction tx) → [ok, 异常文本]。
 func _rollback(tx) -> Array:
 	# Validate persisted paths even when restoring an interrupted run.
 	var read := _read_journal(_combine(tx.folder, "journal.json"))
@@ -644,7 +623,6 @@ func _rollback(tx) -> Array:
 	return [true, ""]
 
 
-## 源: IEnumerable<string> SlotPaths(int slot)（6 个存档产物，顺序照抄）。
 func slot_paths(slot: int) -> Array:
 	var path: String = _legacy.path_for(slot)
 	var metadata := metadata_path_for(slot)
@@ -652,7 +630,6 @@ func slot_paths(slot: int) -> Array:
 		metadata, metadata + ".writing", metadata + ".backup"]
 
 
-## 源: static string Hash(string path)（sha256 小写十六进制；读失败返回 ""）。
 static func _hash(path: String) -> String:
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty() and FileAccess.get_open_error() != OK:
@@ -664,7 +641,6 @@ static func _hash(path: String) -> String:
 	return context.finish().hex_encode()
 
 
-## 源: static void RequireLegacySlot(int slot)（原为 throw）。
 static func _require_legacy_slot(slot: int) -> bool:
 	if RulesScript.is_legacy_slot(slot):
 		return true

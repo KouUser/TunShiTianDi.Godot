@@ -1335,8 +1335,7 @@ func apply_experience_total(experience: int, completed: Callable) -> void:
 	GameProgressionScript.apply_experience_total(self, experience, completed)
 
 
-## 调用面与转发清单：archive/docs_generated/stubs_RTF1.md。属主字段已声明，
-
+## 调查过程跨越延时、对白和奖励确认，由当前场景保存进度。
 var search_transaction = null
 var search_after_delay = null
 var search_delay_accumulator: float = 0.0

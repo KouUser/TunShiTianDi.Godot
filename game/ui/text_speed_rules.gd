@@ -1,9 +1,4 @@
-## 文本逐字速度（Fixed DC63..DC77，tile 延迟由会话字节 4F 控制）。
-##
-##   ValidateRaw 非法 → -1；FromSelection 越界 → -1；GlyphFrames 前置校验失败 → 0。
-##   不再用非法 raw 计算。
-## - blank 默认参数 false 保留。无 out/ref、无集合。
-
+## 会话字节 4F 控制逐字显示的间隔（DC63–DC77）。换行、翻页和菜单的等待独立计算。
 class_name TextSpeedRules
 extends RefCounted
 

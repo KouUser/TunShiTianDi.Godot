@@ -1,13 +1,4 @@
-## 劝降（bank0E A443-A53A：候选扫描 / AC 累加响应 / 黄金与赤兔马支付）。
-##
-##   packedState 的 uint 视角 = `& 0xFFFFFFFF`；回包同 RandomRules 做
-##   int32 符号回绕。byte 收口 `& 255`。
-## - TryPayGold(int gold, int demand, out int remainingGold) → 返回 [ok, remainingGold]；
-##   push_error；NextCandidateIndex/FindHorseOffset/CompactPhysicalInventory56 校验失败
-##   分别返回 -1 / 直接 return（GDScript 无异常中止，记录差异）。
-## - CompactPhysicalInventory56 原位修改传入 Array（GDScript Array 引用传递，
-## - Math.Max → Mathf.Max；source6026^2*statistic 为 int 乘法（255^3 < 2^24，无溢出）。
-
+## 按 0E:A443–A53A 的顺序扫描招降候选并处理回应、金钱和赤兔马。
 class_name SurrenderRules
 extends RefCounted
 

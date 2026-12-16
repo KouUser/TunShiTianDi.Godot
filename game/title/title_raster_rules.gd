@@ -1,19 +1,5 @@
-## 0D:88D0 + 固定EF38 标题光栅算术的端口：唯一输入是原96字节89C3 程序参数表，
-## 5 次竖屏计数器复位与名表切换换算成静态美术 UV 条带；运行时不跑 CPU/PPU/逐帧图像。
-##
-##       merged = segments[last]; merged.Height++; segments[last] = merged;
-##   那是"取副本→改副本→写回"，等价于引用语义下的 segments[last].Height += 1
-##   （最终字段值完全一致），故本端口直接原地自增。
-##     SourceCountdown 的 ArgumentOutOfRangeException → push_error + 返回 -1；
-##     Build 的 ArgumentException（packed 长度非96）→ push_error + 返回 []。
-##     packed == null 在 GDScript 里类型层面不可能（参数是 PackedByteArray），
-## - Array.Sort(events, CompareEvents) → events.sort_custom(...)。这里 20 个事件的
-##   Time 天然严格递增（delay ≥ 28 ⇒ highWrite > time，lowWrite = highWrite+33，
-##   restore = lowWrite+21，下一段 time = restore + 881*3），排序是恒等操作，
-##   两者"都不稳定"也无影响。
-##   用 `/` + `@warning_ignore("integer_division")`（time 恒非负，向零截断一致）。
-## - byte[] → PackedByteArray；`packed[i] >> 4`、`packed[i] & 15` 逐字节照抄。
-
+## 用 0D:89C3 的 96 字节参数表还原标题图的五次滚动复位和名表切换（0D:88D0、EF38）。
+## 按扫描行合并连续的纹理区域，运行时直接显示分段贴图。
 class_name TitleRasterRules
 extends RefCounted
 
@@ -64,7 +50,6 @@ class RasterEvent extends RefCounted:
 	var invalidate: bool = false
 
 
-## 源: public static int SourceCountdown(int stage)。
 static func source_countdown(stage: int) -> int:
 	if stage < 0 or stage >= STAGE_COUNT:
 		push_error("ArgumentOutOfRangeException: stage")
@@ -147,7 +132,6 @@ static func build(packed: PackedByteArray, stage: int) -> Array:
 	return segments
 
 
-## 源: static RasterEvent Event(int time, int kind, int value, bool invalidate)。
 static func event(time: int, kind: int, value: int, invalidate: bool) -> RasterEvent:
 	var event := RasterEvent.new()
 	event.raster_time = time

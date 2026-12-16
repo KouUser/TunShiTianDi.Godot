@@ -1,11 +1,4 @@
-## 窗口期角色隐藏（Fixed CC4A/CC79：窗口 16px 网格锚点比较，置位 bit10；
-## 不是 sprite 矩形求交）。
-##
-##   负差值 wrap 行为相同。
-##   （column/row 经 &255 恒 ≥0；width/height 为窗口像素尺寸，ROM 常量恒正，
-##   若未来出现负值需复核，现无此路径）。
-## - 无 out/ref、无集合、无静态状态。
-
+## 按 16 像素网格比较角色锚点与窗口范围，决定角色隐藏标志（CC4A、CC79）。
 class_name WindowSuppressionRules
 extends RefCounted
 

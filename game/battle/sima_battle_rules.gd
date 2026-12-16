@@ -1,13 +1,4 @@
-## 司马懿计策抵抗输入（bank0E B2E3-B31F，D456 确认之后）。
-##
-##   SimaCounterspell → 本 .gd 的 class_name 取 SimaCounterspell
-##   SimaCounterspell.new() / SimaCounterspell.SimaInputResult
-##   （无属性系统刚需；调用方仅读取，私有性以注释约束）。
-## - static readonly Sequence → const 数组（8,8,4,4,2,1,8,4 原样）。
-## - 帧语义逐行保留：先查满 8 再吃本帧输入；第 8 键在帧 255 输入 → 帧 256 判成功；
-##   在帧 256 输入 → TimedOut 优先于本帧输入后的状态。
-## - `newlyPressedButtons &= 255` 保留；无除法、无 out/ref。
-
+## 司马懿战的反制指令在 D456 确认后开始计时，只接受新按下的方向键（0E:B2E3–B31F）。
 class_name SimaCounterspell
 extends RefCounted
 
