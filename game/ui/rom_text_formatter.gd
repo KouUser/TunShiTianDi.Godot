@@ -146,7 +146,7 @@ func helper(source, token: String, address: int, state, context) -> String:
 			if context.remaining_experience != null:
 				return number(source, token, context.remaining_experience, "Invalid remaining experience.")
 			if state != null:
-				return number(source, token, Progression.remaining_experience(state.level, state.experience), "Invalid remaining experience.")
+				return number(source, token, Progression.remaining_experience(state.level, state.experience, state.campaign_cleared), "Invalid remaining experience.")
 			return unknown(source, token, "$9F24 requires the current level and total experience.")
 		0xD58A:
 			if context.name_table_value != null:

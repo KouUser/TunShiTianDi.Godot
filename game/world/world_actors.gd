@@ -93,6 +93,8 @@ func enter_scene(state, runtime) -> void:
 			actor.previous_x = actor.x
 			actor.previous_y = actor.y
 		actor.visible = runtime.npc_visible(npc, state)
+		if actor.visible and place == WorldTransitionRules.SI_SHUI_PASS and npc.slot == 0:
+			_place_sun_ce(actor, state)
 		# E84F reuses the previous deployment's graphics, while the
 		# record's own identity still drives interaction and flags.
 		if (npc.sprite_flags & 0x40) != 0 and previous_appearance >= 0 \
@@ -119,6 +121,25 @@ func enter_scene(state, runtime) -> void:
 	ZuoCiTrial.deploy(self, state)
 	GuanYuHealing.deploy(self, state)
 	TimeRift.deploy(self, state)
+	CaoCaoTomb.deploy(self, state)
+
+
+## 孙策在关门前等候。用进关方向选边，转身或读档不会把他调到华雄身后。
+func _place_sun_ce(actor: NpcMotionRules.NpcMotionState, state: GameState) -> void:
+	if state.returns.is_empty():
+		return
+	var entry: GameState.WorldReturn = state.returns.back()
+	if entry.place != 0 or entry.direction != 2:
+		return
+	# 南侧沿用原位 (119, 394)，北侧同样离关门三格。旧档的队伍可能正站在新位置上。
+	actor.y = 388
+	actor.previous_y = actor.y
+	actor.direction = 0
+	for x in [119, 120, 118, 121]:
+		if not party_trail.occupies(state, x, actor.y):
+			actor.x = x
+			actor.previous_x = x
+			break
 
 
 ## 支线访客只存在于当次场景，沿用地图角色的碰撞、朝向和交谈判定。

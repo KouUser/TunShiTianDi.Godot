@@ -30,7 +30,7 @@ func _init(database_: RomDatabase, navigation_: WorldNavigation, art_: RomArt,
 
 ## 可见图块由地形规则直接解析。进入地点时无须再为全图生成 NPC、传送点和图层。
 func scenery_for(place: int, category: int) -> MapSceneryRules:
-	if place < 0 or place >= 128 or TimeRiftMap.contains(place):
+	if place < 0 or place >= 128 or TimeRiftMap.contains(place) or CaoCaoTomb.contains(place):
 		return null
 	var entry = database.place(place)
 	if entry == null or entry.category != category:
@@ -82,6 +82,9 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 			continue
 		var appearance: int = actor.appearance_id_override if actor.appearance_id_override >= 0 else npc.general_id
 		var draw := _make_draw(appearance, actor.direction, actor.animation, x, y, actor.transpose_image)
+		draw.opacity = actor.exit_opacity
+		if state.place == CaoCaoTomb.CRYPT and npc.general_id in CaoCaoTomb.GUARDS:
+			draw.opacity *= 0.65
 		draw.world_position = Vector2(actor.pixel_x, actor.pixel_y + WorldVisualRules.SPRITE_Y_OFFSET)
 		if actor.screen_position_override or actor_screen_offset_y != 0:
 			draw.world_position = Vector2(x + camera_x, y + camera_y)

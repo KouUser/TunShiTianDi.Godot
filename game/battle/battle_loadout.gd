@@ -33,7 +33,6 @@ const VETERAN_SHIELDS := [0, 0, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x14B]
 const VETERAN_ARMOR := [0, 0, 3, 5, 7, 8, 9, 10, 10]
 const GUARD_WEAPON := [0, 0, 3, 4, 5, 7, 13, 13, 14]
 const GUARD_DEFENSE := [0, 0, 4, 7, 8, 9, 12, 12, 14]
-const GUARD_TROOPS := [0, 0, 100, 120, 150, 240, 450, 420, 210]
 
 
 static func equip_veteran(database, unit, chapter: int, choice: int) -> void:
@@ -41,8 +40,6 @@ static func equip_veteran(database, unit, chapter: int, choice: int) -> void:
 	unit.name = "精锐兵"
 	unit.strength = mini(235, unit.strength + chapter * 12)
 	unit.agility += 16
-	unit.max_soldiers *= 2
-	unit.soldiers = unit.max_soldiers
 	unit.weapon = VETERAN_WEAPONS[chapter][choice]
 	var gear: Array = GUARD_ARMOR[VETERAN_ARMOR[chapter]]
 	unit.armor = gear[0]
@@ -51,44 +48,33 @@ static func equip_veteran(database, unit, chapter: int, choice: int) -> void:
 	apply_equipment(database, unit)
 
 
-## 在固定等级的兵力上按章节补齐守军装备，重要据点另有近卫增援。
-static func reinforce_garrison(database, unit, battle_id: int, chapter: int, leader: bool) -> void:
+## 强化装备和属性时保留一代兵力。近卫和精锐也使用所在区域的士兵表。
+static func reinforce_garrison(database, unit, battle_id: int, chapter: int) -> void:
 	if chapter == 1:
-		# 黄巾军先补随行士兵的基础装备，三兄弟按驻军等级成长。
 		if unit.id <= 4:
 			unit.strength += 16
 			equip_enemy(database, unit, 3, 1)
 		return
 	var stronghold := OfficerLoot.BOSS_DROPS.has(battle_id) or battle_id in [28, 61, 0x47, 77]
-	var bonus := 8 + mini(chapter, 6) * 3
-	if not stronghold and unit.id <= 4:
-		unit.strength = mini(220, unit.strength + 8 * chapter)
-		unit.agility += 16
-		equip_enemy(database, unit, GUARD_WEAPON[chapter] - 1, GUARD_DEFENSE[chapter] - 1)
-		bonus += 10 * chapter
-	if stronghold:
-		# 最后两场连续作战，保留强攻和八卦阵，避免高防、高兵力重复叠加。
-		if chapter == 8:
-			bonus = 12 if leader else 5
-		else:
-			bonus += (14 if leader else 8) + chapter * (4 if leader else 2)
-		if unit.id <= 4:
+	if unit.id <= 4:
+		if stronghold or chapter >= 7:
 			unit.name = "近卫兵"
 			unit.strength = mini(240, unit.strength + 12 * chapter)
 			unit.agility += 32
-			equip_enemy(database, unit, GUARD_WEAPON[chapter], GUARD_DEFENSE[chapter])
-			bonus += GUARD_TROOPS[chapter]
-		elif chapter >= 3 and chapter < 8:
-			var gear: Array = GUARD_ARMOR[GUARD_DEFENSE[chapter]]
-			for part in 3:
-				var field: String = OfficerInventory.SLOTS[part + 1]
-				var current: int = unit.get(field)
-				if gear[part] != 0 and (current == 0 or database.item(gear[part]).defense > database.item(current).defense):
-					unit.set(field, gear[part])
-			apply_equipment(database, unit)
-	# 守军兵力仍按 16 位结算经验。
-	unit.max_soldiers = mini(65535, unit.max_soldiers * (100 + bonus) / 100)
-	unit.soldiers = unit.max_soldiers
+			var tier := 8 if chapter >= 7 else chapter
+			equip_enemy(database, unit, GUARD_WEAPON[tier], GUARD_DEFENSE[tier])
+		else:
+			unit.strength = mini(220, unit.strength + 8 * chapter)
+			unit.agility += 16
+			equip_enemy(database, unit, GUARD_WEAPON[chapter] - 1, GUARD_DEFENSE[chapter] - 1)
+	elif stronghold and chapter >= 3 and chapter < 8:
+		var gear: Array = GUARD_ARMOR[GUARD_DEFENSE[chapter]]
+		for part in 3:
+			var field: String = OfficerInventory.SLOTS[part + 1]
+			var current: int = unit.get(field)
+			if gear[part] != 0 and (current == 0 or database.item(gear[part]).defense > database.item(current).defense):
+				unit.set(field, gear[part])
+		apply_equipment(database, unit)
 
 
 # 普通守军只从常规装备里选。按一回合的伤害系数找相近档次，避免越级配到名器。
@@ -206,10 +192,9 @@ static func from_character(database: RomDatabase, id: int, level: int = 1, enemy
 				and (source.initial_encounter != 0 or source.recruit_enabled != 0)
 		equip_enemy(database, unit, source.weapon_id, source.defense_index, battle_id)
 		unit.accessory = OfficerLoot.enemy_accessory(id, battle_id)
-		unit.max_soldiers = troop_limit(soldiers, unit.accessory, true)
-		unit.soldiers = unit.max_soldiers
 		unit.intelligence = intellect(unit.intelligence, unit.accessory)
 	else:
+		unit.troop_scale = NostalgicOfficer.party_scale(level)
 		unit.weapon_index = source.weapon_id
 		unit.attack = source.attack
 		unit.defense = source.defense
@@ -241,11 +226,8 @@ static func from_party(database: RomDatabase, state, member):
 
 
 static func troop_limit(base: int, item: int, enemy: bool = false) -> int:
-	if item != OfficerLoot.TIGER_TALLY:
-		return base
-	# 我方历练成长可超过 65535，只有敌方沿用原来的虎符上限。
-	var boosted := base * 120 / 100
-	return mini(65535, boosted) if enemy else boosted
+	# 敌方虎符是战利品，守军的开场兵数保持一代数值。
+	return base * 120 / 100 if not enemy and item == OfficerLoot.TIGER_TALLY else base
 
 
 static func intellect(base: int, item: int) -> int:

@@ -18,6 +18,7 @@ class NpcMotionState extends RefCounted:
 	var progress_frames: int = 0
 	var animation_counter: int = 0
 	var visible: bool = true
+	var exit_opacity := 1.0
 	var visibility_override: int = -1
 	var screen_position_override: bool = false
 	var screen_x: int = 0
@@ -63,6 +64,7 @@ class NpcMotionState extends RefCounted:
 		v.progress_frames = progress_frames
 		v.animation_counter = animation_counter
 		v.visible = visible
+		v.exit_opacity = exit_opacity
 		v.visibility_override = visibility_override
 		v.screen_position_override = screen_position_override
 		v.screen_x = screen_x

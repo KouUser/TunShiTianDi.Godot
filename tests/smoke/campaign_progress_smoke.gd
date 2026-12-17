@@ -280,6 +280,40 @@ func test_search_and_departure() -> void:
 	print("SEARCH failures=", failures)
 
 
+func _sishui_step(direction: int) -> bool:
+	tick(false, 3)
+	if not app.move_direction(direction):
+		return false
+	for frame in 240:
+		tick(false)
+		if app.mode == ScreenMode.WORLD and not app.moving:
+			return true
+	return false
+
+
+func test_sishui_sun_ce() -> void:
+	for direction in [2, 0]:
+		fresh()
+		state.story_phase = 2
+		var side := "汜水关北口" if direction == 2 else "汜水关南口"
+		WorldTransitionRules.travel_to_city(state, 292, 171 if direction == 2 else 173)
+		NativeSmokeDriver.validation_fixture_scene(app, state.x, state.y, 0, direction, true)
+		# 从大地图进关后直走三步，不用 face() 把队伍传送到 NPC 身边。
+		for step in 4:
+			check(_sishui_step(direction), side + "走到关前")
+		state.direction = (direction + 2) % 4
+		reload_record()
+		check(not app.move_direction(direction), side + "转身读档后孙策仍在来路一侧")
+		var target = app.resolve_field_interaction()[3]
+		check(target != null and target.general_id == 0x56 and npc_reply(0).id == 0x12D, side + "孙策断粮对白")
+		check(press_a() and state.flag(F.place_exited(WorldTransitionRules.SI_SHUI_CAMP)), side + "孙策对话退场")
+		check(not press_a(), side + "再次按 A 不重复触发")
+		reload_record()
+		for step in 3:
+			check(_sishui_step(direction), side + "退场后通行")
+		check(SiegeRules.find_triggered_battle_dir(state, db, direction) == 6, side + "前方仍是华雄战")
+
+
 func test_luoyang_seal() -> void:
 	var seal := OfficerLoot.FAQIU_SEAL
 	fresh()
@@ -495,11 +529,13 @@ func test_full_story() -> void:
 	state.set_flag(0x607F5D, true)
 	state.set_flag(F.story_bit(0x1A), true)
 	enter(0x24, 0, 0, 0x5D)
+	check(not CaoCaoTomb.open(state), "成都急报前曹操陵未开放")
 	talk(0)
 	check(state.flag(F.story_bit(0x12)) and state.formation.count(0xD5) == 1 and not state.is_in_reserve(0xD5)
 		and not state.owns_character(0xA9) and not state.owns_character(0xAA) and state.validate(), "关张离队，孔明从编成所自动归队")
 	reload_record()
 	check(state.party.size() == 6 and state.has_character(0xD5), "关张离队后读档")
+	check(CaoCaoTomb.open(state), "成都急报后读档保留曹操陵线索")
 	fixed_win(0x28)
 	fixed_win(0x29)
 	enter(0x24, 0, 0, 0x5D)
@@ -522,11 +558,16 @@ func test_yuan_shu() -> void:
 		var label := "南阳拒绝%d次 " % refusals
 		fresh()
 		state.detach_story_member(0xA8)
+		# 袁绍拦路必须实际扛过奇袭。各分支使用同一支有防具的队伍和相同的战斗种子。
+		state.random_seed = 19890519
 		state.level = 45
 		state.experience = Progression.next_level_experience(44)
 		for member in state.party:
 			member.soldiers = 10000
 			member.maximum_soldiers = 10000
+			member.armor = 0x60
+			member.helmet = 0x6C
+			member.shield = 0x135
 		NativeSmokeDriver.validation_fixed_victory(app, 0x13)
 		settle(1, refusals)
 		reload_record()
@@ -901,6 +942,7 @@ func run() -> void:
 	audit_tables()
 	test_gifts()
 	test_search_and_departure()
+	test_sishui_sun_ce()
 	test_luoyang_seal()
 	test_shui_jing_book()
 	test_materials()

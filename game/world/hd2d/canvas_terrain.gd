@@ -56,7 +56,9 @@ func prepare_lens(projection: HdProjection, place: int, category: int,
 		return
 	_projection_key = key
 	_last_lens = projection.lens
-	var rows := 4 if category == 5 else (1 if category == 2 or place == 17 else 2)
+	# 陵墓内的石像和柱子跨两格，投影必须能从上半格找到下半格的落脚点。
+	var low_cave := (category == 2 or place == 17) and not CaoCaoTomb.contains(place)
+	var rows := 4 if category == 5 else (1 if low_cave else 2)
 	lit_surface.material = null if projection.lens == HdProjection.FLAT else surface_material
 	for material: ShaderMaterial in [surface_material, actor_material, contact_material, petals.material, particles]:
 		projection.apply_to(material)
@@ -109,7 +111,7 @@ func build_relief(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], base:
 				_relief.blit_rect_mask(_town[cell], _mask(_tiles[cell]), Rect2i(0, 0, TILE, TILE), dest)
 	else:
 		HdTerrain.build(layout, blocks, _tiles, base, _paint_strip)
-		if layout.category == 2 or layout.place_id == 17:
+		if (layout.category == 2 or layout.place_id == 17) and not CaoCaoTomb.contains(layout.place_id):
 			# 与火光共用缓存坐标。只让盆沿和铁架投影，火星和两脚之间仍透光。
 			for page in layout.pages:
 				if not page.bounds.intersects(_area):
@@ -209,18 +211,20 @@ func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: f
 	var count := 0
 	for actor in actors:
 		if actor.visible and actor.casts_ground_shadow:
-			contact(count, actor.position - origin + HdProjection.FOOT * actor.scale.y, false, actor.scale.y)
+			contact(count, actor.position - origin + HdProjection.FOOT * actor.scale.y, false,
+					actor.scale.y, actor.self_modulate.a)
 			count += 1
 	hide_unused(count)
 
 
-func contact(index: int, point: Vector2, fallen: bool, factor := 1.0) -> void:
+func contact(index: int, point: Vector2, fallen: bool, factor := 1.0, opacity := 1.0) -> void:
 	if index == _shadows.size():
 		var shadow := contact_template.duplicate() as ColorRect
 		shadow.material = contact_material
 		add_child(shadow)
 		_shadows.append(shadow)
 	var node := _shadows[index]
+	node.self_modulate.a = opacity
 	node.size = (Vector2(26, 8) if fallen else Vector2(22, 10)) * DETAIL * factor
 	node.position = ((point + Vector2(2.5 * factor, 0)) * DETAIL - node.size * 0.5).round()
 	node.show()

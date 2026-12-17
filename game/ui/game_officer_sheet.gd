@@ -132,7 +132,7 @@ static func _draw_identity(app, target, layout: FieldMenuLayout, bounds: Rect2i,
 	var family := WeaponRules.officer_label(unit.id, unit.weapon)
 	_pair(app, target, layout, FieldMenuLayout.row(details, 1, 3), "武器类型", family)
 	var terrain: int = profile.terrain if profile != null else 0
-	var terrain_name: String = {2: "平", 4: "山", 8: "水"}.get(terrain, "--")
+	var terrain_name: String = {2: "平", 4: "山", 6: "林", 8: "水"}.get(terrain, "--")
 	var line := FieldMenuLayout.row(details, 2, 3)
 	var map := line
 	map.size.x = layout.pixels(145)

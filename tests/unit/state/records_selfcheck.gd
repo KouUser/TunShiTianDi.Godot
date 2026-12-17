@@ -121,6 +121,10 @@ func _run() -> void:
 
 	# ---- 3. 开局（Started）+ 字段级往返保真 ----
 	var state = GameState.new_game(true)
+	var seeds := {}
+	for i in 8:
+		seeds[GameState.new_game().random_seed] = true
+	_check(not seeds.has(0) and seeds.size() > 1, "新游戏使用随机非零种子")
 	# 个 0。长度不符记为失败（会连带让 GameState.Validate 拒绝状态）；元素含 null
 	# 只打印 NOTE（上游 Array.resize 补 null 的已知缺口，由 _NativeArrayLengths 兜底）。
 	_eq(state.map_variants.size(), 256, "NewGame 的 mapVariants 长度（C# new int[256]）")
@@ -139,6 +143,7 @@ func _run() -> void:
 	# 复用 NewGame 生成的空位（physicalSlot 3..6），不要再造重复槽位。
 	state.vacant_slots[0].march_soldiers = 42
 	state.detox_steps = 11
+	state.encounter_steps = 27
 	var saved: Array = store.try_save(state, 1)
 	_eq(saved[0], true, "TrySave(1) 成功: " + str(saved[1]))
 	_eq(_kind(store, 1), RulesScript.RecordSlotKind.STARTED, "保存后状态为已开局")
@@ -157,6 +162,8 @@ func _run() -> void:
 	_eq(back.map_variants.size(), 256, "mapVariants 长度256")
 	_eq(int(back.vacant_slots[0].march_soldiers), 42, "vacantSlots[0].marchSoldiers 往返")
 	_eq(int(back.detox_steps), 11, "detoxSteps 往返（March 分部字段）")
+	_eq(back.encounter_steps, 27, "正式存档保留遇敌步数")
+	_eq(GameState.from_dict(state.to_dict()).encounter_steps, 27, "状态快照保留遇敌步数")
 	_eq(back.shared_item_slots.size(), 0xC8, "sharedItemSlots 长度0xC8")
 	_eq(int(back.gold), 100, "gold 往返")
 	_eq(back.play_seconds, 3672.5, "累计时长保留小数")
@@ -165,7 +172,9 @@ func _run() -> void:
 	var old_data := SaveStore._to_dict(back)
 	old_data.erase("savedAtUnix")
 	old_data.erase("playSeconds")
+	old_data.erase("encounterSteps")
 	var old_state = SaveStore._from_dict(old_data)
+	_eq(old_state.encounter_steps, 0, "旧档从保护期开始")
 	_check(old_state.has_saved_position and old_state.play_seconds < 0, "旧档缺少时长时保留原有地点")
 	old_data.erase("place")
 	_check(not SaveStore._from_dict(old_data).has_saved_position, "缺少地点才回退到主城")

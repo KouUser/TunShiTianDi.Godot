@@ -13,6 +13,7 @@ const COLUMNS := MapSceneryRules.COLUMNS
 const PAGE := 8 # 世界按 8×8 区分页，最大纹理 2048×1920。
 const NAMES := {0: "world", 5: "starting_house", 124: "daxing", 125: "qingzhou",
 	126: "xuzhou", 127: "lousang", 113: "luoyang",
+	CaoCaoTomb.COURT: "cao_cao_court", CaoCaoTomb.GALLERY: "cao_cao_gallery", CaoCaoTomb.CRYPT: "cao_cao_crypt",
 	TimeRiftMap.CAVE: "yuan_shu", TimeRiftMap.WORLD: "rift"}
 
 var painter := preload("res://tools/fc2_map_sections.gd").new()
@@ -38,12 +39,14 @@ func _initialize() -> void:
 	for group in GROUPS:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ROOT + group))
 	var rift_only := OS.get_cmdline_user_args().has("--rift")
-	if rift_only:
-		# 保持已编辑地点的素材和偏移不变。两张附加地图始终排在原始数据之后。
+	var tomb_only := OS.get_cmdline_user_args().has("--tomb")
+	var incremental := rift_only or tomb_only
+	if incremental:
+		# 只重烘焙末尾的附加图页，保留已编辑的主线地图和偏移。
 		index = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
 		var end := 0
 		for key in index.keys():
-			if TimeRiftMap.contains(int(key)):
+			if CaoCaoTomb.contains(int(key)) or (rift_only and TimeRiftMap.contains(int(key))):
 				index.erase(key)
 				continue
 			for page in index[key]:
@@ -57,12 +60,26 @@ func _initialize() -> void:
 		printerr("请先用 bake_fc2_tiles.gd --rift 制作隐藏关地形。")
 		quit(1)
 		return
-	var places := [] if rift_only else range(128)
+	var places := [] if incremental else range(128)
 	places.erase(TimeRiftMap.CAVE)
 	places.erase(TimeRiftMap.WORLD)
-	places.append_array([TimeRiftMap.CAVE, TimeRiftMap.WORLD])
+	for place in CaoCaoTomb.NAMES:
+		places.erase(place)
+	if not tomb_only:
+		places.append_array([TimeRiftMap.CAVE, TimeRiftMap.WORLD])
+	places.append_array(CaoCaoTomb.NAMES.keys())
+	var tomb_art := preload("res://tools/fc2_tomb.gd").new()
+	if not tomb_art.prepare() or tomb_art.painted_atlas.save_png(tomb_art.COLORED) != OK:
+		printerr("无法生成曹操陵彩色图集，请检查 bake_fc2_tiles.gd --tomb 的输出。")
+		quit(1)
+		return
 	for place: int in places:
 		var category: int = db.place(place).category
+		if CaoCaoTomb.contains(place):
+			var tomb := tomb_art.build(place)
+			index[str(place)] = []
+			_save_page(place, category, CaoCaoTomb.AREA, tomb.cells, tomb.image)
+			continue
 		var bounds := _bounds_for(place, category)
 		if bounds.is_empty():
 			continue
@@ -101,10 +118,10 @@ func _initialize() -> void:
 				else:
 					data = _layout(place, category, rect)
 				_save_page(place, category, rect, data, painter.compose(place, category, rect.size, data, source))
-	if not rift_only and painter.banks.build(painter).save_png(WorldVisualRules.SHORE_ATLAS) != OK:
+	if not incremental and painter.banks.build(painter).save_png(WorldVisualRules.SHORE_ATLAS) != OK:
 		printerr("写入村镇岸线失败")
 		failed = true
-	if not rift_only and not failed and not colors.overlays():
+	if not incremental and not failed and not colors.overlays():
 		printerr("写入补景色板失败")
 		failed = true
 	if not failed:
@@ -179,13 +196,19 @@ func _pages(box: Rect2i) -> Array[Rect2i]:
 func _layout(place: int, category: int, area: Rect2i) -> PackedByteArray:
 	var layout := PackedByteArray()
 	layout.resize(area.get_area())
+	# 徐庶洞以炸开后的通道铺底，岩壁收边、地纹都保持连续。封路时由剧情层叠上挡路石。
+	var variants = null
+	if place == 0x17:
+		variants = PackedByteArray()
+		variants.resize(256)
+		variants[5] = 1
 	for row in area.size.y:
 		var y := area.position.y + row
 		var encoded := ViewportRules.continuous_tile_y_to_encoded_tile_y(y)
 		for col in area.size.x:
 			var x := area.position.x + col
-			var tile := db.block_at(x, encoded, category, null, place)
-			var scenery := rules.try_get_block(place, category, x, y, null, tile)
+			var tile := db.block_at(x, encoded, category, variants, place)
+			var scenery := rules.try_get_block(place, category, x, y, variants, tile)
 			if scenery[0]:
 				tile = scenery[1]
 			if category == 3 and col == 0 and WorldTransitionRules.find_stair(db, x, encoded, place) != null:
@@ -210,7 +233,7 @@ func _save_page(place: int, category: int, area: Rect2i, data: PackedByteArray, 
 		name += "_" + NAMES[place]
 	var file := "%s/%s_%03d_%03d.png" % [GROUPS[category], name, area.position.x, area.position.y]
 	# 两幅大地图已在分页前整幅分色。
-	if place not in [0, TimeRiftMap.WORLD]:
+	if place not in [0, TimeRiftMap.WORLD] and not CaoCaoTomb.contains(place):
 		var is_dungeon: bool = category == 3 and not index[str(place)].is_empty()
 		Cutouts.paint_page(image, painter, colors, place, category, data, is_dungeon)
 		signs.paint_page(image, db, place, category, area, data)

@@ -4,6 +4,8 @@ extends RefCounted
 
 const COSTUMES := "res://assets/resources/SanguowaiArt/actor_costumes.png"
 const ACTIONS := "res://assets/resources/SanguowaiArt/actor_actions.png"
+const WEAPON_POSES := "res://assets/resources/SanguowaiArt/officer_weapons.png"
+const WEAPON_WALK := "res://assets/resources/SanguowaiArt/officer_walk.png"
 const STRIP := Vector2i(96, 16)
 const CELLS_PER_POSE := 9
 const FALLEN_POSE := 3
@@ -20,6 +22,26 @@ const RED_ARMOR := {
 static var _costumes: Image
 static var _actions: Image
 static var _variants: Dictionary[int, PixelImage] = {}
+static var _weapons: Image
+static var _weapon_walk: Image
+static var _weapon_frames: Dictionary[int, PixelImage] = {}
+
+
+## 每格保留原角色左右各 16 像素、上方 17 像素的出招区。朝右的我军复用镜像。
+static func weapon_rect(id: int, pose: int) -> Rect2i:
+	return Rect2i((id % 4 * 3 + pose) * 48, (id >> 2) * 32, 48, 32)
+
+
+static func weapon_pose(id: int, pose: int, side: int) -> PixelImage:
+	var key := id * 6 + pose * 2 + side
+	if not _weapon_frames.has(key):
+		if _weapons == null:
+			_weapons = (load(WEAPON_POSES) as Texture2D).get_image()
+		var frame := _weapons.get_region(weapon_rect(id, pose))
+		if side == 0:
+			frame.flip_x()
+		_weapon_frames[key] = PixelImage.new(ImageTexture.create_from_image(frame))
+	return _weapon_frames[key]
 
 
 ## 左列是通用行走，右列是另有地图造型的行走。空条沿用原 SpriteFrames 图集。
@@ -41,7 +63,11 @@ static func variant(id: int, field: bool) -> PixelImage:
 	if id < 0 or (id + 1) * STRIP.y > _costumes.get_height():
 		return null
 	var rect := Rect2i(Vector2i(int(field), id) * STRIP, STRIP)
-	var strip := _costumes.get_region(rect)
+	if _weapon_walk == null:
+		_weapon_walk = (load(WEAPON_WALK) as Texture2D).get_image()
+	var strip: Image = _weapon_walk.get_region(rect) if rect.end.y <= _weapon_walk.get_height() else null
+	if strip == null or strip.is_invisible():
+		strip = _costumes.get_region(rect)
 	var sprite: PixelImage = null
 	if not strip.is_invisible():
 		sprite = PixelImage.new(ImageTexture.create_from_image(strip))

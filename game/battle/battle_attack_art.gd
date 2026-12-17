@@ -6,6 +6,13 @@ const BEFORE_HIT_FRAMES: int = 3
 const SOURCE_SHA256 := "8c2d24803049a9a834a81050137cab17734eec6943e3a3a3ab41946796768c94"
 # 袁胤、赵范、刘璋共用太守形象，原表没有给这三套行走图分配出招动作。
 const GOVERNOR_CLIP := 0x3e
+# 专武动作沿用同类兵器的出招节拍。实际图像由原人物各自的动作帧合成。
+const WEAPON_CLIPS := {
+	WeaponRules.SWORD: 0x10, WeaponRules.BLADE: 0x69, WeaponRules.SPEAR: 0x57,
+	WeaponRules.AXE: 0x49, WeaponRules.BOW: 0x65,
+}
+# 文丑原帧顺序是先伸后收，张苞的蛇矛与握柄分离。烘焙时一并修复。
+const REPAIRED_THRUSTS := [0x5A, 0x72]
 
 static var shared = null
 
@@ -153,9 +160,18 @@ static func _parse_plane_hex(s: String) -> int:
 		value = (value << 4) | s.substr(i, 1).hex_to_int()
 	return value
 
+func officer_clip_id(officer_id: int) -> int:
+	if use_officer_clip != null and officer_id >= 0 and officer_id < use_officer_clip.size() and use_officer_clip[officer_id]:
+		return units[officer_id].clip
+	return -1
+
 func weapon_clip(unit) -> Clip:
-	if unit.id >= 0 and unit.id < use_officer_clip.size() and use_officer_clip[unit.id]:
-		return clips_by_id[units[unit.id].clip]
+	var clip_id := officer_clip_id(unit.id)
+	if clip_id >= 0:
+		var family := WeaponRules.for_officer(unit.id)
+		if family != 0 and family != WeaponRules.attack_family(clip_id):
+			return clips_by_id[WEAPON_CLIPS[family]]
+		return clips_by_id[clip_id]
 	# The equipped weapon selects the original weapon-only poses for
 	# fighters whose walking art has no Sanguowai officer counterpart.
 	var weapon_index: int = unit.weapon_index if unit.weapon_index >= 0 and \
@@ -186,6 +202,10 @@ func draw_weapon(screen, unit, side: int, position: Vector2i, age: int, characte
 	var clip: Clip = weapon_clip(unit)
 	# Subsequent poses each take one additional frame as their CHR is uploaded.
 	var pose: int = weapon_pose_index(unit, age)
+	if clip.replace_actor and (clip.id != officer_clip_id(unit.id) or clip.id in REPAIRED_THRUSTS):
+		var sprite := ActorColors.weapon_pose(unit.id, pose, side)
+		screen.blit(sprite, 0, 0, sprite.width, sprite.height, position.x - 16, position.y - 17)
+		return
 	var frame: Pose = clip.poses[pose]
 	var palette: int = unit_palette(unit.id)
 	if clip.replace_actor:

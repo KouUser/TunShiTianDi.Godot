@@ -742,7 +742,7 @@ static func load_record(app, slot: int) -> void:
 		return
 	# 只在玩家确认并读档成功时换种子，浏览、复制和存档校验都沿用文件原值。
 	var restored: GameState = result[1]
-	restored.random_seed = RandomRules.seed_after_load(restored.random_seed,
+	restored.random_seed = RandomRules.fresh_seed(restored.random_seed,
 			app.state.random_seed if app.state != null else 0)
 	GameSpecialBattles.cancel_special_battle(app)
 	GameEnding.cancel_ending(app)
@@ -753,6 +753,7 @@ static func load_record(app, slot: int) -> void:
 	app.selected_member = 0
 	app.current_item = 0
 	app.state = restored
+	Progression.restore_level(restored)
 	for member in app.state.party:
 		app.state.equip_signature_weapon(member, true)
 	NostalgicOfficer.restore_party_caps(app.state, app.database)

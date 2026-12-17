@@ -38,10 +38,10 @@ const CAVES := [
 	# 徐州洞窟，荆州密道，樊城石洞。明暗面、壁脚和地面分别对齐。
 	"04 2c33d1b7 040c1a18",
 	"04 324ab1b2b3b4b5b6c0c7c8cb 0d06040505040405050c0707",
-	"04 b8b9babbbcbdbec4c5c6c9 130405051e1f181d1b1a1a",
+	"04 b9babbbcbdbec4c5c6c9 0405051e1f181d1b1a1a",
 	"04 edeeeff0f1 0e06070405",
 	"04 e3e4e5e6 0c181a18",
-	"04 cacccdcfdb 0418181813",
+	"04 cacccdcf 04181818",
 	"51 d2d3d6d7d8f2 747823242378",
 	"04 ddde 828e",
 	"11 bf 30",
@@ -102,7 +102,9 @@ const RUINS := [
 
 # 民居和洞窟在一代共用部分编号。04 在民居中为柜台，在洞窟中为岩壁。
 const MAPPING := [
-	WORLD, ROOMS + CAVES + STAIRS, CAVES + STAIRS + ["04 04 80"],
+	WORLD, ROOMS + CAVES + STAIRS + ["04 b8db 1313"],
+	# 徐庶洞的两格障碍单独取二代石阵的石尖和石座，不能再接成洞壁。
+	CAVES + STAIRS + ["04 04 80", "5f dbb8 595a"],
 	PALACES, FORTS, TOWNS, RUINS,
 ]
 const WATER := [0x04, 0xbf, 0xbf, 0xbf, 0x40, 0x40, 0x40]
@@ -118,6 +120,9 @@ var decoded := {}
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var rift := args.has("--rift")
+	var tomb := args.has("--tomb")
+	if tomb:
+		args.remove_at(args.find("--tomb"))
 	if rift:
 		args.remove_at(args.find("--rift"))
 	if args.size() != 1 or FileAccess.get_sha256(args[0]) != SHA256:
@@ -125,6 +130,9 @@ func _initialize() -> void:
 		quit(1)
 		return
 	rom = FileAccess.get_file_as_bytes(args[0]).slice(16)
+	if tomb:
+		quit(0 if preload("res://tools/fc2_tomb.gd").write(self) else 1)
+		return
 	if rift:
 		quit(0 if preload("res://tools/fc2_rift.gd").write(self) else 1)
 		return

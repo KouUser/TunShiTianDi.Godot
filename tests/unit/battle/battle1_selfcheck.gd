@@ -188,20 +188,19 @@ func _initialize() -> void:
 
 	# ── D. BattleRules ─────────────────────────────────────
 	_ok(BR.multiply_q8(180, 0xD7) == 151 and BR.multiply_q8(100, 0x100) == 100 and BR.multiply_q8(100, 292) == 114 and BR.multiply_q8(0, 5) == 0, "D1 MultiplyQ8 仿真对表")
-	_ok(BR.soldier_digits_multiplier(0) == 0 and BR.soldier_digits_multiplier(9) == 1 and BR.soldier_digits_multiplier(100) == 9 and BR.soldier_digits_multiplier(12345) == 25, "D2 兵数位数平方")
+	_ok(BR.physical_q8(65535, 256) == 65535 and BR.physical_q8(255, 256) == 255, "D2 吞二定点乘法")
 	var atk := Types.BattleUnit.new()
-	atk.strength = 100
-	atk.soldiers = 100
-	atk.weapon_index = 1
-	atk.level = 1
+	atk.strength = 250
+	atk.soldiers = 59340
+	atk.attack = 244
+	atk.level = 60
 	var tgt := Types.BattleUnit.new()
-	tgt.soldiers = 100
-	tgt.defense = 10
-	_ok(BR.physical_damage(atk, tgt, 0) == 6, "D3 PhysicalDamage 全链=6（87→6→5→5+1）")
+	tgt.defense = 180
+	_ok(BR.physical_damage(atk, tgt, 7) == 66561, "D3 吞二攻击先计算完整伤害，再在扣兵时截断")
 	tgt.defending = true
-	_ok(BR.physical_damage(atk, tgt, 0) == 3, "D4 守半 (5>>1)+1")
+	_ok(BR.physical_damage(atk, tgt, 7) == 33281, "D4 守半后加一")
 	tgt.defending = false
-	_ok(BR.physical_damage(atk, tgt, 0, false, 256, false, true) == 11, "D5 doubled (5<<1)+1")
+	_ok(BR.physical_damage(atk, tgt, 7, false, 256, false, true) == 133121, "D5 倍击后加一")
 	_ok(BR.tactic_damage(256, 100, 0) == 60, "D6 TacticDamage 100→59+1")
 	_ok(BR.tactic_damage(256, 100, 0, true, true, true) == 8, "D7 TacticDamage 三重半 7+1")
 	_ok(BR.retreat_threshold(true, 0) == 4 and BR.retreat_threshold(false, 1) == 30 and BR.retreat_threshold(false, 3) == 27 and BR.retreat_threshold(false, 5) == 24 and BR.retreat_threshold(false, 9) == 20, "D8 RetreatThreshold")
@@ -286,7 +285,7 @@ func _initialize() -> void:
 	_ok(EN.special_ambush(5, gs98) == 0x4B and EN.special_ambush(5, gs80) == -1 and EN.special_ambush(6, gs80) == 0x4F and EN.special_ambush(6, gs98) == 0x4F and EN.special_ambush(6, gs_zero) == -1, "H14 SpecialAmbush 管亥/黄巾伏兵")
 	var tb := [295]
 	var troop = EN.create_troop(db, 3, 1, tb)
-	_ok(troop != null and troop.id == 3 and troop.level == 1 and troop.strength == 35 and troop.intelligence == 23 and troop.agility == 4 and troop.weapon_index == 3 and troop.defense == 10 and troop.armor_defense == 10 and troop.helmet_defense == 0 and troop.soldiers == NostalgicOfficer.common_troops(1) and troop.tactic_ids == [] and troop.name != "", "H15 CreateTroop 黄巾 ch1 全字段")
+	_ok(troop != null and troop.id == 3 and troop.level == 1 and troop.strength == 35 and troop.intelligence == 23 and troop.agility == 4 and troop.weapon_index == 3 and troop.defense == 10 and troop.armor_defense == 10 and troop.helmet_defense == 0 and troop.soldiers == 100 and troop.tactic_ids == [] and troop.name != "", "H15 CreateTroop 黄巾 ch1 全字段")
 	_ok(tb[0] == -1596098104, "H16 CreateTroop 种子链 %16,%16,%4")
 	var rbp = db.item(0x3F + 3)
 	_ok(troop.attack == (0 if rbp == null else rbp.attack), "H17 CreateTroop 武器攻击接线")
@@ -323,7 +322,11 @@ func _initialize() -> void:
 	_check_party_strategy(db)
 	var fc = BL.from_character(db, 0x08, 1, true)
 	var prof8 = NostalgicOfficer.get_entry(0x08)
-	_ok(fc != null and fc.level == (1 if prof8 == null else prof8.enemy_level) and fc.soldiers == NostalgicOfficer.army_cap(db.character(0x08), fc.level, true) and fc.soldiers > 0 and fc.name == db.character(0x08).name and fc.weapon == 0x112 and fc.weapon_index == 4 and fc.attack == 10, "I3 FromCharacter(enemy) 接线")
+	_ok(fc != null and fc.level == (1 if prof8 == null else prof8.enemy_level)
+			and fc.soldiers == NostalgicOfficer.army_cap(db.character(0x08), fc.level, true)
+			and fc.soldiers > 0 and fc.name == db.character(0x08).name
+			and fc.weapon == 0x108 and fc.weapon_index == 7 and fc.attack == 10,
+			"I3 周超按挥剑动作使用同档短剑")
 	_ok(fc.tactic_ids.size() == SanguowaiTactics.enemy_tactics(0x08, fc.level).size(), "I4 enemy 计表 = EnemyTactics")
 	var fp0 = BL.from_character(db, 0xA8, 10, false)
 	_ok(fp0.soldiers == NostalgicOfficer.army_cap(db.character(0xA8), 10) and fp0.tactic_ids.size() == SanguowaiTactics.player_tactics(0xA8, 10).size(), "I5 FromCharacter(player) ArmyCap/PlayerTactics")
@@ -334,7 +337,7 @@ func _initialize() -> void:
 		if pc != null and not pc.npc_template and NostalgicOfficer.get_entry(pid) == null and pc.ally_soldier_code > 0 and pc.ally_soldier_code < 128:
 			no_profile = pid
 			break
-	_ok(no_profile > 0 and NostalgicOfficer.army_cap(db.character(no_profile), 1) == SC.FIXED_COUNTS[db.character(no_profile).ally_soldier_code], "I7 无档案 ArmyCap→SoldierCount.FixedCap 接线（id=%d）" % no_profile)
+	_ok(no_profile > 0 and NostalgicOfficer.army_cap(db.character(no_profile), 1) == mini(314, SC.FIXED_COUNTS[db.character(no_profile).ally_soldier_code]), "I7 无档案武将按我军起兵上限折算（id=%d）" % no_profile)
 	var np_unit = BL.from_character(db, no_profile, 1, true)
 	_ok(np_unit.level == 1, "I8 无档案 enemy 回落 level1")
 	var member = state.party[0]
@@ -374,7 +377,7 @@ func _initialize() -> void:
 	for id in [1, 5, 6, 7, 10, 0x4B, 0x4F, 0x6F]:
 		_ok(BF.tactic_power_multiplier(eng, 0, id) == 512, "J6 背水承受双倍计伤 %d" % id)
 		_ok(BF.tactic_power_multiplier(eng, 1, id) == 384, "J6 白马承受一点五倍计伤 %d" % id)
-	for id in [0x0B, 0x16, 0x1A, 0x6C, 0x74]:
+	for id in [0x0B, 0x16, 0x1A, 0x6E, 0x74]:
 		_ok(BF.tactic_power_multiplier(eng, 0, id) == 256 and BF.tactic_power_multiplier(eng, 1, id) == 256, "J6 非伤害计不受影响 %d" % id)
 	eng.formations[1].id = 0
 	_ok(BF.tactic_power_multiplier(eng, 0, 7) == 256 and BF.tactic_threshold(eng, 0, 100, 90, 7) == 8, "J7 白马水计威力和命中正常")

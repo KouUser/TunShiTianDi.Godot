@@ -27,17 +27,21 @@ class BattleUnit extends OfficerInventory:
 	# continue to use Soldiers>0 by default. Completed damage clears it.
 	var zero_soldier_alive: bool = false
 	var max_soldiers: int = 0
+	# 随我方实际兵力成长。左慈的镜像沿用同一比例，普通守军和野战敌人保持 1。
+	var troop_scale := 1.0
 	# WeaponIndex is the original $60C0 index (0 = unarmed, 1 = club).
 	var weapon_index: int = 0
 	var loot_weapon_id: int = 0
 	var loot_weapon_strikes_twice: bool = false
 	var is_veteran: bool = false
+	var is_spirit := false
 	var can_reappear_in_field: bool = false
 	var attack: int = 0
 	var defense: int = 0
 	var armor_defense: int = 0
 	var helmet_defense: int = 0
 	var tactic_ids: Array = []
+	var critical_streak: int = 0
 	var defending: bool = false
 	var suspicion_turns: int = 0
 	var confusion_turns: int = 0

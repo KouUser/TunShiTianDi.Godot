@@ -17,9 +17,15 @@ var _fails := 0
 class PoseCapture:
 	var draw_layer := ""
 	var sprite: PixelImage
+	var left: int
 
-	func blit(image: PixelImage, _sx, _sy, _w, _h, _x, _y) -> void:
+	func blit(image: PixelImage, _sx, _sy, _w, _h, x, _y) -> void:
 		sprite = image
+		left = x
+
+	func reach(side: int) -> int:
+		var bounds := sprite.source_texture.get_image().get_used_rect()
+		return left + bounds.end.x if side == 0 else -(left + bounds.position.x)
 
 	func visible() -> bool:
 		if sprite != null:
@@ -54,9 +60,54 @@ func _check_costumes(catalog: CharacterCatalog, art: BattleCharacterArt) -> void
 				var frame := actor.current_texture() as AtlasTexture
 				_check(frame.atlas == strip.source_texture and frame.atlas == appearance.frames[i].atlas
 					and frame.region == Rect2(i * 16, 0, 16, 16), "%02X pose %d" % [id, i])
+				if i >= 4:
+					_check(not actor.flip_h, "%02X left step %d" % [id, i])
+					actor.set_actor(entry, 1, i & 1, null, false, not field)
+					_check(actor.flip_h and actor.current_texture() == frame, "%02X right step %d" % [id, i])
+	var weapons := (load(ActorColors.WEAPON_WALK) as Texture2D).get_image()
+	for id in [0x25, 0x38, 0x71, 0xD4]:
+		_check(weapons.get_region(Rect2i(0, id * 16, 96, 16)).is_invisible(), "%02X unarmed walk" % id)
+	for offset in [0, 16]:
+		var xiahou := art.field_walk(0x7A).pixels
+		var wang := art.walk(0x87).pixels
+		_check(xiahou[6 * 96 + offset + 5].r8 < 20 and xiahou[6 * 96 + offset + 9].r8 > 150,
+				"夏侯惇眼罩两步同侧")
+		_check(wang[6 * 96 + offset + 5].r8 > 200 and wang[6 * 96 + offset + 10].r8 > 200,
+				"王双双眼分明")
 	# 沮授、荀攸共用造型。切换角色时不能沿用上一个人的配色。
 	_check(art.walk(48).pixels != art.walk(211).pixels, "shared body retains individual colors")
 	actor.free()
+
+
+# 只约束新画的普通刀。张辽原有的钩镰刀、三尖两刃刀和铁鞭都有自己的形状。
+func _check_blade(sprite: PixelImage, side: int, pose: int, label: String) -> void:
+	var image := sprite.source_texture.get_image()
+	if side == 0:
+		image.flip_x()
+	var tip := image.get_used_rect().position.x
+	var top := 0
+	while top < image.get_height() and image.get_pixel(tip, top).a == 0:
+		top += 1
+	if top + (11 if pose == 0 else 3) >= image.get_height() or tip + 10 >= image.get_width():
+		_check(false, label + " 刀尖越界")
+		return
+	var straight := true
+	if pose == 0:
+		# 斜举时每两行前移一格，亮刃和暗背平行，柄延续到手。
+		for j in 6:
+			var x := tip + ((j + 1) >> 1)
+			straight = straight and image.get_pixel(x, top + j) == Color.WHITE
+			straight = straight and image.get_pixel(x + 2, top + j).a > 0
+		for j in range(7, 12):
+			straight = straight and image.get_pixel(tip + 8 - ((13 - j) >> 1), top + j).a > 0
+	else:
+		# 落刀后刀背、刃口和刀柄分别落在同一行，避免再套用弯钩。
+		for j in range(2, 7):
+			straight = straight and image.get_pixel(tip + j, top + 3) == Color.WHITE
+			straight = straight and image.get_pixel(tip + j, top + 1).a > 0
+		for j in range(7, 11):
+			straight = straight and image.get_pixel(tip + j, top + 2).a > 0
+	_check(straight, "%s 刀身与握柄 side %d pose %d" % [label, side, pose])
 
 
 func _check_battle_poses(entries: Array, art: BattleCharacterArt, attack: BattleAttackArt,
@@ -82,6 +133,7 @@ func _check_battle_poses(entries: Array, art: BattleCharacterArt, attack: Battle
 		var colors = art.get_battle_colors(id)
 		for side in 2:
 			var poses := {}
+			var reach: Array[int] = []
 			if clip != null and clip.replace_actor:
 				for index in clip.poses.size():
 					capture.sprite = null
@@ -91,6 +143,13 @@ func _check_battle_poses(entries: Array, art: BattleCharacterArt, attack: Battle
 					_check(_has_shading(capture.sprite), "%s side %d attack colors %d" % [label, side, index])
 					if capture.sprite != null:
 						poses[hash(capture.sprite.pixels)] = true
+						if WeaponRules.attack_family(clip.id) == WeaponRules.SPEAR:
+							reach.append(capture.reach(side))
+						if clip.id == BattleAttackArt.WEAPON_CLIPS[WeaponRules.BLADE] \
+								and clip.id != attack.officer_clip_id(id) and id not in [0x1D, 0x25, 0x5E]:
+							_check_blade(capture.sprite, side, index, label)
+			if not reach.is_empty():
+				_check(reach.size() == 2 and reach[1] - reach[0] >= 3, "%s side %d 前刺位移 %s" % [label, side, reach])
 			_check(poses.size() >= 2, "%s side %d distinct poses" % [label, side])
 			capture.sprite = null
 			var drawn := fallen.try_draw(capture, body, side, Vector2i(100, 90), id, colors)

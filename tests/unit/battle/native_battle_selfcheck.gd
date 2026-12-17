@@ -31,6 +31,35 @@ func _label_center_y(label: Label) -> float:
 	return label.position.y + font.get_ascent(size) - 0.38 * size
 
 
+func _check_shared_gauge(app: GameApplication, view: BattleView) -> void:
+	var guan = BattleLoadout.from_character(app.database, 0xA9, 40)
+	var zhang = BattleLoadout.from_character(app.database, 0xAA, 40)
+	var zhou = BattleLoadout.from_character(app.database, 0x66, 40, true)
+	guan.max_soldiers = 2000
+	zhang.max_soldiers = 1000
+	zhou.max_soldiers = 12000
+	var battle := BattleEngine.new([guan, zhang], [zhou])
+	var state := BattleViewState.new()
+	state.phase = BattlePhase.FIRST_COMMAND
+	state.allied_soldiers = [1600, 1000]
+	state.enemy_soldiers = [1600]
+	var ui := app.ui_scene
+	var scene := app.battle_scene
+	for terrain in [BattleBackdrop.BackdropTerrain.PLAINS, BattleBackdrop.BackdropTerrain.WATER]:
+		state.backdrop = terrain
+		ui.begin(428, &"BattleHud", scene)
+		view.draw(ui, battle, state)
+		ui.finish()
+		var allied := scene.unit(0, 0).bar
+		var enemy := scene.unit(1, 0).bar
+		_ok(allied.value == 40 and enemy.value == 40 and scene.unit(0, 1).bar.value == 25,
+				"兵力条采用当前演出兵数，敌将上限不影响刻度")
+		var plain: bool = terrain == BattleBackdrop.BackdropTerrain.PLAINS
+		_ok(allied.material.get_shader_parameter("ink") == PaletteDisplay.color(0x28 if plain else 0x26)
+				and enemy.material.get_shader_parameter("ink") == PaletteDisplay.color(0x22 if plain else 0x28),
+				"重用战斗节点时关羽和周瑜分别在平地和水面显示黄条")
+
+
 func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 	var allies := []
 	var enemies := []
@@ -296,6 +325,7 @@ func _run() -> void:
 			_ok(origin == Vector2(c.x,c.y) and node.flip_h == c.flip_x, tag + "position and facing")
 			_ok(node.modulate.is_equal_approx(c.color), tag + "tint")
 		source.dispose()
+	_check_shared_gauge(app, view)
 	for pixel in [false, true]:
 		GameplaySettings.settings.pixel_font = pixel
 		_check_full_ranks(app, view)
@@ -305,17 +335,19 @@ func _run() -> void:
 	for side in 2:
 		var unit := scene.unit(side, 0)
 		_ok(not unit.has_node("Outline"), "no gauge outline")
-		for troops in [100, 30, 1, 0]:
+		for spec in [[640, 64], [100, 10], [31, 4], [1, 1], [0, 0]]:
+			var troops: int = spec[0]
 			unit.reset()
-			unit.show_strength("兵士", troops, 100, side == 1,
+			unit.show_strength("兵士", troops, BattleGauge.fill(troops, 0), side == 1, PaletteDisplay.color(0x28),
 				Rect2(0, 0, 48, 14), 11, Rect2(0, 16, 48, 12), 9,
 				Rect2i(50, 16, 50, 8), 1.0, 1)
-			var length := UiSkin.soldier_bar_fill(troops, 100, 50)
 			_ok(unit.bar.visible == (troops > 0), "troops %d visible" % troops)
 			if troops > 0:
 				var mode := TextureProgressBar.FILL_LEFT_TO_RIGHT if side == 1 else TextureProgressBar.FILL_RIGHT_TO_LEFT
 				_ok(unit.bar.position == Vector2(100, 16) and unit.bar.fill_mode == mode
-						and unit.bar.value == length, "troops %d alignment and length" % troops)
+						and unit.bar.max_value == 64 and unit.bar.value == spec[1]
+						and unit.bar.material.get_shader_parameter("ink") == PaletteDisplay.color(0x28),
+						"troops %d alignment, length and terrain color" % troops)
 	ui.begin(256, &"BattleHud", scene)
 	var tex: PixelImage = app.art.characters.walk(engine.allies[0].id)
 	ui.draw_layer = "Actor"

@@ -21,7 +21,14 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 	_used = 0
 	mood = Mood.DAY
 	var page := _current_page(layout, area)
-	if layout.place_id == 17 or layout.category == 2:
+	if CaoCaoTomb.contains(layout.place_id):
+		mood = Mood.CAVERN
+		for tile in blocks:
+			if blocks[tile] == CaoCaoTomb.RED_LAMP:
+				_lamp(tile, FIRE, 3.6, 4.0)
+			elif blocks[tile] == CaoCaoTomb.BLUE_LAMP:
+				_lamp(tile, Color(0.25, 0.92, 1.0), 2.8, 4.3)
+	elif layout.place_id == 17 or layout.category == 2:
 		mood = Mood.CAVERN
 		for tile in torch_cells(page):
 			if blocks.get(tile, 0) in HdTerrain.CAVE_FLOOR:
@@ -65,6 +72,10 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 	var tint: Color = [Color(1, 0.898, 0.743), Color(1, 0.79, 0.62), Color(0.57, 0.73, 1),
 		Color(1, 0.85, 0.75), Color(0.45, 0.60, 0.82), Color(1, 0.72, 0.50), Color(1, 0.69, 0.50)][mood]
 	var energy: float = [1.29, 0.99, 0.44, 1.06, 0.50, 0.96, 1.15][mood]
+	if CaoCaoTomb.contains(layout.place_id):
+		# 红砖与青砖本身已有冷暖分层，留出金铜高光，不再叠一层浓蓝。
+		tint = Color(0.84, 0.89, 1.0)
+		energy = 0.56
 	var shade: float = [0.82, 0.42, 0.52, 0.46, 0.40, 0.50, 0.76][mood]
 	var linear := tint.srgb_to_linear()
 	material.set_shader_parameter("sunlight", Vector3(linear.r, linear.g, linear.b) * energy)

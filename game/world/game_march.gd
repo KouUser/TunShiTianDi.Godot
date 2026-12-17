@@ -21,13 +21,15 @@ class MarchPhaseResult extends RefCounted:
 ## Native state adapter; the application owns movement phases,
 ## dialogue scheduling, palette flashes, and defeat transitions.
 static func recalculate_food_budget(state: GameState) -> void:
+	# 和普攻使用相同的折算人数，扩军不会让原有一包粮只够走几十步。
+	var scale := NostalgicOfficer.party_scale(state.level)
 	var soldiers: Array = []
 	for i in range(7):
 		soldiers.append(0)
 	for slot in state.vacant_slots:
-		soldiers[slot.physical_slot] = slot.march_soldiers
+		soldiers[slot.physical_slot] = roundi(slot.march_soldiers / scale)
 	for member in state.party:
-		soldiers[member.physical_slot] = member.soldiers
+		soldiers[member.physical_slot] = roundi(member.soldiers / scale)
 	var result = FieldResourceRulesScript.calculate_budget(soldiers)
 	if result == null:
 		return

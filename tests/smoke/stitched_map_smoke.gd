@@ -59,6 +59,7 @@ func _initialize() -> void:
 	_check_pass_edges(app, stitched)
 	_check_town_edges(app, stitched)
 	_check_cave_event(app, stitched)
+	_check_xu_shu_passage(app, stitched)
 	_check_palaces(app, stitched)
 	_check_dungeons(app, stitched)
 	_check_authored_places(stitched.backdrop)
@@ -476,6 +477,30 @@ func _check_cave_event(app: GameApplication, world: WorldScene) -> void:
 			_fail(dest, "east approach blocked")
 		if active and world.map_layer.get_cell_atlas_coords(cell) != Vector2i(13, 2):
 			_fail(dest, "missing east-facing cave arch")
+
+
+# 同一机位切换封路、炸开和读入旧进度。炸开时直接露出底图，不能用带黑边的散格补路。
+func _check_xu_shu_passage(app: GameApplication, world: WorldScene) -> void:
+	var dest := Vector3i(23, ViewportRules.encoded_tile_y_to_continuous_tile_y(518), 0x17)
+	var saved: int = app.state.map_variants[5]
+	for opened in [0, 1, 0]:
+		app.state.map_variants[5] = opened
+		_visit(app, dest, 0)
+		for row in 2:
+			var cell := Vector2i(22, dest.y + row)
+			if app.navigation.can_enter(app.state, cell.x, 518 + row) != (opened == 1):
+				_fail(dest, "wrong boulder collision at %s" % cell)
+			if world.backdrop.block_at(cell) != [0xc9, 0xbe][row]:
+				_fail(dest, "rock baked into cave floor at %s" % cell)
+			var floor_uv := world.backdrop.atlas_coords(cell)
+			if floor_uv != world.backdrop.atlas_coords(cell + Vector2i.LEFT) \
+					or floor_uv != world.backdrop.atlas_coords(cell + Vector2i.RIGHT):
+				_fail(dest, "mismatched cave floor at %s" % cell)
+			var stone := Vector2i(11, 13) if row == 0 else Vector2i(8, 11)
+			var uv := Vector2i(-1, -1) if opened else stone
+			if world.map_layer.get_cell_atlas_coords(cell) != uv:
+				_fail(dest, "stale boulder or floor overlay at %s" % cell)
+	app.state.map_variants[5] = saved
 
 
 # 从各殿门走到王座、卧榻和侧阶。出口走向城里，侧阶往返不能碰到旧墙。

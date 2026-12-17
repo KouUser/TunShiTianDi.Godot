@@ -32,3 +32,13 @@ static func apply_experience_total(app, experience: int, completed: Callable) ->
 		return
 	app.state.experience = ProgressionScript.clamp_experience(experience)
 	app.run_level_ups(completed)
+
+
+## 主线结局到通关存档之间没有战斗窗口，直接结算积存的经验。
+static func unlock_postgame(app) -> void:
+	app.state.campaign_cleared = true
+	var sequence := LevelUpSequence.new(app.database, app.state)
+	while not sequence.finished:
+		if sequence.next() == null:
+			return
+	recalculate_strategy_capacity(app)

@@ -483,7 +483,7 @@ func complete_world_step_scene(behavior: int) -> void:
 	# Ordinary entrances call E495. Stairs select E495/E50D with
 	# raw4 bits10/80; returning to the parent always stacks at E50D.
 	var spread_party: bool = behavior == 0x0E or (stairs != null and (stairs.raw[4] & 0x90) == 0)
-	var changes_scene: bool = (behavior == 0x0E and WorldTransitionRules.find_ordinary_entry(database, state.x, state.y) != null) \
+	var changes_scene: bool = (behavior == 0x0E and WorldTransitionRules.entry_for_step(state, database, state.x, state.y) != null) \
 		or (behavior == 0x0F and (stairs != null or state.returns.size() > 0))
 	if changes_scene:
 		var change := func() -> void:
@@ -543,7 +543,7 @@ func try_field_interaction() -> bool:
 			return true
 		if state.rift_gate_open and TimeRiftMap.cell(front[0], front[1]) == TimeRiftMap.GATES[state.rift_stage]:
 			return move_direction(state.direction)
-	elif GameSearch.try_interact_with_quest_item(self):
+	elif CaoCaoTomb.try_enter(self) or CaoCaoTomb.read_altar(self) or GameSearch.try_interact_with_quest_item(self):
 		return true
 	var resolved = resolve_field_interaction()
 	match resolved[0]:
@@ -587,7 +587,7 @@ func resolve_field_interaction() -> Array:
 	if state.rift_stage > 0:
 		var sealed := TimeRift.blocks_transfer(state, front_x, front_y, behavior)
 		return [FieldInteraction.ENTER if sealed else FieldInteraction.NONE, x, y, null]
-	var entrance: bool = behavior == 0x0E and WorldTransitionRules.find_ordinary_entry(database, front_x, front_y) != null
+	var entrance: bool = behavior == 0x0E and WorldTransitionRules.entry_for_step(state, database, front_x, front_y) != null
 	var stairs: bool = behavior == 0x0F and (WorldTransitionRules.find_stair(database, front_x, front_y, state.place) != null or state.returns.size() > 0)
 	return [FieldInteraction.ENTER if entrance or stairs else FieldInteraction.NONE, x, y, null]
 
@@ -607,7 +607,7 @@ func find_talk_target(x: int, y: int, category: int, opened: int) -> Array:
 
 func talk_to_npc(npc, x: int) -> void:
 	world_actors.face(npc, (state.direction + 2) & 3)
-	if TimeRift.try_talk(self, npc):
+	if CaoCaoTomb.try_talk(self, npc) or TimeRift.try_talk(self, npc):
 		return
 	if npc.slot == ZuoCiTrial.SLOT and npc.place == state.place:
 		talking_npc_local_x = null
@@ -1136,6 +1136,7 @@ var flood_owner: GameState = null
 var flood_campaign: CampaignRuntime = null
 var flood_actors: WorldActors = null
 var flood_actor = null                                # NpcMotionState
+var flood_return_route: NpcExitRoute
 var flood_accumulator: float = 0.0
 var flood_frames: int = 0
 var flood_transition_completed = Callable()

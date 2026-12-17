@@ -20,6 +20,7 @@ func _initialize() -> void:
 	app.set_process(false)
 	app.begin_new_game()
 	app.return_to_world()
+	check_village_exit()
 	for place in range(81, 128):
 		if app.navigation.category(place) in [5, 6]:
 			check_town(place)
@@ -40,6 +41,34 @@ func fail(message: String) -> void:
 	errors += 1
 	if errors <= 15:
 		printerr(message)
+
+
+func check_village_exit() -> void:
+	var state := app.state
+	WorldTransitionRules.pop_parent(state) # 从新游戏的家中回到楼桑村。
+	state.x = 373
+	state.y = 382
+	app.reset_world_visuals()
+	GameMarch.activate_item(state, FieldResourceRules.SMOKE_ITEM)
+	app.held_field_buttons = FieldInputRules.LEFT
+	for x in [311, 310, 309]:
+		walk_one_tile()
+		if state.place != 0 or state.x != x or state.y != 121 or not state.returns.is_empty():
+			fail("楼桑村西口持续向左行走，未到达大地图 (%d,121)" % x)
+			break
+	app.held_field_buttons = FieldInputRules.RIGHT
+	walk_one_tile()
+	app.held_field_buttons = 0
+	GameMarch.clear_effects(state)
+	if state.place != PlaceMap.LOU_SANG_PLACE or state.returns.size() != 1 or state.returns[0].x != 310:
+		fail("离开入口再回头应能从左侧正常进村")
+
+
+func walk_one_tile() -> void:
+	for tick in ViewportRules.TILE_PIXELS:
+		app.advance_world_movement(1)
+		if not app.moving:
+			break
 
 
 func tile(x: int, y: int) -> Vector2i:

@@ -64,7 +64,8 @@ func next(stop_at_level_end := false):
 			0:
 				if stop_at_level_end:
 					return step(LevelUpStepKind.LEVEL_END, 0xB5BE)
-				if not LevelUpRules.can_advance(state.level, state.experience):
+				if state.level >= Progression.level_limit(state.campaign_cleared) \
+						or not LevelUpRules.can_advance(state.level, state.experience):
 					finished = true
 					return step(LevelUpStepKind.COMPLETE, 0xB5BE)
 				state.level += 1
@@ -99,7 +100,7 @@ func next(stop_at_level_end := false):
 			5:
 				stage = 4
 				return step(LevelUpStepKind.MESSAGE, 0xB601, 0x02B, physical,
-						projection.maximum_by_physical_slot[physical])
+						state.member_at_physical_slot(physical).maximum_soldiers)
 			6:
 				if learner_index >= projection.discoveries.size():
 					stage = 0 if projection.discoveries.size() == 0 else 9

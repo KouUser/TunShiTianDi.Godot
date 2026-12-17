@@ -244,8 +244,8 @@ static func _shu_wu_wei(id: int, state: GameState, original: String) -> String:
 			return "雒城也已归了刘备大人，往来的路好走多了。"
 		0x21E when state.flag(Flags.story_bit(0x12)):
 			return "自打咱们在蜀中站稳了脚，成都一天比一天热闹。"
-		0x220 when state.flag(Flags.story_bit(0x12)):
-			return "上回只听说曹操病重，没想到他当真没能熬过来。"
+		0x220, 0x29A when state.place == CaoCaoTomb.CHENGDU and CaoCaoTomb.open(state):
+			return CaoCaoTomb.clue(state)
 		0x263 when state.flag(0x607E5D) or state.flag(Flags.story_bit(0x12)):
 			return "当初盼着刘备大人来成都，如今这盼头可算成真了。"
 		0x232, 0x233, 0x23C when state.flag(Flags.place_changed(0x5C)):
