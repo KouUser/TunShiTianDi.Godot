@@ -827,7 +827,9 @@ func _run_in_tree() -> void:
 	_ok(soldiers_ok, "E2 我方兵力回写非负")
 	_ok(app.state.spent_sp == app.battle.allied_strategy_spent,
 			"E2 战略值消耗回写 spentSp=%d" % app.state.spent_sp)
+	app.state.encounter_steps = 33
 	BATTLE.complete_battle(app, BattleTypes.BattleOutcome.ESCAPED)
+	_ok(app.state.encounter_steps == 0, "E3 成功撤退重置遇敌步数")
 	_ok(app.battle == null and app.battle_controller == null and not app.battle_menu_active,
 			"E3 撤退收束清空战斗对象")
 	if app.visual_before == null:
@@ -857,7 +859,9 @@ func _run_in_tree() -> void:
 	# 真身流程里 BattleEngine.UpdateOutcome 先置位，UpdateBattle 才转 CompleteBattle；
 	# AutoAttackRound 不做结局判定，故此处等价装配结局。
 	app.battle.outcome = BattleTypes.BattleOutcome.VICTORY
+	app.state.encounter_steps = 19
 	BATTLE.complete_battle(app, BattleTypes.BattleOutcome.VICTORY)
+	_ok(app.state.encounter_steps == 0, "E4 胜利重置遇敌步数")
 	var frame := 0
 	while frame < 6000 and not app.battle_rewards_issued:
 		_pump(app, frame)

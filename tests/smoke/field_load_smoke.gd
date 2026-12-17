@@ -53,6 +53,7 @@ func _run() -> void:
 	app.saves = store
 	app.state.gold = 4321
 	app.state.random_seed = 12345678
+	app.state.encounter_steps = 3
 	var village := Vector3i(app.state.place, app.state.x, app.state.y)
 	check(store.save(app.state, 2), "建立村庄测试档")
 	var digest := FileAccess.get_sha256(store.path_for(2))
@@ -117,10 +118,13 @@ func _run() -> void:
 			await capture("restored")
 		var fresh := app.state.random_seed
 		check(fresh != 0 and fresh != 12345678, "成功读取刷新乱数")
-		var box := [fresh]
+		check(app.state.encounter_steps == 3, "读档保留遇敌保护的剩余步数")
+		var field := GameState.from_dict(app.state.to_dict())
+		field.returns.clear()
 		var steps := 1
-		while steps < 512 and not EncounterRules.should_encounter_seed(2, box):
+		while steps < 512 and not EncounterRules.roll_step(field, 2, 0):
 			steps += 1
+		check(steps >= 3, "读档后还剩两步保护")
 		encounters.append(steps)
 		var enemies := GameBattle.build_garrison(app, app.database.data.battles[0])
 		var battle := BattleEngine.new(GameBattle.build_allies(app), enemies, app.state.random_seed)

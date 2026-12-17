@@ -86,8 +86,8 @@ static func build_garrison(app, record) -> Array:
 			enemies.append(EncounterRules.create_troop(app.database, int(general), troop_chapter, seed_box, garrison_level))
 		else:
 			enemies.append(BattleLoadout.from_character(app.database, int(general), 1, true, garrison_level, id))
-		# 驻军等级决定兵力与可用计策，配装仍按所在章节，不提前穿下一章的防具。
-		BattleLoadout.reinforce_garrison(app.database, enemies.back(), id, troop_chapter, enemies.size() == 1)
+		# 驻军等级决定可用计策，配装仍按所在章节，不提前穿下一章的防具。
+		BattleLoadout.reinforce_garrison(app.database, enemies.back(), id, troop_chapter)
 	app.state.random_seed = seed_box[0]
 	return enemies
 
@@ -117,6 +117,8 @@ static func encounter_general_state(app, id: int) -> int:
 
 
 static func try_random_encounter(app, behavior: int) -> void:
+	if CaoCaoTomb.contains(app.state.place):
+		return
 	if app.state.rift_stage > 0:
 		TimeRiftBattle.try_patrol(app, behavior)
 		return
@@ -125,28 +127,25 @@ static func try_random_encounter(app, behavior: int) -> void:
 		return
 	var chapter: int = EncounterRules.resolve_battle_chapter(
 			app.state.chapter, app.state.x, app.state.y, app.state.place)
+	var valley := chapter == 0 and LuofengBattle.contains(app.state)
+	if not valley and (chapter < 1 or chapter > 8):
+		return
 	var general_state := func(id: int) -> int:
 		return encounter_general_state(app, id)
 	var ambush: int = EncounterRules.special_ambush(chapter, general_state)
-	# The Pang Tong and Lu Bu story attacks share this roll in the source.
-	var seed_box: Array = [app.state.random_seed]
+	# 庞统、吕布的剧情伏击不受普通野战开关和战后保护限制。
 	if GameplaySettings.skip_random_encounters() and ambush < 0:
 		return
-	if not EncounterRules.should_encounter_seed(behavior, seed_box,
-			app.state.returns.size(), category):
-		app.state.random_seed = seed_box[0]
+	if not EncounterRules.roll_step(app.state, behavior, category, ambush >= 0):
 		return
-	if chapter == 0 and LuofengBattle.contains(app.state):
+	var seed_box: Array = [app.state.random_seed]
+	if valley:
 		var bandits := LuofengBattle.party(app.database, seed_box)
 		app.state.random_seed = seed_box[0]
 		begin_battle(app, bandits, LuofengBattle.BATTLE_ID)
 		return
 	app.state.chapter = chapter
-	if app.state.chapter < 1 or app.state.chapter > 8:
-		app.state.random_seed = seed_box[0]
-		return
 	if ambush >= 0:
-		app.state.random_seed = seed_box[0]
 		start_fixed_battle(app, ambush)
 		return
 	var excluded: Array = []
@@ -206,13 +205,13 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 	battle.chapter = LuofengBattle.SHU if id == LuofengBattle.BATTLE_ID else app.state.chapter
 	battle.allied_starting_sp_spent = app.state.spent_sp
 	battle.allied_strategy_capacity = app.state.strategy_capacity
-	battle.is_fixed_battle = id >= 0 or TimeRiftBattle.is_guard(id)
+	battle.is_fixed_battle = id >= 0 or TimeRiftBattle.is_guard(id) or id == CaoCaoTomb.BATTLE_ID
 	battle.fixed_battle_id = id
 	if TimeRiftBattle.handles(id):
 		battle.battle_terrain = BattleBackdrop.BackdropTerrain.CAVE if category == 2 else BattleBackdrop.BackdropTerrain.CITY
 	else:
 		battle.battle_terrain = BattleBackdrop.select(app.database, app.state, id, category, terrain)
-	var terrain_place: int = app.state.place if TimeRiftBattle.handles(id) else -1
+	var terrain_place: int = app.state.place if TimeRiftBattle.handles(id) or id == CaoCaoTomb.BATTLE_ID else -1
 	battle.water_nearby = BattleOpeningRules.water_nearby(
 			app.database, app.state.x, app.state.y, category, app.state.map_variants, terrain_place)
 	battle.wood_nearby = BattleOpeningRules.wood_nearby(
@@ -263,12 +262,37 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 		GameSpecialBattles.hold_sima_opening_music(app)
 
 
+# 固定战场的攻守地利，千分比。兵少的驻地守易攻难，重兵连战给攻方更多突破机会。
+# 表内按战斗编号排列。太史慈、司马师的前后两波分别共用各自的地利。
+const SIEGE_POWER := [
+	1000, 1000, 1050, 1000, 1000, 1150, 1100, 1150,  # 00–07
+	1250, 1250, 1350, 1200, 1350, 1650, 1400, 1450,  # 08–15
+	1500, 1600, 1600, 1180, 1250, 1180, 1550, 1700,  # 16–23
+	1850, 1700, 1080, 2650, 3900, 3150, 2600, 1750,  # 24–31
+	3100, 3200, 3400, 3450, 3600, 4100, 4150, 3750,  # 32–39
+	4980, 5450, 2560, 2420, 4980, 2640, 2085, 3630,  # 40–47
+	1760, 6660, 4530, 3970, 4860, 1400, 1155, 1430,  # 48–55
+	2410, 740, 2605, 1625, 1950, 606, 492, 2975,  # 56–63
+	2760, 1060, 582, 1430, 1050, 1380, 164, 164,  # 64–71
+]
+
+
+static func siege_power(id: int) -> int:
+	if id == 77:
+		return SIEGE_POWER[54]
+	if id == 78:
+		return 482
+	return SIEGE_POWER[id] if id >= 0 and id < SIEGE_POWER.size() else 1000
+
+
 static func configure_enemy_battle(app, fixed_id: int, enemies: Array) -> void:
 	var battle = app.battle
 	battle.initialize_enemy_tactics()
 	battle.use_enhanced_enemy_ai = true
+	battle.siege_power = siege_power(fixed_id)
 	# 奇袭仍由剧情控制先手，之后使用和普通战斗一致的选计、换阵逻辑。
-	if (fixed_id < 0 and not TimeRiftBattle.is_guard(fixed_id)) or BattleOpeningRules.forces_enemy_surprise(fixed_id) \
+	if (fixed_id < 0 and fixed_id != CaoCaoTomb.BATTLE_ID and not TimeRiftBattle.is_guard(fixed_id)) \
+			or BattleOpeningRules.forces_enemy_surprise(fixed_id) \
 			or enemies.size() != PartyDeploymentRules.BATTLE_SLOTS:
 		return
 	var opening := BattleEnemyAi.opening_formation(battle, enemy_opening_formation(fixed_id))
@@ -437,6 +461,8 @@ static func commit_battle_state(app, result) -> void:
 
 
 static func complete_battle(app, outcome: int) -> void:
+	# 统一在结算时重置，涵盖撤退和单独结算的隐藏战。
+	app.state.encounter_steps = 0
 	if TimeRiftBattle.handles(app.battle_id):
 		TimeRiftBattle.finish(app, outcome)
 		return
@@ -444,6 +470,9 @@ static func complete_battle(app, outcome: int) -> void:
 		ZuoCiTrial.finish(app, outcome)
 		return
 	if outcome == BattleTypes.BattleOutcome.VICTORY:
+		if app.battle_id == CaoCaoTomb.BATTLE_ID:
+			CaoCaoTomb.victory(app)
+			return
 		if app.battle_controller.presentation.victory_announced:
 			return
 		# A1CD branches before A34F/B026 and generic rewards. This is

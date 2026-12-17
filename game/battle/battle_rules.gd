@@ -1,24 +1,23 @@
 extends RefCounted
 class_name BattleRules
 
-# Native ports of arithmetic/table rules verified against this ROM.
-# Addresses here refer to the supplied Waixing/Japanese-based ROM, including
-# its 16-byte file header. No CPU emulator is used by the Unity runtime.
-
-# CPU $E6A9/$E6BD, files 0x7E6B9 / 0x7E6CD. Q8, not the UI attack stat.
+# 一代武器档次仅供配装和战利品评估使用。
 const WEAPON_COEFFICIENTS: Array = [
 	12, 25, 38, 56, 84, 128, 192, 435, 289, 655, 1024, 1280, 768, 1536, 1792, 1792, 2048, 2048, 2048, 4096
 ]
-const WEAPON_REQUIRED_STRENGTH: Array = [
-	0, 0, 0, 40, 60, 60, 70, 70, 95, 80, 80, 80, 95, 90, 90, 90, 90, 90, 90, 90
-]
-const WEAPON_REQUIRED_INTELLIGENCE: Array = [
-	0, 0, 0, 255, 255, 255, 255, 255, 70, 255, 255, 255, 90, 255, 255, 255, 255, 255, 255, 255
-]
-# CPU $9950, file 0x39960. A critical hit selects 0x33 instead.
-const PHYSICAL_VARIANCE: Array = [20, 23, 23, 23, 25, 25, 25, 25, 25, 25, 25, 25, 23, 23, 23, 20]
+# 吞二 $A7C1 的相邻两项相同，取 16 档。$A7E1/$A7E7 为连续会心倍率。
+const PHYSICAL_VARIANCE := [20, 23, 23, 23, 23, 25, 25, 25, 25, 25, 25, 28, 28, 28, 28, 30]
+const CRITICAL_POWER := [309, 358, 409, 512, 768]
 # CPU $99B8/$99C8: the low/high halves form 16 Q8 tactic multipliers.
 const TACTIC_VARIANCE: Array = [153, 204, 204, 204, 256, 256, 256, 256, 256, 256, 256, 256, 307, 307, 358, 358]
+
+# 武将按战场类型匹配一项专长。阵法的平地判定和水计的临水判定另算。
+const TERRAIN_AFFINITIES := {
+	BattleBackdrop.BackdropTerrain.PLAINS: 2,
+	BattleBackdrop.BackdropTerrain.HILLS: 4,
+	BattleBackdrop.BackdropTerrain.FOREST: 6,
+	BattleBackdrop.BackdropTerrain.WATER: 8,
+}
 
 
 # File 0x5E010, CPU $8000-$805F: this is usually floor(value*Q8/256),
@@ -59,23 +58,31 @@ static func multiply_q8(value: int, multiplier: int) -> int:
 	return mid | (a << 8) | (b << 16)
 
 
-static func soldier_digits_multiplier(soldiers: int) -> int:
-	if soldiers <= 0:
-		return 0
-	var digits: int = 1
-	var n: int = soldiers
-	while n >= 10:
-		digits += 1
-		@warning_ignore("integer_division")
-		n = n / 10
-	return digits * digits
+# 吞二物攻的 24 位定点乘法。$C40C 的 INC 只加第三字节，不再向高位进位。
+static func physical_q8(value: int, factor: int) -> int:
+	var product := value * factor
+	if product <= 0xFFFFFF:
+		return product >> 8
+	var result := 0
+	for bit in range(23, -1, -1):
+		result <<= 1
+		if value & (1 << bit):
+			result = (result & ~0xFFFFFF) | ((result + factor) & 0xFFFFFF)
+	return (result >> 8) & 0xFFFFFF
 
 
-## 扩展装备的 weapon_index 只表示动作类别，伤害和布阵估算都取实际攻击。
+## 旧版装备档位供配装评估，物理结算使用面板攻击。
 static func weapon_coefficient(unit) -> int:
 	if unit.loot_weapon_id != 0:
 		return OfficerLoot.damage_coefficient(unit.attack)
 	return WEAPON_COEFFICIENTS[clampi(unit.weapon_index, 0, 19)]
+
+
+## 普攻落空率。烟盾取 8/256 + 30% = 53/160，与静寂阵取高，不叠加。
+static func physical_miss_odds(smoke_shield: bool, formation: int) -> Vector2i:
+	if smoke_shield:
+		return Vector2i(53, 160)
+	return Vector2i(72 if formation == FormationRules.FormationId.SILENCE else 8, 256)
 
 
 ## 命中后的奋战概率，x 为成功数，y 为总数。会心枪和背水阵共用一档。
@@ -88,6 +95,13 @@ static func critical_odds(actor, formation: int) -> Vector2i:
 	return Vector2i(base, 256)
 
 
+static func has_terrain_advantage(officer_id: int, terrain: int) -> bool:
+	if not TERRAIN_AFFINITIES.has(terrain):
+		return false
+	var profile = NostalgicOfficer.get_entry(officer_id)
+	return profile != null and profile.terrain == TERRAIN_AFFINITIES[terrain]
+
+
 ## castleMultiplier: Original battle table Q8 multiplier;
 ## use 256 for no castle reduction/random encounters.
 static func physical_damage(attacker, target, variance_index: int,
@@ -95,30 +109,32 @@ static func physical_damage(attacker, target, variance_index: int,
 		guard: bool = false, doubled: bool = false, ambush: bool = false, infiltrate: bool = false,
 		formation_attack: int = 256, formation_defense: int = 256,
 		formation_attack_terrain: int = 256, formation_defense_terrain: int = 256,
-		garrison_attack: bool = false) -> int:
+		enemy_attack: bool = false, battle_terrain: int = BattleBackdrop.BackdropTerrain.NONE,
+		party_level: int = 0, siege_power: int = 1000) -> int:
 	if attacker == null or target == null or not attacker.is_alive:
 		return 0
-	var w: int = maxi(0, mini(19, attacker.weapon_index))
-	var damage: int = maxi(0, attacker.strength) * soldier_digits_multiplier(attacker.soldiers)
-	var coefficient := weapon_coefficient(attacker)
-	if attacker.strength < WEAPON_REQUIRED_STRENGTH[w] and \
-			attacker.intelligence < WEAPON_REQUIRED_INTELLIGENCE[w]:
-		coefficient >>= 1
-	damage = multiply_q8(damage, coefficient)
-	damage = multiply_q8(damage, 51 if critical else PHYSICAL_VARIANCE[variance_index & 15])
+	# 吞二 $A51C。两边都用我方历练，敌军在防御分母里结算，我军在会心后结算。
+	if party_level <= 0:
+		party_level = target.level if enemy_attack else attacker.level
+	party_level = clampi(party_level, 1, 255)
 	var defense := clampi(target.defense, 0, 255)
-	# 从荆南起，驻军等级越高越擅长对付重甲。只穿透超过 140 的部分。
-	if garrison_attack and attacker.level >= 30 and defense > 140:
-		var penetration := mini(40, 25 + (attacker.level - 30) / 2)
-		defense -= (defense - 140) * penetration / 100
-	damage = multiply_q8(damage, 255 - defense)
-	# 守军的训练优势只影响向我方的物理伤害，守军等级固定，追平后加成归零。
-	if garrison_attack:
-		var lead := clampi(attacker.level - target.level, 0, 15)
-		damage = damage * (100 + lead * 3) / 100
-	damage = multiply_q8(damage, castle_multiplier)
-	# 98C1-98D0 applies castle infiltration before defensive halves,
-	# double-strike/ambush and the final+1, preserving truncation.
+	if defense == 0:
+		defense = 4
+	if enemy_attack:
+		defense += party_level
+	var power := clampi(attacker.strength, 0, 255) * clampi(attacker.attack, 1, 255)
+	var damage := physical_q8(power, 2560 / defense)
+	# 按实际剩余兵力折算参战人数，先折算再做吞二的 16 位乘法。虎符仍增加攻击贡献。
+	var fighting := roundi(attacker.soldiers / attacker.troop_scale)
+	damage = physical_q8(damage, mini(fighting, 65535))
+	damage = physical_q8(damage, 65)
+	if not enemy_attack:
+		damage = physical_q8(damage, castle_multiplier)
+	damage = physical_q8(damage, PHYSICAL_VARIANCE[variance_index & 15])
+	if critical:
+		damage = physical_q8(damage, CRITICAL_POWER[mini(attacker.critical_streak, CRITICAL_POWER.size() - 1)])
+	if not enemy_attack:
+		damage = physical_q8(damage, 512 + physical_q8(party_level - 1, 1638))
 	if infiltrate:
 		damage = multiply_q8(damage, 281)
 	if formation_attack_terrain != 256:
@@ -129,16 +145,24 @@ static func physical_damage(attacker, target, variance_index: int,
 		damage = damage * formation_defense_terrain / 256
 	if formation_defense != 256:
 		damage = damage * formation_defense / 256
+	# 固定攻城地利与阵法独立叠加。1000 为中立，野战与通关挑战保留基础公式。
+	if siege_power != 1000:
+		damage = damage * siege_power / 1000 if enemy_attack else damage * 1000 / siege_power
 	if target.defending:
 		damage >>= 1
-	# 会心已在选取威力系数时结算，击柔和倍击仍在末尾加一前依次生效。
+	# 会心已在历练修正前结算，击柔和倍击仍在末尾加一前依次生效。
 	if guard:
 		damage >>= 1
 	if doubled:
 		damage = (damage << 1) & 0xFFFFFF
 	elif ambush:
 		damage = multiply_q8(damage, 179)
-	return mini(0xFFFFFF, damage + 1)
+	damage += 1
+	# 每次命中按攻击者的擅长地形增加本次物理伤害的 1/8，零头舍去。
+	if has_terrain_advantage(attacker.id, battle_terrain):
+		damage += damage >> 3
+	# 结算后按受击者的兵力规模换回实际损兵，避免扩军也把耐久放大十多倍。
+	return mini(0xFFFFFF, roundi(damage * target.troop_scale))
 
 
 static func tactic_damage(power: int, actor_ability: int, variance_index: int,

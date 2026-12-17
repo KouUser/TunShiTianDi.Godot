@@ -104,8 +104,12 @@ func _run() -> void:
 		var profile = NostalgicOfficerScript.get_entry(id)
 		_check(officer.strength == profile.strength and officer.intelligence == profile.intelligence
 				and officer.agility == profile.speed, "武将 0x%02X 属性和档案一致" % id)
+		_check(officer.strength <= 255 and officer.intelligence <= 255 and officer.agility <= 255,
+				"武将 0x%02X 的三项基础属性不超过 255" % id)
 		_check(NostalgicOfficerScript.can_advise(officer) == (not profile.lessons().is_empty()),
 				"武将 0x%02X 军师资格与学技表一致" % id)
+	for id in [0xB5, 0xB6, 0xB7, 0xBC, 0xC0, 0xC4]:
+		_check(db.character(id).strength == 255, "各阶段吕布 0x%02X 武力为 255" % id)
 	for id in [0x55, 0x56]:
 		var sun_ce = db.character(id)
 		_check(sun_ce.strength == 240 and sun_ce.intelligence == 175 and sun_ce.agility == 195,
@@ -117,11 +121,19 @@ func _run() -> void:
 	_check(NostalgicOfficerScript.get_entry(0x17).lessons() == NostalgicOfficerScript.get_entry(0xA8).lessons(),
 			"李儒(int 200) 智力档回退 = 刘备(195≤int<205) 教练模板")
 	_check(NostalgicOfficerScript.get_entry(-1) == null and NostalgicOfficerScript.get_entry(256) == null, "Get 越界返回 null")
-	_check(NostalgicOfficerScript.common_troops(10) == int(NostalgicOfficerScript.troops_at_level(0, 10) / 2),
-			"CommonTroops = TroopsAtLevel/2")
+	_check(EncounterRules.TROOP_COUNTS[1] == [100, 100, 120, 140]
+			and EncounterRules.TROOP_COUNTS[8] == [1500, 1650, 1800, 1900], "一代野兵首尾两章兵力")
 
 	# —— Sanguowai 计策表 ——
-	_check(SanguowaiTacticsScript.rows().size() == 55 and db.tactics.size() == 54, "吞二表加吞一两计，战斗编号无冲突")
+	var spell_rows := SanguowaiTacticsScript.rows()
+	_check(spell_rows.size() == 55 and spell_rows[0x2C] == null and db.tactics.size() == 53
+			and db.tactic(0x6C) == null and spell_rows[0x2E] == db.tactic(0x6E), "心乱计空位保留，后续计策编号不变")
+	for group in SanguowaiTacticsScript.schools() + SanguowaiTacticsScript.enemy_profiles():
+		_check(not group.has(0x2C), "计策模板无已移除的编号")
+	for id in range(0x08, 0xD9):
+		_check(not SanguowaiTacticsScript.lessons(id).has(0x2C)
+				and not SanguowaiTacticsScript.player_tactics(id, 99, true).has(0x6C)
+				and not SanguowaiTacticsScript.enemy_tactics(id, 99).has(0x6C), "双方不再习得心乱计 %02X" % id)
 	var guard = db.tactic(SanguowaiTacticsScript.GUARD)
 	var boost = db.tactic(SanguowaiTacticsScript.DOUBLE_STRIKE)
 	_check(guard.name == "击柔计" and guard.sp_cost == 5 and guard.cursor_attribute == 0
@@ -148,7 +160,7 @@ func _run() -> void:
 	_check(SanguowaiTacticsScript.knows_formation(0xD5, 1, 0) == true, "KnowsFormation(Scatter)=true")
 	_check(SanguowaiTacticsScript.knows_formation(0xD5, 1, 9) == false, "KnowsFormation(Bagua,lv1)=false")
 	var chixin = SanguowaiTacticsScript.rows()[0x10]
-	_check(SanguowaiTacticsScript.healing(chixin, 100, 100) == 78, "Healing(Q8: 200*100/256)=78")
+	_check(SanguowaiTacticsScript.healing(chixin, 100, 100) == 66, "Healing Q8 floor(170*100/256)=66")
 	_check(SanguowaiTacticsScript.trap_damage(100, false) == 30, "陷井扣当前兵力三成")
 
 	# —— OfficerLoot 纯逻辑 ——

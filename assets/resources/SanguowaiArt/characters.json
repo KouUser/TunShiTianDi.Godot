@@ -875,10 +875,9 @@
     {
       "id": 101,
       "walking": "walk_ee",
-      "portrait": "Portraits/portrait_second_bcdfce096936",
+      "portrait": "Portraits/portrait_fc2_101",
       "match": "direct",
       "sourceId": 238,
-      "fullSizePortrait": "Portraits/portrait_second_bcdfce096936_native",
       "portraitSource": "second"
     },
     {

@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Scene { FIELD, ROOM, CAVE, HALL, CAMP, TOWN, RUIN, VILLAGE, CELL }
 enum Part { BASE, ROOF, TILE, FACADE, RAMPART, GATE, PEAK, PINES, SNOW, PLANK, LOOT, LADDER, TORCH, SOIL,
-	ROOF_LEFT, ROOF_RIGHT, GABLE, HUT_DOOR, HUT_END, ART }
+	ROOF_LEFT, ROOF_RIGHT, GABLE, HUT_DOOR, HUT_END, BOULDER, RED_FLOOR, ART }
 const Town := preload("res://tools/town_art.gd")
 const Hall := preload("res://tools/palace_colors.gd")
 const Room := preload("res://tools/room_colors.gd")
@@ -101,6 +101,10 @@ const ROOM := {
 	0xff49df: [0xcf7370, 0xad4346, 0x812a35], 0x3cabff: [0x7ec0cb, 0x5396ad, 0x37608a],
 }
 const HALL := Hall.BASE
+const BOULDER := {
+	WHITE: [0xebe3cf, 0xc9c3b5, 0x9f9ca0], 0x525252: [0x908997, 0x696779, 0x4e4d63],
+	INK: [0x3b384d, 0x2a293d, 0x1b192a],
+}
 const CAVE := {
 	0xffe000: [0x9eac94, 0x798f88, 0x5f7475],
 	0x102f00: [0x434b5e, 0x414a5c, 0x3b4355], 0x5b6a00: [0x73798a, 0x5b6779, 0x444959],
@@ -163,6 +167,9 @@ func paint(image: Image, place: int, category: int, ids: PackedByteArray, cell :
 	parts.resize(grid.x * grid.y)
 	for i in ids.size():
 		parts[i + margin * grid.x] = _part(scene, ids[i], place < 0)
+		# 洛阳废宅的 0x58 与 0x98 同纹异色，只把地砖的金色花纹换成朱红。
+		if place == 0x22 and ids[i] == 0x58:
+			parts[i + margin * grid.x] = Part.RED_FLOOR
 	if scene == Scene.VILLAGE:
 		for i in ids.size():
 			if ids[i] in [0x35, 0x36]:
@@ -294,6 +301,8 @@ static func _part(scene: int, id: int, overlay := false) -> int:
 			if id == 0x7d:
 				return Part.PLANK
 		Scene.CAVE:
+			if overlay and id in [0xdb, 0xb8]:
+				return Part.BOULDER
 			if id in CAVERNS.STAIRS:
 				return Part.LADDER
 			if id in HdTerrain.CAVE_FLOOR:
@@ -352,6 +361,10 @@ static func _tile(source: Image, scene: int, part: int) -> Image:
 			var c := pixels[i]
 			if c < 0:
 				continue
+			# 石阵的草底只用一档绿。保留石缝和底沿的黑色，露出洞内原有地面。
+			if part == Part.BOULDER and c == LEAF:
+				result.set_pixel(x, y, Color.TRANSPARENT)
+				continue
 			var n := pixels[i - STRIDE]
 			var s := pixels[i + STRIDE]
 			var w := pixels[i - 1]
@@ -364,11 +377,19 @@ static func _tile(source: Image, scene: int, part: int) -> Image:
 	return result
 
 
-static func _shade(scene: int, part: int, c: int, n: int, w: int, s: int, e: int, x: int, y: int) -> int:
+static func pixel_tone(c: int, n: int, w: int, s: int, e: int) -> int:
 	var lit := (n != c and s == c) or (w != c and e == c and n == c)
 	var shade := (s != c and n == c) or (e != c and w == c and s == c)
-	var tone := 0 if lit else (2 if shade else 1)
+	return 0 if lit else (2 if shade else 1)
+
+
+static func _shade(scene: int, part: int, c: int, n: int, w: int, s: int, e: int, x: int, y: int) -> int:
+	var tone := pixel_tone(c, n, w, s, e)
 	var table: Dictionary = PALETTES[scene]
+	if part == Part.BOULDER:
+		return BOULDER[c][tone]
+	if part == Part.RED_FLOOR and c == GOLD:
+		return [0xff5840, 0xec291c, 0xb51016][tone]
 	if part >= Part.ART:
 		if scene == Scene.HALL:
 			return Hall.shade(part - Part.ART, c, tone, x, y)

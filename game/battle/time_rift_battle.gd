@@ -5,6 +5,8 @@ const GUARD := -3
 const PATROL := -4
 const FINAL := -5
 const LEVEL := 99
+# 按本作武将编号加成，分别是袁术、刘璋、曹操、司马师和司马懿。
+const COMMANDER_PERCENT := {27: 110, 71: 110, 112: 120, 142: 120, 136: 130}
 const DATA := "res://assets/resources/Rom/time_rift.json"
 # 二代编号 → 本作的行走图、兵力成长和装备模板。缺席的五人只在战斗内借用相近模板。
 const TEMPLATES := {
@@ -34,6 +36,20 @@ static func handles(id: int) -> bool:
 	return is_guard(id) or id == PATROL
 
 
+## 只在挑战中使用我方满级成长。主将加成保留为实际兵力，不并入战损和恢复的折算倍率。
+static func _set_starting_soldiers(unit: BattleTypes.BattleUnit, database: RomDatabase) -> void:
+	unit.troop_scale = NostalgicOfficer.party_scale(LEVEL)
+	if unit.id <= 4:
+		# 洞内巡逻队与洛阳随军兵士共用半数轻兵。
+		unit.max_soldiers = roundi(NostalgicOfficer.troops_at_level(0, LEVEL) * unit.troop_scale * 0.5)
+	else:
+		var base := NostalgicOfficer.army_cap(database.character(unit.id), LEVEL)
+		var percent: int = COMMANDER_PERCENT.get(unit.id, 100)
+		@warning_ignore("integer_division")
+		unit.max_soldiers = base * percent / 100
+	unit.soldiers = unit.max_soldiers
+
+
 static func army(app, index: int) -> Array:
 	if _armies.is_empty():
 		_armies = JSON.parse_string(FileAccess.get_file_as_string(DATA))
@@ -52,6 +68,8 @@ static func army(app, index: int) -> Array:
 		unit.tactic_ids = SanguowaiTactics.enemy_tactics(unit.id, LEVEL, unit.intelligence, unit.strength)
 		unit.can_reappear_in_field = false
 		enemies.append(unit)
+	for unit in enemies:
+		_set_starting_soldiers(unit, app.database)
 	app.state.random_seed = seed_box[0]
 	return enemies
 
@@ -69,10 +87,9 @@ static func try_patrol(app, behavior: int) -> void:
 	var p := TimeRiftMap.cell(state.x, state.y)
 	if p.y == TimeRiftMap.EXIT.y or p == TimeRiftMap.START[1]:
 		return
-	var seed_box := [state.random_seed]
-	if not EncounterRules.should_encounter_seed(behavior, seed_box, 0, 2):
-		state.random_seed = seed_box[0]
+	if not EncounterRules.roll_step(state, behavior, 2):
 		return
+	var seed_box := [state.random_seed]
 	# 二代第一章洞内普通地面（$B2E1、$B304），同一队用一种兵，人数沿用二代十六项表。
 	var thieves := EncounterRules.next(seed_box, 2) != 0
 	var count: int = EncounterRules.FORMATION_SIZES[EncounterRules.next(seed_box, 16)]
@@ -80,6 +97,7 @@ static func try_patrol(app, behavior: int) -> void:
 	for i in count:
 		var unit = EncounterRules.create_troop(app.database, 3 if thieves else 4, 8, seed_box, LEVEL)
 		unit.name = "盗贼" if thieves else "黄巾贼"
+		_set_starting_soldiers(unit, app.database)
 		enemies.append(unit)
 	state.random_seed = seed_box[0]
 	GameBattle.begin_battle(app, enemies, PATROL)

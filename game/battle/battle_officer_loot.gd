@@ -331,8 +331,11 @@ static func use_loot_book(engine, result, turn, actor, id: int) -> void:
 			var damage := SanguowaiTactics.elemental_damage(
 				SanguowaiTactics.rows()[5], actor.intelligence, engine.next(16), 1,
 				engine.effects[turn.side].reduced_tactic_damage)
-			var loss := mini(targets[i].soldiers, BattleLoadout.tactic_damage(
-				damage, actor, targets[i], 100, engine.formation(side)))
+			var amount := BattleLoadout.tactic_damage(damage, actor, targets[i], 100, engine.formation(side))
+			# 兵法书落雷单独结算，挑战扩军时也要折算战损，不附加火计的等级加成。
+			if TimeRiftBattle.handles(engine.fixed_battle_id):
+				amount = roundi(amount * targets[i].troop_scale)
+			var loss := mini(targets[i].soldiers, amount)
 			targets[i].soldiers -= loss
 			targets[i].zero_soldier_alive = false
 			engine.clear_damage_death_status(turn.side, i, targets[i])

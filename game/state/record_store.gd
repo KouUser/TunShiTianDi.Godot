@@ -373,7 +373,7 @@ func read_slot(slot: int):
 		var marker = _read_marker(str(read[1]))
 		if marker == null or marker.schema_version != 1 or marker.format != MARKER_FORMAT \
 				or marker.slot != slot or not marker.established_unstarted \
-				or marker.logic_rom_sha256 != GameState.new_game().rom_sha256 \
+				or marker.logic_rom_sha256 != GameState.ROM_SHA256 \
 				or not _is_guid_n(marker.record_id):
 			return _bad(slot, "存档目录标记无效，原文件已保留。")
 		var unstarted = RecordRules.RecordSlotInfo.new()
@@ -495,7 +495,7 @@ func _write_marker(slot: int, tx: Transaction) -> bool:
 	marker.format = MARKER_FORMAT
 	marker.slot = slot
 	marker.established_unstarted = true
-	marker.logic_rom_sha256 = GameState.new_game().rom_sha256
+	marker.logic_rom_sha256 = GameState.ROM_SHA256
 	marker.record_id = SaveFiles.new_id()
 	marker.created_utc = _now_round_trip()
 	return _write_live(metadata_path_for(slot), _json_bytes(marker.to_dict()), tx)

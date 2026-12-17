@@ -4,8 +4,6 @@ extends Node2D
 
 @export var name_color := Color8(255, 251, 248)
 @export var number_color := Color8(255, 251, 248)
-@export var allied_color := Color8(252, 95, 172)
-@export var enemy_color := Color8(96, 160, 255)
 @onready var body: FieldActor = $Body
 @onready var readout: HudSection = $Readout
 @onready var bar: TextureProgressBar = $Health
@@ -55,7 +53,7 @@ func pose(entry, point: Vector2i, direction: int, gait: int, tint: Color, order:
 	body.show()
 
 
-func show_strength(officer: String, troops: int, total: int, enemy: bool,
+func show_strength(officer: String, troops: int, filled: int, enemy: bool, ink: Color,
 		name_box: Rect2, points: int, count_box: Rect2, count_points: int,
 		gauge: Rect2i, ratio: float, order: int) -> void:
 	readout.scale = Vector2.ONE / ratio
@@ -64,10 +62,9 @@ func show_strength(officer: String, troops: int, total: int, enemy: bool,
 	readout.bind_label(officer, UiSkin.FONT, points, name_box, align, VERTICAL_ALIGNMENT_CENTER, name_color, order)
 	readout.bind_label(str(maxi(troops, 0)), UiSkin.FONT, count_points, count_box, align, VERTICAL_ALIGNMENT_CENTER, number_color, order, true)
 	readout.finish()
-	var filled := UiSkin.soldier_bar_fill(troops, total, UiSkin.BATTLE_HP_WIDTH)
-	if filled == 0 or gauge.size.x <= 0:
+	if filled <= 0 or gauge.size.x <= 0:
+		bar.hide()
 		return
-	var length := clampi(roundi(gauge.size.x * filled / float(UiSkin.BATTLE_HP_WIDTH)), 1, gauge.size.x)
 	# 图片水平镜像，双方分别由内向外增长。取源图时排除上方的透明边缘。
 	var atlas := bar.texture_progress as AtlasTexture
 	var width := floori(atlas.atlas.get_width() * 0.5)
@@ -79,8 +76,8 @@ func show_strength(officer: String, troops: int, total: int, enemy: bool,
 	bar.position = Vector2(gauge.end.x, gauge.position.y)
 	bar.scale = Vector2(-float(gauge.size.x) / width, float(gauge.size.y) / height)
 	bar.fill_mode = TextureProgressBar.FILL_LEFT_TO_RIGHT if enemy else TextureProgressBar.FILL_RIGHT_TO_LEFT
-	bar.max_value = gauge.size.x
-	bar.value = length
-	bar.material.set_shader_parameter("ink", enemy_color if enemy else allied_color)
+	bar.max_value = BattleGauge.STEPS
+	bar.value = filled
+	bar.material.set_shader_parameter("ink", ink)
 	bar.z_index = order
 	bar.show()

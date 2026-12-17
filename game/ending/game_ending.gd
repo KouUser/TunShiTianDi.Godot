@@ -79,7 +79,7 @@ static func update_ending(app, delta_time: float) -> void:
 			var confirm: bool = (app.fresh_dialogue_buttons & (GameApplication.CONFIRM_BUTTON | GameApplication.START_BUTTON)) != 0
 			if app.ending_stage_frame >= 240 or (app.ending_stage_frame >= 120 and confirm):
 				cancel_ending(app)
-				app.state.campaign_cleared = true
+				GameProgression.unlock_postgame(app)
 				TimeRift.home(app.state)
 				app.party_trail.reset(app.state)
 				GameRecords.open_clear_save(app)

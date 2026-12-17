@@ -12,8 +12,10 @@ const RosterRulesScript := preload("res://game/story/roster_rules.gd")
 const SurrenderRulesScript := preload("res://game/battle/surrender_rules.gd")
 const SanguowaiTacticsScript := preload("res://game/data/sanguowai_tactics.gd")
 
+const ROM_SHA256 := "2d31d89989cf0fa69737d39cf83aec49efb1d0e6cd55412015180e9150c35d66"
+
 var version: int = 2
-var rom_sha256: String = "2d31d89989cf0fa69737d39cf83aec49efb1d0e6cd55412015180e9150c35d66"
+var rom_sha256: String = ROM_SHA256
 var commander_name: String = "刘备"
 var play_seconds: float = 0.0
 var saved_at_unix: int = 0
@@ -34,6 +36,7 @@ var strategist_id: int = -1
 var spent_sp: int = 0
 var strategy_capacity: int = 0
 var steps: int = 0
+var encounter_steps: int = 0
 var speed_steps: int = 0
 var smoke_steps: int = 0
 var random_seed: int = 19890519
@@ -345,6 +348,7 @@ func restore_living_party_soldiers() -> void:
 static func new_game(equip_opening_weapons: bool = false) -> GameState:
 	# ROM $9587-$95F3 / initial RAM: display order $6090=02,00,01.
 	var state := GameState.new()
+	state.random_seed = RandomRules.fresh_seed()
 	var member0 := PartyMember.new()
 	member0.id = 0xA8
 	member0.soldiers = 314
@@ -400,7 +404,7 @@ func validate() -> bool:
 	if version != 2:
 		push_error("Unsupported save version: %d" % version)
 		return false
-	if rom_sha256 != new_game().rom_sha256:
+	if rom_sha256 != ROM_SHA256:
 		push_error("Save belongs to a different ROM version.")
 		return false
 	if level < 1 or level > ProgressionScript.MAXIMUM_LEVEL or experience != ProgressionScript.clamp_experience(experience):
@@ -456,6 +460,7 @@ func validate() -> bool:
 
 func read_record_info(d: Dictionary) -> void:
 	has_saved_position = d.has_all(["place", "x", "y"])
+	encounter_steps = clampi(int(d.get("encounterSteps", 0)), 0, EncounterRules.DOUBLE_RATE_FROM)
 	campaign_cleared = d.get("campaignCleared", false) == true
 	rift_stage = int(d.get("riftStage", 0))
 	rift_gate_open = d.get("riftGateOpen", false) == true
@@ -490,6 +495,7 @@ func to_dict() -> Dictionary:
 		"spentSp": spent_sp,
 		"strategyCapacity": strategy_capacity,
 		"steps": steps,
+		"encounterSteps": encounter_steps,
 		"speedSteps": speed_steps,
 		"smokeSteps": smoke_steps,
 		"randomSeed": random_seed,
@@ -530,7 +536,7 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> GameState:
 	var v := GameState.new()
 	v.version = int(d.get("version", 2))
-	v.rom_sha256 = String(d.get("romSha256", "2d31d89989cf0fa69737d39cf83aec49efb1d0e6cd55412015180e9150c35d66"))
+	v.rom_sha256 = String(d.get("romSha256", ROM_SHA256))
 	v.commander_name = String(d.get("commanderName", "刘备"))
 	v.read_record_info(d)
 	v.x = int(d.get("x", 454))
@@ -940,7 +946,7 @@ func occupy_slot(id: int, slot: int, maximum: int, soldiers: int) -> bool:
 	member.stash_incompatible_weapon()
 	# 楼桑村的宋氏兄弟入伍时各带一件基础兵器，不覆盖原队列位置留下的装备。
 	if id in [0x0A, 0x0B] and member.weapon == 0 and not flag(0x630000 + (id << 8) + 0xC0):
-		member.weapon = 0x11C if id == 0x0A else 0x112
+		member.weapon = 0x108 # 宋仁、宋勇的小人均使用短剑动作。
 	equip_signature_weapon(member)
 	storage.leave_equipment_bag()
 	vacant_slots.erase(storage)

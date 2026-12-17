@@ -103,6 +103,7 @@ static func _to_dict(state) -> Dictionary:
 		"spentSp": int(state.spent_sp),
 		"strategyCapacity": int(state.strategy_capacity),
 		"steps": int(state.steps),
+		"encounterSteps": int(state.encounter_steps),
 		"speedSteps": int(state.speed_steps),
 		"smokeSteps": int(state.smoke_steps),
 		"randomSeed": int(state.random_seed),
@@ -282,7 +283,7 @@ static func _validate_gate(state) -> bool:
 	if int(state.version) != 2:
 		push_warning("Save version unsupported: " + str(state.version))
 		return false
-	if String(state.rom_sha256) != String(GameState.new_game().rom_sha256):
+	if String(state.rom_sha256) != GameState.ROM_SHA256:
 		push_warning("Save belongs to a different ROM version.")
 		return false
 	if int(state.level) < 1:

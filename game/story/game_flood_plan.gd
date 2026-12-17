@@ -31,11 +31,16 @@ static func start_original_flood_plan(app) -> void:
 	app.flood_phase = FloodPhase.BODY
 	show_original_flood_text(app, 0x238, func() -> void:
 		app.flood_phase = FloodPhase.DEPARTING
-		GameScriptedNpcMotion.begin_source_npc_motion(app, app.flood_actor, 2, 0xF0, true, func() -> void:
+		var route: NpcExitRoute
+		if app.world_actors is WorldActors:
+			route = NpcExitRoute.plan(app.world_actors, app.flood_actor, 3, true)
+			app.flood_return_route = route.return_trip()
+		var departed := func() -> void:
 			if not owns_original_flood(app):
 				return
 			app.world_actors.hide_actor(0x5C, 2)
-			set_original_flood_wait(app, FloodPhase.HIDDEN_WAIT, 180)))
+			set_original_flood_wait(app, FloodPhase.HIDDEN_WAIT, 180)
+		GameScriptedNpcMotion.begin_source_npc_motion(app, app.flood_actor, 2, 0xF0, true, departed, route))
 
 
 static func show_original_flood_text(app, id: int, completed: Callable) -> void:
@@ -132,11 +137,15 @@ static func begin_original_flood_return(app) -> void:
 		app.flood_actor.visibility_override = 1
 		var player_direction: int = YuanShangRulesScript.to_nes_direction(app.state.direction)
 		var target: int = 0x70 if player_direction == 2 else (0x90 if player_direction == 3 else 0x80)
-		GameScriptedNpcMotion.begin_source_npc_motion(app, app.flood_actor, 3, target, false, func() -> void:
+		var route: NpcExitRoute = app.flood_return_route if app.world_actors is WorldActors else null
+		if route != null:
+			app.flood_actor.exit_opacity = 0.0
+		var returned := func() -> void:
 			if generation != app.flood_generation or not owns_original_flood(app):
 				return
 			app.flood_actor.direction = WorldTransitionRules.from_nes_direction(player_direction ^ 1)
-			show_original_flood_text(app, 0x23B, func() -> void: complete_original_flood_plan(app)))
+			show_original_flood_text(app, 0x23B, func() -> void: complete_original_flood_plan(app))
+		GameScriptedNpcMotion.begin_source_npc_motion(app, app.flood_actor, 3, target, false, returned, route)
 	GameFieldRedraw.redraw_source_field_prepared(app, app.flood_transition_completed, func(stages: Array) -> void:
 		var enter: Callable = stages[0].enter
 		stages[0].enter = func() -> void:
@@ -193,6 +202,8 @@ static func apply_flood_window_bounds(app) -> void:
 
 
 static func release_original_flood_plan(app) -> void:
+	if app.world_actors is WorldActors:
+		app.flood_return_route = null
 	app.flood_phase = FloodPhase.NONE
 	app.flood_owner = null
 	app.flood_campaign = null

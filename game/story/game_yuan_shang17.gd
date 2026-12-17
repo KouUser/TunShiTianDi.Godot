@@ -242,13 +242,18 @@ static func start_yuan_shang_departure(app) -> void:
 		return
 	# 即将到来的 6327=00 影响未来的 F8DC，不影响此缓存 actor。
 	app.yuan_shang_actor.visibility_override = 1
-	var sx: int = _round(app.yuan_shang_actor.pixel_x - app.visual_x + WorldVisualRules.CAMERA_ANCHOR_X)
-	var sy: int = _round(app.yuan_shang_actor.pixel_y - app.visual_y + WorldVisualRules.CAMERA_ANCHOR_Y \
-		+ WorldVisualRules.SPRITE_Y_OFFSET) - 1
-	var motion := YuanShangMotion.new(app.yuan_shang_actor.x, app.yuan_shang_actor.y, sx, sy,
-		YuanShangRules.to_nes_direction(app.yuan_shang_actor.direction),
-		app.yuan_shang_actor.animation_counter, app.state.x)
-	app.yuan_shang_sequence = YuanShangSequence.new(motion)
+	# 袁尚另有一套战后按键和战果写入时序，退场步行与普通 NPC 共用。
+	if app.world_actors is WorldActors:
+		var route := NpcExitRoute.plan(app.world_actors, app.yuan_shang_actor, 1)
+		app.yuan_shang_sequence = YuanShangSequence.new(route)
+	else:
+		var actor = app.yuan_shang_actor
+		var sx := _round(actor.pixel_x - app.visual_x + WorldVisualRules.CAMERA_ANCHOR_X)
+		var sy := _round(actor.pixel_y - app.visual_y + WorldVisualRules.CAMERA_ANCHOR_Y \
+				+ WorldVisualRules.SPRITE_Y_OFFSET) - 1
+		var motion := YuanShangMotion.new(actor.x, actor.y, sx, sy, YuanShangRules.to_nes_direction(actor.direction),
+				actor.animation_counter, app.state.x)
+		app.yuan_shang_sequence = YuanShangSequence.new(motion)
 	app.yuan_shang_sequence.signal_handler = func(emitted_signal: int) -> void: consume_yuan_shang_signal(app, emitted_signal)
 	app.yuan_shang_accumulator = 0.0
 	app.yuan_shang_fresh_pending = 0
@@ -305,6 +310,9 @@ static func consume_yuan_shang_signal(app, emitted_signal: int) -> void:
 			pending.redraw_completed())
 	elif emitted_signal == YuanShangSceneSignal.PRESENT_MOTION:
 		var motion = app.yuan_shang_sequence.motion
+		if motion is NpcExitRoute:
+			app.mode = ScreenMode.WAITING
+			return
 		app.yuan_shang_actor.previous_x = motion.world_x
 		app.yuan_shang_actor.x = motion.world_x
 		app.yuan_shang_actor.previous_y = motion.world_y
@@ -336,6 +344,8 @@ static func cancel_yuan_shang_scene(app) -> void:
 	app.yuan_shang_version += 1  # 源 unchecked 块（回绕无观察意义）→ 普通自增。
 	app.yuan_shang_return_requested = false
 	app.yuan_shang_victory_context = false
+	if app.yuan_shang_sequence != null and app.yuan_shang_sequence.motion is NpcExitRoute:
+		app.yuan_shang_sequence.motion.finish()
 	if app.yuan_shang_actor != null:
 		app.yuan_shang_actor.screen_position_override = false
 		app.yuan_shang_actor.scripted = false

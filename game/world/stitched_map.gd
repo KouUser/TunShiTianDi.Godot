@@ -19,6 +19,27 @@ var revision := 0
 var _source: StitchedMap
 var _world_request := ""
 
+# 一代没有原始地形的附加场景，离屏寻路也要用同一份图页。
+static var _extra_index := {}
+static var _extra_blocks := PackedByteArray()
+
+
+static func extra_block(terrain: StitchedMap, place: int, x: int, y: int) -> int:
+	var p := Vector2i(x, ViewportRules.encoded_tile_y_to_continuous_tile_y(y))
+	if is_instance_valid(terrain):
+		var layout := terrain.layout_for(place)
+		if layout != null:
+			return maxi(0, layout.painted_block(p))
+	if _extra_index.is_empty():
+		_extra_blocks = FileAccess.get_file_as_bytes("res://assets/maps/blocks.bytes")
+		_extra_index = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps/index.json"))
+	for entry: Dictionary in _extra_index.get(str(place), []):
+		var rect := Rect2i(entry.x, entry.y, entry.width, entry.height)
+		if rect.has_point(p):
+			var offset := p - rect.position
+			return _extra_blocks[int(entry.offset) + offset.y * rect.size.x + offset.x]
+	return 0
+
 
 ## 主线程读取游戏数据时，让资源加载器并行解析大地图。场景实例化和铺格仍在主线程。
 func request_world_map() -> void:

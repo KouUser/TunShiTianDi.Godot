@@ -19,6 +19,7 @@ static func throne_cell(page: TerrainPage) -> Vector2i:
 static func build(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int],
 		tiles: Dictionary[Vector2i, Vector2i], base: Vector2, paint: Callable) -> void:
 	var category := 2 if layout.place_id == 17 else layout.category
+	var tomb := CaoCaoTomb.contains(layout.place_id)
 	var screen_row := Rect2i()
 	if category == 3:
 		var throne := throne_cell(layout.pages[0])
@@ -42,8 +43,20 @@ static func build(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int],
 			1:
 				relief._room(p, id)
 			2:
-				if id in CAVE_STONE:
-					var lip: bool = blocks.get(tile + Vector2i.DOWN, 0) not in CAVE_STONE
+				if tomb and id in [CaoCaoTomb.RED_LAMP, CaoCaoTomb.BLUE_LAMP, CaoCaoTomb.LAMP_STAND]:
+					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.50, 0.02)
+				elif tomb and id in [CaoCaoTomb.STATUE_TOP, CaoCaoTomb.PILLAR_TOP]:
+					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 1.52, 0.78, p.y + 2.0)
+				elif tomb and id in [CaoCaoTomb.STATUE_BASE, CaoCaoTomb.PILLAR_BASE]:
+					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.78, 0.04, p.y + 1.0)
+				elif tomb and id == CaoCaoTomb.FLOOR_INLAY:
+					# 这个阻挡编号在普通洞窟属于岩壁，在陵墓里是与地面齐平的纹砖。
+					continue
+				elif tomb and id == CaoCaoTomb.ALTAR_BLOCK:
+					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.76, 0.76)
+				elif id in CAVE_STONE:
+					var below: int = blocks.get(tile + Vector2i.DOWN, 0)
+					var lip: bool = below != 0xb1 if tomb else below not in CAVE_STONE
 					relief.strip(Surface.STONE, Rect2(p, Vector2.ONE), 0.83, 0.11 if lip else 0.83)
 			3:
 				if id == 0x25 and screen_row.has_point(tile):

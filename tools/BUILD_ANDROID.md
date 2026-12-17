@@ -18,6 +18,8 @@ Windows 和 Android 都使用 `canvas_field.tscn` 和 `canvas_battlefield.tscn`�
 
 ## 导出与签名
 
+安卓包仅支持 64 位 ARM 系统（`arm64-v8a`）。仅支持 32 位应用的设备无法安装此版本。导出预设只启用 ARM64，签名后脚本会用 `aapt` 核对 APK 中的实际架构。
+
 使用 Godot 4.7.2 标准 Android 导出模板、JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0。编辑器的 Android 导出设置需要指向已安装的 JDK 与 SDK。项目内的 Android 预设输出未签名的中间包，发布用脚本在导出后签名并检查签名、对齐、架构、包名和版本。不要把未签名的中间包发给玩家。
 
 在工程根目录的 Windows PowerShell 里运行以下命令。本机已创建签名，后续版本沿用同一把密钥。

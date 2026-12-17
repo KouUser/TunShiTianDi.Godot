@@ -177,6 +177,17 @@ func _revisits() -> void:
 	check(_text(2).contains("打下来了"), "长沙战后")
 
 	fresh()
+	enter(CaoCaoTomb.CHENGDU)
+	check(_text(5).contains("病得很重") and not CaoCaoTomb.open(state), "成都报丧前只谈曹操病情")
+	state.set_flag(F.story_bit(0x12), true)
+	check(_text(5).contains("病得很重") and not CaoCaoTomb.open(state), "关张离队不提前泄露墓址")
+	state.set_flag(F.place_changed(CaoCaoTomb.CHENGDU), true)
+	enter(CaoCaoTomb.CHENGDU)
+	check(_text(5).contains("摸金校尉") and _text(5).contains("冀州城"), "成都报丧后改说冀州墓道")
+	state.set_flag(F.CAO_CAO_JOINED, true)
+	check(_text(5).contains("马蹄声") and not _text(5).contains("封门石"), "曹操入队后改说冀州来信")
+
+	fresh()
 	state.set_flag(F.story_bit(0x12), true)
 	state.set_flag(F.place_changed(0x64), true)
 	enter(0x64)

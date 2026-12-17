@@ -39,7 +39,7 @@ static func try_apply(state, db, behavior: int) -> bool:
 	if TimeRiftMap.contains(state.place):
 		return false
 	if behavior == 0x0E:
-		var entry = find_ordinary_entry(db, state.x, state.y)
+		var entry = entry_for_step(state, db, state.x, state.y)
 		if entry == null:
 			return false
 		state.field_tactic_cave_entry_warp_id = -1
@@ -91,6 +91,8 @@ static func try_apply(state, db, behavior: int) -> bool:
 
 ## Find the original exit paired to this playthrough's cave entrance.
 static func find_cave_retreat(state, db):
+	if CaoCaoTomb.contains(state.place):
+		return CaoCaoTomb.surface_exit()
 	if TimeRiftMap.contains(state.place) or state.field_tactic_cave_entry_warp_id < 229:
 		return null
 	var cur_place = db.place(state.place)
@@ -146,8 +148,24 @@ static func find_ordinary_entry(db, x: int, y: int):
 	return null
 
 
+## 目标格已确认是入口。离开双格门后仍站在门上，横跨同一扇门不算再次进入。
+static func entry_for_step(state: GameState, db: RomDatabase, x: int, y: int) -> RomData.RomWarp:
+	var entry = find_ordinary_entry(db, x, y)
+	var dx: int = WorldNavigationScript.DELTA_X[state.direction & 3]
+	if entry == null or dx == 0 or find_ordinary_entry(db, x - dx, y) != entry:
+		return entry
+	# 单格门旁的普通地面也能匹配 source_x + 1，必须核对起步格的实际地形。
+	var place = db.place(state.place)
+	var category: int = place.category if place != null else 0
+	if db.behavior_at(x - dx, y, category, state.map_variants, state.place) == 0x0E:
+		return null
+	return entry
+
+
 # 新殿堂使用原来的事件编号。左厢楼梯对应原来的东侧入口，偏殿和开锁条件不变。
 static func find_stair(db, x: int, y: int, place: int = -1):
+	if CaoCaoTomb.contains(place):
+		return CaoCaoTomb.stair(place, x, y)
 	if place in [9, 35] and is_instance_valid(db.terrain):
 		if place == 9 and x == 8 and y == 388:
 			x = 32

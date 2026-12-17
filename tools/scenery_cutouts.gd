@@ -5,6 +5,7 @@ const Scene := Palette.Scene
 const Town := Palette.Town
 const Hall := Palette.Hall
 const Caverns := Palette.CAVERNS
+const TombColors := preload("res://tools/tomb_colors.gd")
 const T := 16
 const INK := 0x181b29
 const WATER := [0x0040ff, 0x3cabff, 0x0072a4, 0x18e2e5]
@@ -18,6 +19,7 @@ enum Kind { NONE, TREE, LANDMARK, BUILDING, HUT, TENT, WRECK, STONE, INDOOR, CHE
 	STOOL, SHOP_STOOL, VILLAGE_TREE, PINE, NORTH_RAIL, SOUTH_RAIL, CAMP_EDGE, GROVE_NW, GROVE_NE, GROVE_SW, GROVE_SE,
 	THRONE_BACK, BRAZIER, COUCH, COLUMN_TOP, RAMPART_EDGE, JAR, FIRE, STAND, SMALL_TABLE,
 	SCREEN_LEFT, SCREEN_CENTER, SCREEN_RIGHT, LONG_LEFT, LONG_CENTER, LONG_RIGHT, TOWN_ART }
+# 城镇以 TOWN_ART 加部件序号编码，陵墓用品沿用独立的高位阻挡编号，避免与青瓦重号。
 
 # 岩洞 20/28 和土洞 47/4f 只有调色板不同。火星互不相连，盆口内部保留黑色，
 # 铁架下原来的黑块、两腿之间的地纹都由当前地面接替。
@@ -299,7 +301,13 @@ static func page_roles(scene: int, ids: PackedByteArray, width: int, place := -1
 		if roles[i] == Kind.CHEST:
 			# 静态图页只含地面。两种箱体轮廓由 add_overlays 从透明图集写入。
 			roles[i] = Kind.NONE
-	if scene == Scene.CAVE:
+	if CaoCaoTomb.contains(place):
+		for i in ids.size():
+			if TombColors.PARTS.has(ids[i]):
+				roles[i] = ids[i]
+			elif ids[i] == CaoCaoTomb.FLOOR_INLAY:
+				roles[i] = Kind.NONE
+	elif scene == Scene.CAVE:
 		for cell in HdLighting.torch_positions(ids, Vector2i(width, ids.size() / width)):
 			var i := cell.y * width + cell.x
 			roles[i] = Kind.FIRE
@@ -375,6 +383,12 @@ static func _belongs(role: int, rgb: int) -> bool:
 static func extract(source: Image, role: int) -> Image:
 	var out := Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
 	if role == Kind.NONE:
+		return out
+	if TombColors.PARTS.has(role):
+		for y in T:
+			for x in T:
+				if TombColors.body(role, x, y):
+					out.set_pixel(x, y, source.get_pixel(x, y))
 		return out
 	if role == Kind.SMALL_TABLE:
 		# 07/1e 与 13/28 共用一副桌腿，保留腿内侧的一像素勾边。

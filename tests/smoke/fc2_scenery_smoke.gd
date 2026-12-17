@@ -61,10 +61,77 @@ func _initialize() -> void:
 	check_cave_entrances()
 	var ridge := colors.outdoor_atlas(image(WorldVisualRules.RIDGE_ATLAS))
 	check_export(Palette.OUTPUT + "world_ridges.png", ridge)
+	var tomb := preload("res://tools/fc2_tomb.gd").new()
+	if not tomb.prepare():
+		printerr("Missing tomb source")
+		quit(1)
+		return
+	check_export(tomb.COLORED, tomb.painted_atlas)
+	var originals := {}
+	for id in 256:
+		var origin := Vector2i(id % 16, id / 16) * 16
+		var tile := tomb.painted_atlas.get_region(Rect2i(origin, Vector2i(16, 16)))
+		if tile.detect_alpha() == Image.ALPHA_NONE:
+			originals[tile.get_data()] = id
+	if originals.size() != 60:
+		printerr("Unexpected Jingdi tomb tile set ", originals.size())
+		errors += 1
+	# 物件的外缘只能露出当前地面，不能带回原场景烘在相邻格里的落影。
+	var props := {}
+	for block in tomb.Colors.PARTS:
+		# 石像上下两格都必须是平砖，不能占用石阶、台沿或墙脚。
+		var statue: bool = block in [CaoCaoTomb.STATUE_TOP, CaoCaoTomb.STATUE_BASE]
+		var floors: Array = [0x40, 0x90] if statue else [0x38, 0x39, 0x40, 0x85, 0x90]
+		for art in tomb.Colors.PARTS[block]:
+			var origin := Vector2i(art % 16, art / 16) * 16
+			var allowed := {}
+			for floor_id in floors:
+				var pos := Vector2i(floor_id % 16, floor_id / 16) * 16
+				var tile := tomb.painted_atlas.get_region(Rect2i(pos, Vector2i(16, 16)))
+				for y in 16:
+					for x in 16:
+						if tomb.Colors.body(block, x, y):
+							tile.set_pixel(x, y, tomb.painted_atlas.get_pixel(origin.x + x, origin.y + y))
+				allowed[tile.get_data()] = true
+			props[art] = allowed
+	for tile in originals.keys():
+		if originals[tile] in [0x41, 0x42, 0x43, 0x44, 0x45, 0x53, 0x76, 0x9d, 0x91, 0x92, 0x93, 0x94, 0x95]:
+			originals.erase(tile)
+	for place in CaoCaoTomb.NAMES:
+		if catalog.get(str(place), []).size() != 1:
+			printerr("Missing or duplicated tomb ", place)
+			errors += 1
 	for key in catalog:
 		var pages: Array = catalog[key]
 		var category := int(pages[0].image[0])
-		if key == "0" or (category == 0 and pages.size() > 1):
+		if CaoCaoTomb.contains(int(key)):
+			# 陵墓的格子编号只作碰撞用，像素来自景帝陵的独立图集。
+			var expected := tomb.build(int(key))
+			var page: Dictionary = pages[0]
+			var offset := int(page.offset)
+			var size := CaoCaoTomb.AREA.get_area()
+			if category != 2 or bounds(page) != CaoCaoTomb.AREA or blocks.slice(offset, offset + size) != expected.cells \
+					or expected.image.detect_alpha() != Image.ALPHA_NONE:
+				printerr("Tomb layout mismatch ", key)
+				errors += 1
+			check_export(ROOT + page.image, expected.image)
+			# 单独核对成品的每个像素，防止在拼图后又盖上其他来源的装饰。
+			for i in size:
+				var cell := Vector2i(i % CaoCaoTomb.AREA.size.x, i / CaoCaoTomb.AREA.size.x)
+				var piece: Image = expected.image.get_region(Rect2i(cell * 16, Vector2i(16, 16)))
+				if expected.cells[i] == 1 and originals.get(piece.get_data(), -1) not in [0x40, 0x85, 0x90]:
+					printerr("Tomb chest must stand on flat ground ", key, " ", cell)
+					errors += 1
+					break
+				var parts: Array = tomb.Colors.PARTS.get(expected.cells[i], [-1, -1])
+				var allowed: Dictionary = props.get(parts[int(int(key) == CaoCaoTomb.CRYPT)], originals)
+				if not allowed.has(piece.get_data()):
+					printerr("Unknown tomb tile ", key, " ", cell)
+					errors += 1
+					break
+			count += 1
+			cells += size
+		elif key == "0" or (category == 0 and pages.size() > 1):
 			# 从图页各自的坐标重组世界。以整幅连续绘制的山脊、河岸为基准，逐像素检查所有切页。
 			var area := bounds(pages[0])
 			for page in pages:

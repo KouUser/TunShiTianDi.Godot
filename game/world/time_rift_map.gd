@@ -32,31 +32,3 @@ static func cell(x: int, y: int) -> Vector2i:
 
 static func encoded(point: Vector2i) -> Vector2i:
 	return Vector2i(point.x, ViewportRules.continuous_tile_y_to_encoded_tile_y(point.y))
-
-
-## 正常行军直接使用可编辑的场景，离屏逻辑和无窗口测试从同一批烘焙页读取。
-static var _pages := {}
-static var _blocks := PackedByteArray()
-
-
-static func block_at(terrain: StitchedMap, place: int, x: int, y: int) -> int:
-	var p := cell(x, y)
-	if is_instance_valid(terrain):
-		var layout := terrain.layout_for(place)
-		if layout != null:
-			return maxi(0, layout.painted_block(p))
-	if _blocks.is_empty():
-		_blocks = FileAccess.get_file_as_bytes("res://assets/maps/blocks.bytes")
-		var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps/index.json"))
-		for id in [CAVE, WORLD]:
-			var pages: Array[TerrainPage] = []
-			for entry in index.get(str(id), []):
-				var page := TerrainPage.new()
-				page.bounds = Rect2i(entry.x, entry.y, entry.width, entry.height)
-				page.baked = _blocks.slice(int(entry.offset), int(entry.offset) + page.bounds.get_area())
-				pages.append(page)
-			_pages[id] = pages
-	for page: TerrainPage in _pages[place]:
-		if page.bounds.has_point(p):
-			return page.block_at(p)
-	return 0

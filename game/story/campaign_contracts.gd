@@ -103,6 +103,7 @@ class CampaignFlags extends RefCounted:
 	const GUAN_YU_HEALED := 0x50008
 	const IMPERIAL_SEAL_RECEIVED := 0x50009
 	const TAVERN_FAN_RECEIVED := 0x5000A
+	const CAO_CAO_JOINED := 0x5000B
 
 	static func place_changed(place: int) -> int:
 		return 0x6700 + (place & 127)

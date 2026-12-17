@@ -1243,6 +1243,36 @@
 			"y": 15
 		}
 	],
+	"71": [
+		{
+			"height": 60,
+			"image": "2_caves/071_cao_cao_court_032_825.png",
+			"offset": 406397,
+			"width": 80,
+			"x": 32,
+			"y": 825
+		}
+	],
+	"72": [
+		{
+			"height": 60,
+			"image": "2_caves/072_cao_cao_gallery_032_825.png",
+			"offset": 411197,
+			"width": 80,
+			"x": 32,
+			"y": 825
+		}
+	],
+	"73": [
+		{
+			"height": 60,
+			"image": "2_caves/073_cao_cao_crypt_032_825.png",
+			"offset": 415997,
+			"width": 80,
+			"x": 32,
+			"y": 825
+		}
+	],
 	"74": [
 		{
 			"height": 75,

@@ -193,15 +193,8 @@ func test_stage(wins: int) -> bool:
 		check(battle.tactic_cast_error(0, tactic, 255) == Z.TACTIC_BAN and battle.tactic_cast_error(1, tactic, 255) == "", "只禁止我方计策")
 		check(Z.item_error(1, OfficerLoot.FIRE_BOOK) == Z.TACTIC_BAN, "无法用兵书绕过")
 	elif wins == 1:
-		var before_sp := battle.allied_sp
-		var turn := BattleEngine.Turn.new()
-		turn.side = 0
-		turn.index = 0
-		turn.command = Cmd.tactic(0x6C, 0)
-		var rejected := BattleTypes.BattleRoundResult.new()
-		battle.use_tactic(rejected, turn)
-		check(battle.tactic_target_error(db.tactic(0x6C), 0).contains("无限") and rejected.events[0].failed \
-				and battle.allied_sp == before_sp, "心乱计提示无效，不浪费我方谋略")
+		check(not battle.allied_tactic_ids.has(0x6C) and battle.enemies.all(
+				func(unit): return not unit.tactic_ids.has(0x6C)), "镜像战双方均无心乱计")
 		var result = battle.auto_attack_round()
 		check(result.events.any(func(e): return e.text == Z.ATTACK_BAN), "普攻结算拦截")
 		check(Z.item_error(2, OfficerLoot.CRITICAL_STONE) == Z.ATTACK_BAN, "无法靠会心攻击")
@@ -340,6 +333,9 @@ func test_playable_battle(stage: int) -> void:
 				targets.append(k)
 		if targets.is_empty():
 			break
+		if stage == 2:
+			# 镜像能用解策解开全军束缚。先控高智将，赵云首轮开击柔保护军师。
+			targets.sort_custom(func(a, b): return battle.enemies[a].intelligence > battle.enemies[b].intelligence)
 		var weakest: int = targets[0]
 		for k in targets:
 			if battle.enemies[k].soldiers < battle.enemies[weakest].soldiers:
@@ -349,7 +345,9 @@ func test_playable_battle(stage: int) -> void:
 				continue
 			var cmd = Cmd.defend()
 			if stage == 2:
-				if battle.tactic_cast_error(0, db.tactic(0x67), battle.command_strategy_points).is_empty():
+				if battle.round_number == 0 and battle.allies[i].id == 215:
+					cmd = Cmd.tactic(SanguowaiTactics.GUARD, -1)
+				elif battle.tactic_cast_error(0, db.tactic(0x67), battle.command_strategy_points).is_empty():
 					cmd = Cmd.tactic(0x67, targets[i % targets.size()])
 			elif stage == 3 and battle.round_number == 0 and i in [0, 4]:
 				cmd = Cmd.tactic(0x1B, 1 if i == 0 else 2)

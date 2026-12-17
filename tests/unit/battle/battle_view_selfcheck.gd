@@ -17,6 +17,46 @@ func _check(ok: bool, what: String) -> void:
 		printerr("FAIL: " + what)
 
 
+func _check_battle_gauge() -> void:
+	const Terrain = BattleBackdrop.BackdropTerrain
+	var fallen := {"max_soldiers": 0, "soldiers": 0}
+	var deployed := [{"max_soldiers": 10, "soldiers": 1}, fallen]
+	# FC2 $A0B6 以 500 为第二档起点，后面的分界从 2001、5001 等开始。
+	for spec in [[499, 0, 10], [500, 1, 40], [2000, 1, 40], [2001, 2, 100],
+			[5000, 2, 100], [5001, 3, 200], [10000, 3, 200], [10001, 4, 300],
+			[15000, 4, 300], [15001, 5, 400], [65535, 5, 400]]:
+		fallen.max_soldiers = spec[0]
+		var tier := BattleGauge.tier(BattleGauge.army_peak(deployed))
+		var step: int = spec[2]
+		_check(tier == spec[1], "出战上限 %d 的兵力档位" % spec[0])
+		_check(BattleGauge.fill(0, tier) == 0 and BattleGauge.fill(1, tier) == 1
+				and BattleGauge.fill(step, tier) == 1 and BattleGauge.fill(step + 1, tier) == 2
+				and BattleGauge.fill(64 * step, tier) == 64 and BattleGauge.fill(65535, tier) == 64,
+				"每格 %d 兵，向上取整并防止高兵力溢出" % step)
+		_check(BattleGauge.ink_index(0xA8, Terrain.PLAINS, false, tier) == 0x25 + tier
+				and BattleGauge.ink_index(0xA8, Terrain.PLAINS, true, tier) == 0x21 + tier,
+				"敌我共用档位并分别取色")
+	for maximum in [25_600, 41_332, 139_332, 167_198]:
+		fallen.max_soldiers = maximum
+		var peak := BattleGauge.army_peak(deployed)
+		var tier := BattleGauge.tier(peak)
+		_check(peak == maximum and BattleGauge.fill(peak, tier, peak) == 64
+				and BattleGauge.fill(peak / 2, tier, peak) == 32
+				and BattleGauge.fill(1, tier, peak) == 1 and BattleGauge.fill(0, tier, peak) == 0,
+				"兵力超过原版刻度后仍能显示战损 %d" % maximum)
+	var samples := [[0xA9, Terrain.PLAINS], [0xAA, Terrain.HILLS], [0x66, Terrain.WATER]]
+	# 张任、严颜、韩当、陆逊、李典、两份周仓、刘封、关平。
+	for id in [0x49, 0x4F, 0x64, 0x69, 0x7D, 0x98, 0x99, 0xAE, 0xAF]:
+		samples.append([id, Terrain.FOREST])
+	for spec in samples:
+		for terrain in range(Terrain.NONE, BattleBackdrop.TERRAIN_COUNT):
+			for enemy in [false, true]:
+				var expected := 0x28 if terrain == spec[1] else (0x21 if enemy else 0x25)
+				_check(BattleGauge.ink_index(spec[0], terrain, enemy, 0) == expected,
+						"地形匹配：%d 场景 %d 敌方 %s" % [spec[0], terrain, enemy])
+	_check(BattleGauge.ink_index(-1, Terrain.WATER, false, 0) == 0x25, "没有武将档案时保留普通色")
+
+
 func _frame_ok(screen: PixelScreen, tag: String) -> void:
 	_check(screen.commands.size() > 0, tag + "：命令流非空")
 	var in_bounds := true
@@ -168,7 +208,8 @@ func _initialize() -> void:
 	BattleView.draw_surrender_menu(scr5, art, ["降  伏", "逃  走"], 40, 60, 160, 0)
 	_check(scr5.commands.size() > 0, "DrawSurrenderMenu 出命令")
 
-	# SoldierBarFill 边界（零兵/满兵/最少 1 格）。
+	_check_battle_gauge()
+	# 详情界面继续按个人上限显示。
 	_check(BattleView.soldier_bar_fill(0, 100, 48) == 0 \
 			and BattleView.soldier_bar_fill(10, 0, 48) == 0 \
 			and BattleView.soldier_bar_fill(10, 100, 0) == 0, "SoldierBarFill 零值界")

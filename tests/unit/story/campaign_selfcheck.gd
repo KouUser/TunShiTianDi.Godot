@@ -42,6 +42,27 @@ func _sig(actions) -> Array:
 	return out
 
 
+func _entrance_edges(db: RomDatabase) -> void:
+	var s := GameState.new_game(false)
+	s.place = 0
+	s.returns.clear()
+	s.y = 121
+	for direction in [1, 3]:
+		s.direction = direction
+		s.x = 311 if direction == 1 else 310
+		_ok(not TransitionScript.try_apply(s, db, 0x0E) and s.place == 0 and s.returns.is_empty(),
+				"横跨楼桑村口不重复进村 %d" % direction)
+		s.x = 310 if direction == 1 else 311
+		_ok(TransitionScript.try_apply(s, db, 0x0E) and s.place == 127 and s.returns.size() == 1,
+				"从外侧踏入楼桑村口 %d" % direction)
+		TransitionScript.pop_parent(s)
+	# 徐州入口右边是普通路面，入口表的坐标别名不能把它当成门。
+	s.x = 295
+	s.y = 123
+	s.direction = 3
+	_ok(TransitionScript.try_apply(s, db, 0x0E) and s.place == 126, "从右侧进入单格城门")
+
+
 func _sishui(db) -> void:
 	for direction in [0, 2]:
 		var s := GameState.new_game(true)
@@ -86,6 +107,7 @@ func _sishui(db) -> void:
 
 func _initialize() -> void:
 	var db = RomDatabaseScript.load_data()
+	_entrance_edges(db)
 	_sishui(db)
 	_ok(db != null and db.data != null, "RomDatabase.Load()")
 	var state = GameStateScript.new_game(false)

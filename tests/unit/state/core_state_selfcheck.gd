@@ -13,7 +13,28 @@ func _ok(cond: bool, label: String) -> void:
 		_fails += 1
 		printerr("  FAIL ", label)
 
+func _check_story_reserves() -> void:
+	var db: RomDatabase = RomDatabase.load_data()
+	var team := GameState.new_game()
+	for id in [0xAC, 0xAD]:
+		_ok(team.recruit(id, db)[0] and team.has_character(id), "关兴、张苞入队 %02X" % id)
+	team.strategist_id = 0xAC
+	for id in [0xAC, 0xAD]:
+		_ok(team.store_member(id)[0] and team.is_in_reserve(id) and not team.has_character(id),
+				"关兴、张苞可寄存 %02X" % id)
+	_ok(team.strategist_id == -1, "寄存关兴时解除其军师任命")
+	team = GameState.from_dict(team.to_dict())
+	for id in [0xAD, 0xAC]:
+		var index: int = team.reserve.find(id)
+		_ok(index >= 0 and team.dismiss_reserve(index) == [false, 0x74], "寄存后仍不可遣散 %02X" % id)
+		var cap := NostalgicOfficer.army_cap(db.character(id), team.level)
+		_ok(index >= 0 and team.withdraw_member(index, cap, db) and team.has_character(id)
+				and not team.is_in_reserve(id), "读档后可取回 %02X" % id)
+	_ok(team.validate() and team.reserve.is_empty(), "关兴、张苞取回后队列有效")
+
+
 func _initialize() -> void:
+	_check_story_reserves()
 	var state = GameStateScript.new_game(true)
 	_ok(state.party.size() == 3, "party size 3")
 	var ids := []
