@@ -23,7 +23,7 @@ const DISABLED_CURSOR := Color("777777")
 const FONT: FontFile = preload("res://assets/resources/Presentation/NostalgicUi/SourceHanSerifSC-Heavy.otf")
 static var right_cursor: Texture2D
 static var left_cursor: Texture2D
-static var battle_hp_slices: Array = []
+static var battle_hp_slices: Dictionary[Vector4i, Texture2D] = {}
 static var battle_hp_source: Image = null
 
 # v1.0.5 prefixes fallen officers' names in the status and reserve lists.
@@ -89,31 +89,29 @@ static func soldier_bar_fill(current: int, maximum: int, inner_width: int) -> in
 static func battle_hp(screen, x: int, y: int, current: int, maximum: int, align_right: bool,
 	width: int, height: int = BATTLE_HP_HEIGHT) -> void:
 	var fill := soldier_bar_fill(current, maximum, BATTLE_HP_WIDTH)
-	if fill == 0 or width <= 0:
+	draw_hp_slice(screen, x, y, fill, BATTLE_HP_WIDTH, align_right, width, height, -1)
+
+## 转场快照和详情页复用同一张分格图。长度相同、兵力档位或地形颜色不同的条不能混用。
+static func draw_hp_slice(screen, x: int, y: int, fill: int, steps: int, align_right: bool,
+		width: int, height: int, ink_index: int) -> void:
+	if fill <= 0 or steps <= 0 or width <= 0:
 		return
-	var side := 1 if align_right else 0
-	ensure_hp_slices()
-	var bar: Texture2D = battle_hp_slices[side][fill]
+	var key := Vector4i(int(align_right), fill, steps, ink_index)
+	var bar: Texture2D = battle_hp_slices.get(key)
 	if bar == null:
-		bar = build_hp_slice(fill, align_right)
+		var ink := enemy_battle_hp if align_right else allied_battle_hp
+		if ink_index >= 0:
+			ink = PaletteDisplay.color(ink_index)
+		bar = build_hp_slice(fill, steps, align_right, ink)
 		if bar == null:
 			return
-		battle_hp_slices[side][fill] = bar
-	var display_fill := clampi(roundi(width * fill / float(BATTLE_HP_WIDTH)), 1, width)
+		battle_hp_slices[key] = bar
+	var display_fill := clampi(roundi(width * fill / float(steps)), 1, width)
 	if align_right:
 		x += width - display_fill
 	screen.blit_ui_sprite(bar, 0, Rect2i(x, y, display_fill, height), untinted, false, true)
 
-static func ensure_hp_slices() -> void:
-	if battle_hp_slices.is_empty():
-		battle_hp_slices = []
-		battle_hp_slices.resize(2)
-		for side in 2:
-			var column: Array = []
-			column.resize(BATTLE_HP_WIDTH + 1)
-			battle_hp_slices[side] = column
-
-static func build_hp_slice(fill: int, align_right: bool) -> Texture2D:
+static func build_hp_slice(fill: int, steps: int, align_right: bool, ink: Color) -> Texture2D:
 	if battle_hp_source == null:
 		var path := RESOURCE_PATH + "HpBar.png"
 		var image: Image = null
@@ -137,7 +135,7 @@ static func build_hp_slice(fill: int, align_right: bool) -> Texture2D:
 	# The live reference crops the atlas to roughly 13 ticks at full strength.
 	@warning_ignore("integer_division")
 	var full_source_width: int = battle_hp_source.get_width() / 2
-	var source_width := roundi(full_source_width * fill / float(BATTLE_HP_WIDTH))
+	var source_width := roundi(full_source_width * fill / float(steps))
 	# Both source Images flip x. Ally and enemy fill from opposite source ends.
 	var left := 0 if align_right else battle_hp_source.get_width() - source_width
 	# The source has three transparent rows at the top. At fractional canvas scales
@@ -148,8 +146,6 @@ static func build_hp_slice(fill: int, align_right: bool) -> Texture2D:
 		return null
 	var region := battle_hp_source.get_region(
 		Rect2i(left, battle_hp_source.get_height() - ink_height, source_width, ink_height))
-	var fill_color := enemy_battle_hp if align_right else allied_battle_hp
-	var ink := fill_color
 	for py in region.get_height():
 		for px in region.get_width():
 			var c := region.get_pixel(px, py)

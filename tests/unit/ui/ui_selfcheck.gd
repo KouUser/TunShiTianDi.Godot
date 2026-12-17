@@ -127,7 +127,16 @@ func _initialize() -> void:
 	_check(s4.commands.size() == 1 and bar_cmd != null and bar_cmd.x == 10 and bar_cmd.y == 10
 			and bar_cmd.width == 12 and bar_cmd.height == 8 and bar_cmd.flip_x,
 		"BattleHp 命令 rect(10,10,12,8) flipX（fill=15 → displayFill=Round(40·15/50)=12）")
-	_check(UiSkin.battle_hp_slices[0][15] is Texture2D, "HpBar 切片缓存 [0][15] 已构建（裁剪+重染）")
+	UiSkin.battle_hp(s4, 10, 10, 30, 100, false, 40)
+	_check(bar_cmd.texture is Texture2D and s4.commands.back().texture == bar_cmd.texture,
+			"重复显示个人兵力时复用裁剪后的切片")
+	UiSkin.draw_hp_slice(s4, 10, 20, 32, 64, false, 50, 8, 0x25)
+	var normal_bar: Texture2D = s4.commands.back().texture
+	UiSkin.draw_hp_slice(s4, 10, 30, 32, 64, false, 50, 8, 0x28)
+	var terrain_bar: Texture2D = s4.commands.back().texture
+	_check(normal_bar != terrain_bar and s4.commands.back().width == 25
+			and normal_bar.get_image().get_data() != terrain_bar.get_image().get_data(),
+			"同宽黄条和普通条的切片分开缓存")
 	UiSkin.cursor(s4, 50, 50)
 	UiSkin.get_left_cursor(s4, Rect2i(40, 50, 4, UiSkin.MENU_CURSOR_HEIGHT))
 	var arrow := UiSkin.CURSOR.get_image()

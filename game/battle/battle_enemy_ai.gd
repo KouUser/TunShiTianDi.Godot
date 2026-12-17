@@ -153,6 +153,10 @@ static func consider_enemy_option(engine, best: EnemyOption, actor: int, kind: i
 	key ^= key >> 16
 	key = (key * 0x7FEB352D) & _UINT32_MASK
 	var jittered: float = score + (key & 15) * 0.07
+	# 强制奇袭时玩家没有指令回合。允许敌人在相近的选择间变招，避免一件
+	# 饰品改变血量排序后，每次重试都把同一个人打倒。沿用本场种子。
+	if engine.round_number == 1 and BattleOpeningRules.forces_enemy_surprise(engine.fixed_battle_id):
+		jittered *= 0.74 + 0.52 * float((key >> 16) & 255) / 255.0
 	if jittered > best.score:
 		best.kind = kind
 		best.target = target
@@ -236,7 +240,7 @@ static func score_formation(engine, id: int) -> float:
 		var unit = engine.enemies[index]
 		if not engine.can_command_officer(1, index):
 			continue
-		var weapon: float = BattleRules.weapon_coefficient(unit) / 512.0
+		var weapon: float = unit.attack / 100.0 * unit.soldiers / maxi(1, unit.max_soldiers)
 		var attack_weight: float = (0.45 + minf(1.1, weapon)) * (1 if unit.strength >= unit.intelligence else 0.35)
 		var vulnerability: float = 1.25 if unit.soldiers < unit.max_soldiers * 0.45 else 1.0
 		score += (FormationRules.attack_multiplier(id, opposition, index, engine.formation_flat_terrain) / 256.0 - 1) * attack_weight * 11
@@ -283,7 +287,7 @@ static func estimate_enemy_attack(engine, actor_index: int, target_index: int, p
 	var odds := BattleRules.critical_odds(actor, plan.formation)
 	var raw: int = BattleRules.physical_damage(actor, target, 7, odds.x == odds.y, 256, protected_guard,
 		engine.effects[1].double_strike.has(actor_index), false, false, 256, 256, 256, 256,
-		engine.use_enhanced_enemy_ai and engine.is_fixed_battle)
+		true, engine.battle_terrain, engine.formation_level, engine.siege_power)
 	var opposing: int = engine.formation(0)
 	var attacks: int = 2 if (actor.strikes_twice or plan.formation == FormationRules.FormationId.WHITE_HORSE and opposing == FormationRules.FormationId.SQUARE) else 1
 	var amount: float = raw * attacks * FormationRules.attack_multiplier(plan.formation, opposing, actor_index, engine.formation_flat_terrain) / 256.0 \
@@ -292,7 +296,8 @@ static func estimate_enemy_attack(engine, actor_index: int, target_index: int, p
 		amount *= 1.5
 	if target.accessory == OfficerLoot.BROCADE_BRACER:
 		amount *= 0.95
-	var chance := 0.71875 if engine.effects[0].smoke_shield or opposing == FormationRules.FormationId.SILENCE else 0.96875
+	var miss := BattleRules.physical_miss_odds(engine.effects[0].smoke_shield, opposing)
+	var chance := 1.0 - float(miss.x) / miss.y
 	var priority := target_priority(engine, target_index, plan)
 	if opposing == FormationRules.FormationId.BAGUA:
 		var mask: int = engine.formation_gate_candidates(1)
@@ -427,18 +432,18 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 		0x14:
 			var urgency := 48 if engine.enemies.any(func(u): return u.is_alive and u.soldiers < u.max_soldiers * 0.25) else 34
 			return physical * urgency * chance if own.physical_immunity == 0 else 0.0
-		0x19:
-			# 免策中只有解策可用。被控、被反叛和对方无敌优先于一般输出。
-			var value: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + own.tactic_immunity * 82
-			value += player.physical_immunity * 65 + player.tactic_reflections.size() * 12
-			value += 32 if player.smoke_shield or player.guard else 0
-			value += player.double_strike.size() * 18
-			value += 26 if own.reduced_tactic_damage or own.feigned_retreat else 0
-			value += 12 * own.taunted_officers.size()
+		SanguowaiTactics.DISPEL:
+			# 解己方异常必成，只有驱散对方增益的收益受命中率影响。
+			var cleanse: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + own.tactic_immunity * 82
+			cleanse += 26 if own.reduced_tactic_damage or own.feigned_retreat else 0
+			cleanse += 12 * own.taunted_officers.size()
 			for unit in engine.enemies:
 				if unit.is_alive and (unit.suspicion_turns > 0 or unit.confusion_turns > 0):
-					value += 42
-			return value * chance
+					cleanse += 42
+			var dispel: int = player.physical_immunity * 65 + player.tactic_reflections.size() * 12
+			dispel += 32 if player.smoke_shield or player.guard else 0
+			dispel += player.double_strike.size() * 18
+			return cleanse + dispel * chance
 		_:
 			if tactic.id <= 0x0A:
 				return score_damage_tactic(engine, actor_index, BattleTypes.BattleCommand.ALL_TARGETS, tactic, plan)
@@ -486,7 +491,7 @@ static func score_friendly_tactic(engine, actor_index: int, target_index: int, t
 		return (19 + target.strength / 18.0) if (not own.double_strike.has(target_index) and target.strength >= target.intelligence) else 0.0
 	if tactic.id < 0x0B or tactic.id > 0x0F:
 		return 0.0
-	return healing_value(engine, plan, target, plan.enemy_hp[target_index], SanguowaiTactics.healing(tactic, actor.strength, actor.intelligence))
+	return healing_value(engine, plan, target, plan.enemy_hp[target_index], SanguowaiTactics.battle_healing(tactic, actor))
 
 
 static func healing_value(engine, plan: EnemyRoundPlan, target, current: float, healing: int) -> float:
@@ -511,7 +516,7 @@ static func healing_value(engine, plan: EnemyRoundPlan, target, current: float, 
 
 
 static func score_group_healing(engine, actor, tactic, plan: EnemyRoundPlan) -> float:
-	var healing: int = SanguowaiTactics.healing(tactic, actor.strength, actor.intelligence, alive_count(engine.enemies) - 1)
+	var healing := SanguowaiTactics.battle_healing(tactic, actor, alive_count(engine.enemies) - 1)
 	var score: float = 0.0
 	for index in range(engine.enemies.size()):
 		score += healing_value(engine, plan, engine.enemies[index], plan.enemy_hp[index], healing)
@@ -531,13 +536,6 @@ static func score_opponent_tactic(engine, actor_index: int, target_index: int, t
 	if source_id == 0x29:
 		return 42 * chance if engine.is_fixed_battle and engine.effects[0].guard and not engine.effects[0].feigned_retreat \
 			and not engine.effects[0].taunted_officers.has(target_index) else 0.0
-	if source_id == 0x2C:
-		if engine.round_number - engine.last_enemy_drain_round <= 2 or plan.reserved_side_tactics.has(tactic.id) \
-				or plan.player_sp <= 0 or not engine.allied_tactic_ids:
-			return 0.0
-		# 心乱扣我军共享池，选择最有把握命中的目标。
-		var drain: float = mini(20, plan.player_sp) * (1.65 if plan.player_sp <= 24 else 0.68)
-		return (drain + 3) * chance
 	if is_control(tactic.id):
 		if not engine.can_command_officer(0, target_index) or target.suspicion_turns > 0 or target.confusion_turns > 0 \
 				or not plan.reserved_controls.is_empty() or (plan.focus == target_index and plan.player_hp[target_index] < target.max_soldiers * 0.55):
@@ -599,7 +597,7 @@ static func score_damage_tactic(engine, actor_index: int, selected: int, tactic,
 			score -= value * 1.25
 		else:
 			# 厚血目标上固定伤害的占比降低。兼顾绝对削兵、击溃和同伴集火。
-			var weight := 1.0 if source_id == 0x2F else clampf(recipient.max_soldiers / 11500.0, 1.0, 2.9)
+			var weight := 1.0 if source_id == 0x2F else clampf(recipient.max_soldiers / (11500.0 * recipient.troop_scale), 1.0, 2.9)
 			if amount >= remaining:
 				weight = 1.0
 			score += value * weight * target_priority(engine, target_index, plan)
@@ -638,9 +636,6 @@ static func reserve_enemy_action(engine, actor_index: int, choice: EnemyOption, 
 		_add_unique(plan.reserved_side_tactics, tactic.id)
 	else:
 		plan.reserved_target_tactics[_target_key(tactic.id, choice.target)] = tactic.id
-	if tactic.sanguowai_id == 0x2C:
-		_add_unique(plan.reserved_side_tactics, tactic.id)
-		plan.player_sp = maxi(0, plan.player_sp - 20)
 	if is_control(tactic.id):
 		_add_unique(plan.reserved_controls, choice.target)
 	if tactic.category < 3:
@@ -658,7 +653,7 @@ static func reserve_enemy_action(engine, actor_index: int, choice: EnemyOption, 
 		var caster = engine.enemies[actor_index]
 		plan.healing_planned = true
 		var heal_all: bool = choice.target == BattleTypes.BattleCommand.ALL_TARGETS
-		var healing: int = SanguowaiTactics.healing(tactic, caster.strength, caster.intelligence, alive_count(engine.enemies) - 1 if heal_all else 1)
+		var healing := SanguowaiTactics.battle_healing(tactic, caster, alive_count(engine.enemies) - 1 if heal_all else 1)
 		var start: int = 0 if heal_all else choice.target
 		var limit: int = engine.enemies.size() if heal_all else choice.target + 1
 		for index in range(start, limit):

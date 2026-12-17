@@ -118,9 +118,10 @@ func draw(screen, battle, state) -> void:
 	var physical_playback: bool = state.phase == BattlePhase.ACTION and state.action != null \
 		and state.action.kind == BattleTypes.BattleActionKind.ATTACK
 	if not state.hide_army:
-		draw_army(screen, battle.allies, 0, state.allied_soldiers, state, layout)
+		var gauge_peak := BattleGauge.army_peak(battle.allies)
+		draw_army(screen, battle.allies, 0, state.allied_soldiers, state, layout, gauge_peak)
 		if not state.suppress_enemy_column:
-			draw_army(screen, battle.enemies, 1, state.enemy_soldiers, state, layout)
+			draw_army(screen, battle.enemies, 1, state.enemy_soldiers, state, layout, gauge_peak)
 		if not physical_playback:
 			draw_action_effect(screen, battle, state, layout)
 	elif state.retained_portrait_id >= 0:
@@ -237,7 +238,8 @@ static func draw_surrender_cursor(screen, x: int, y: int) -> void:
 		screen.fill(x + 2, y + row, row if row <= 3 else 7 - row, 1, white)
 
 
-func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> void:
+func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gauge_peak: int) -> void:
+	var gauge_tier := BattleGauge.tier(gauge_peak)
 	var playing_action: bool = state.phase == BattlePhase.ACTION
 	var ending_attack: bool = state.hold_attack_position or state.attack_return_frame >= 0
 	var action = action_if(playing_action or ending_attack, state.action)
@@ -280,6 +282,8 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 			continue
 		var y: int = layout.row_y(i)
 		var soldiers: int = counts[i] if counts != null and i < counts.size() else unit.soldiers
+		var filled := BattleGauge.fill(soldiers, gauge_tier, gauge_peak)
+		var ink_index := BattleGauge.ink_index(unit.id, state.backdrop, enemy, gauge_tier)
 		var number := str(maxi(0, soldiers))
 		screen.draw_layer = ARMY_READOUT_LAYER
 		if panorama:
@@ -292,7 +296,7 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 			if screen is UiScene:
 				var slot: BattleUnitView = screen.battle_scene.unit(side, i)
 				var start: int = text_x + screen.center_offset_x
-				slot.show_strength(str_null(unit.name), soldiers, unit.max_soldiers, enemy,
+				slot.show_strength(str_null(unit.name), soldiers, filled, enemy, PaletteDisplay.color(ink_index),
 						Rect2(start, name_y, text_width, BATTLE_ACTOR_HEIGHT), name_size,
 						Rect2(start, bar_y, text_width, hp_height), count_size,
 						Rect2i(hp_bar_left + screen.center_offset_x, bar_y, hp_width, hp_height),
@@ -300,15 +304,15 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 			else:
 				UiSkin.text(screen, str_null(unit.name), text_x, name_y, text_width, BATTLE_ACTOR_HEIGHT, name_size, null, align, VERTICAL_ALIGNMENT_CENTER)
 				UiSkin.text(screen, number, text_x, bar_y, text_width, hp_height, count_size, null, align, VERTICAL_ALIGNMENT_CENTER)
-				UiSkin.battle_hp(screen, hp_bar_left, bar_y, soldiers, unit.max_soldiers, enemy, hp_width,
-					hp_height)
+				UiSkin.draw_hp_slice(screen, hp_bar_left, bar_y, filled, BattleGauge.STEPS,
+						enemy, hp_width, hp_height, ink_index)
 		else:
 			var bar_left: int = (192 - BATTLE_SOLDIER_BAR_WIDTH if enemy else 64) + column_offset
 			art.text(screen, unit.name, (192 if enemy else 16) + column_offset, y, text_tint, 48, layout.name_size)
 			art.number(screen, number, (240 if enemy else 56) + column_offset - number.length() * 8,
 				y + layout.count_offset, text_tint)
-			draw_soldier_bar(screen, bar_left, y + layout.bar_offset, BATTLE_SOLDIER_BAR_WIDTH, soldiers, unit.max_soldiers,
-				enemy, enemy, layout.bar_height)
+			draw_soldier_bar(screen, bar_left, y + layout.bar_offset, BATTLE_SOLDIER_BAR_WIDTH,
+					filled, BattleGauge.STEPS, enemy, enemy, layout.bar_height, ink_index)
 		screen.draw_layer = army_layer
 		var hit_target: bool = action != null and not action.failed and action.has_target_life \
 			and not action.target_left_battle and action.target_side == side and action.target_index == i
@@ -363,7 +367,7 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout) -> v
 				if step < BattleAttackAnimation.STEP_FRAMES:
 					@warning_ignore("integer_division")
 					animation = (step / 3) & 1
-		var tint: Variant = null
+		var tint: Variant = Color(0.68, 0.88, 1.0, 0.74) if unit.is_spirit else null
 		if taking_damage:
 			if physical_attack:
 				position.x += (1 if action.side == 0 else -1) * recoil
@@ -1046,21 +1050,17 @@ func draw_statistics(screen, unit, maximum_sp: int = 10, equipment_names = null,
 
 
 static func soldier_bar_fill(current: int, maximum: int, inner_width: int) -> int:
-	if current <= 0 or maximum <= 0 or inner_width <= 0:
-		return 0
-	@warning_ignore("integer_division")
-	return maxi(1, int((mini(current, maximum) * inner_width + maximum - 1) / maximum))
+	return UiSkin.soldier_bar_fill(current, maximum, inner_width)
 
 
 static func draw_soldier_bar(screen, x: int, y: int, width: int, current: int, maximum: int,
-	enemy: bool = false, align_right: bool = false, height: int = 5) -> void:
+	enemy: bool = false, align_right: bool = false, height: int = 5, ink_index: int = -1) -> void:
 	var fill: int = soldier_bar_fill(current, maximum, width)
 	if fill == 0:
 		return
 
 	var tick_spacing: int = 4
-	# The Sanguowai revision uses magenta allies, cyan-blue enemies and white ticks.
-	var color: Color = PaletteDisplay.color(0x21 if enemy else 0x25)
+	var color := PaletteDisplay.color(ink_index if ink_index >= 0 else (0x21 if enemy else 0x25))
 	var end: int = x + width
 	var left: int = end - fill if align_right else x
 	var tick_height: int = maxi(1, height - 2)

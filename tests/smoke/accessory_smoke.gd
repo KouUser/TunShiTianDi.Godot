@@ -76,7 +76,12 @@ func check_chapter_balance(db) -> void:
 	rolls.chapter = 1
 	check(not loot_counts(rolls).has(cao.weapon), "超出基准 2.5 倍的随机名器不能提前掉落")
 	rolls.chapter = 8
-	check(loot_counts(rolls).get(cao.weapon) == 16, "魏地曹休的轩辕剑掉率 16/256")
+	check(cao.weapon == 0x311 and cao.strikes_twice and loot_counts(rolls).get(cao.weapon) == 16,
+			"魏地曹休的铜雀弓按两击计，掉率 16/256")
+	var ang = BattleLoadout.from_character(db, 0x74, 1, true)
+	ang.soldiers = 0
+	rolls.enemies = [ang]
+	check(ang.weapon == 0x276 and loot_counts(rolls).get(ang.weapon) == 16, "魏地曹昂的轩辕剑掉率 16/256")
 	var wen = BattleLoadout.from_character(db, 0x2D, 1, true)
 	wen.soldiers = 0
 	rolls.chapter = 4
@@ -379,7 +384,7 @@ func check_faqiu_seal(db, setup) -> void:
 	cao.soldiers = 0
 	rolls.enemies = [cao]
 	rolls.value = 0
-	check(BattleOfficerLoot.roll_officer_loot(rolls)[0] != cao.weapon, "发丘印不解锁本章掉率为零的轩辕剑")
+	check(BattleOfficerLoot.roll_officer_loot(rolls)[0] != cao.weapon, "发丘印不解锁本章掉率为零的铜雀弓")
 	# 同类名器只加一次，两个持有者各占一半。另一个人的饰品仍可同场结算。
 	var liu = BattleLoadout.from_character(db, 0x35, 1, true)
 	var jin = BattleLoadout.from_character(db, 0x3E, 1, true)
@@ -511,13 +516,17 @@ func check_story_prizes(db, setup) -> void:
 
 func check_tiger_tally_growth(db) -> void:
 	var state := GameState.new_game(true)
+	state.campaign_cleared = true
 	state.level = 65
 	state.recruit(0xD7, db)
 	var zhao = state.member(0xD7)
-	check(zhao.base_soldiers == 69340, "历练65赵云基础兵力")
+	check(zhao.base_soldiers == 66_853, "通关后历练65赵云基础兵力")
+	# 使用旧存档的大兵力继续验证超过 65535 的换装和读档兼容性。
+	zhao.maximum_soldiers = 69340
+	zhao.soldiers = 69340
 	check(BattleLoadout.troop_limit(54614, OfficerLoot.TIGER_TALLY) == 65536
-			and BattleLoadout.troop_limit(54614, OfficerLoot.TIGER_TALLY, true) == 65535,
-			"跨越旧上限时我方按比例取整，敌方保留原上限")
+			and BattleLoadout.troop_limit(54614, OfficerLoot.TIGER_TALLY, true) == 54614,
+			"跨越旧上限时我方按比例取整，敌方保持原兵力")
 	zhao.add_item(OfficerLoot.TIGER_TALLY)
 	var index: int = OfficerInventory.SPARES + zhao.equipment_bag.size() - 1
 	var app := {"state": state, "database": db}
@@ -540,9 +549,12 @@ func check_tiger_tally_growth(db) -> void:
 	zhao.soldiers = 41604
 	check(zhao.toggle_equipment(OfficerInventory.WORN + 4) and zhao.soldiers == 34670
 			and zhao.maximum_soldiers == 69340, "卸下虎符保留半兵")
+	NostalgicOfficer.restore_party_caps(saved, db)
+	check(zhao.maximum_soldiers == 66_853 and zhao.soldiers == 33_427, "旧档换算到新兵力并保留伤兵比例")
 	zhao.accessory = OfficerLoot.TIGER_TALLY
+	zhao.soldiers = zhao.maximum_soldiers / 2
 	LevelUpRules.apply_maximums(saved, LevelUpRules.project(db, saved, 76))
-	check(zhao.maximum_soldiers == 109608 and zhao.soldiers == 109608 - 41604, "虎符随历练成长至六位数")
+	check(zhao.maximum_soldiers == 103_501 and zhao.soldiers == 103_501 - 40_112, "虎符按新历练增加兵力并保留伤兵")
 
 
 func _initialize() -> void:
@@ -587,7 +599,7 @@ func _initialize() -> void:
 		if item == OfficerLoot.TIGER_TALLY:
 			check(count == 30, "韩玄攻城以外虎符基础掉率 3% " + enemy.name)
 			var base := NostalgicOfficer.army_cap(db.character(id), enemy.level, true)
-			check(enemy.max_soldiers == base * 120 / 100, "enemy troops")
+			check(enemy.max_soldiers == base, "enemy troops")
 		if item == OfficerLoot.MENGDE_BOOK:
 			check(count == 50, "book drop 5%")
 			check(enemy.intelligence == mini(255, db.character(id).intelligence + 20), "enemy intellect")

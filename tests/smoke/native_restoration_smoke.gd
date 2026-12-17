@@ -679,10 +679,9 @@ func _check_officer_profiles(done: Array) -> void:
 		"lv1=%s lv10=%s lv11=%s" % [str(BattleLoadout.available_tactics(db, 0x1A, 1)),
 			str(BattleLoadout.available_tactics(db, 0x1A, 10)),
 			str(BattleLoadout.available_tactics(db, 0x1A, 11))])
-	# L366-367 吕布 265 武 / 张飞无个人课程
-	check_result(db.character(0xBC).strength == 265 \
+	check_result(db.character(0xBC).strength == 255 \
 			and BattleLoadout.available_tactics(db, 0xAA, 50).size() == 0,
-		"Lu Bu retains 265 strength and Zhang Fei has no personal lessons",
+		"Lu Bu has 255 strength and Zhang Fei has no personal lessons",
 		"lubu %d zhangfei lessons %d" % [db.character(0xBC).strength,
 			BattleLoadout.available_tactics(db, 0xAA, 50).size()])
 	# L369-371 阵前武将表（真菜单链）
@@ -1042,7 +1041,7 @@ func _check_enemy_levels(done: Array) -> void:
 		await wait_for_battle()
 		var zhang = _restoration_enemy(0x0C)
 		# 张角的智力达到军师门槛，固定历练 7 对应四项基础计策。
-		check_result(zhang != null and zhang.level == 7 and zhang.max_soldiers == 549 \
+		check_result(zhang != null and zhang.level == 7 and zhang.max_soldiers == 346 \
 				and zhang.intelligence == 185 and same(zhang.tactic_ids, [1, 6, 0x4B, 11]),
 			"Zhang Jiao uses the fixed siege level with a level " + str(army_level) + " party",
 			"level=%d, troops=%d, tactics=%s" % [zhang.level, zhang.max_soldiers,
@@ -1051,7 +1050,7 @@ func _check_enemy_levels(done: Array) -> void:
 		_rt(M_BATTLE, "start_fixed_battle", [0x0D])
 		await wait_for_battle()
 		var jia = _restoration_enemy(0x1A)
-		check_result(jia != null and jia.level == 17 and jia.max_soldiers == 1630 \
+		check_result(jia != null and jia.level == 17 and jia.max_soldiers == 418 \
 				and same(jia.tactic_ids, [2, 7, 0x4C, 12, 0x16, 0x5F, SanguowaiTactics.GUARD]) \
 				and not SanguowaiTactics.enemy_knows_formation(jia.id, jia.level,
 					FormationRules.FormationId.SILENCE),
@@ -1063,7 +1062,7 @@ func _check_enemy_levels(done: Array) -> void:
 		var recruit = state.member(jia.id)
 		var ally = BattleLoadout.from_party(db, state, recruit)
 		_restoration_leave_probe_battle()
-		var expected_troops: int = 658 if army_level == 5 else 11935
+		var expected_troops: int = 490 if army_level == 5 else 15_416
 		check_result(ally != null and not state.is_in_reserve(jia.id) \
 				and ally.level == army_level and ally.soldiers == expected_troops \
 				and ally.max_soldiers == expected_troops \
@@ -1080,11 +1079,11 @@ func _check_enemy_levels(done: Array) -> void:
 		var unit = BattleLoadout.from_character(db, officer.id, 1, true)
 		ranks_scanned += 1
 		ranks_valid = ranks_valid and unit.level >= 1 and unit.level <= 52 and unit.soldiers > 0 \
-			and unit.soldiers == BattleLoadout.troop_limit(NostalgicOfficer.army_cap(officer, unit.level, true), unit.accessory)
+			and unit.soldiers == NostalgicOfficer.army_cap(officer, unit.level, true)
 		for tactic_id in unit.tactic_ids:
 			ranks_valid = ranks_valid and db.tactic(tactic_id).learned_at_levels[0] <= unit.level
 	check_result(ranks_valid,
-		"Every named enemy uses its own troop curve and respects all tactic level gates",
+		"Every named enemy uses its fixed garrison size and respects all tactic level gates",
 		"scanned " + str(ranks_scanned))
 	check_result(not SanguowaiTactics.enemy_tactics(0x88, 31).has(4) \
 			and SanguowaiTactics.enemy_tactics(0x88, 32).has(4) \
@@ -1101,12 +1100,12 @@ func _check_enemy_levels(done: Array) -> void:
 		for unit in enemies:
 			if unit.id <= 4:
 				random_valid = random_valid and unit.level >= 8 and unit.level <= 11 \
-					and unit.max_soldiers == NostalgicOfficer.common_troops(unit.level) * (2 if unit.is_veteran else 1) \
+					and unit.max_soldiers == EncounterRules.TROOP_COUNTS[2][unit.level - 8] \
 					and unit.tactic_ids.size() == 0
 			else:
 				found_named = true
 				random_valid = random_valid and unit.level == NostalgicOfficer.get_entry(unit.id).enemy_level \
-					and unit.max_soldiers == BattleLoadout.troop_limit(NostalgicOfficer.army_cap(db.character(unit.id), unit.level, true), unit.accessory)
+					and unit.max_soldiers == NostalgicOfficer.army_cap(db.character(unit.id), unit.level, true)
 	check_result(found_named and random_valid,
 		"Random encounters use personal officer levels and local troop levels",
 		"foundNamed " + str(found_named))

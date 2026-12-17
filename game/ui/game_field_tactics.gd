@@ -49,7 +49,8 @@ static func field_tactic_description(tactic, adviser, state) -> Array:
 		SanguowaiTactics.REVIVAL:
 			return ["复活一名败退武将，恢复兵力上限的一成。",
 					"恢复%d至%d兵，不超过该将兵力上限。" % [SanguowaiTactics.REVIVAL_MIN, SanguowaiTactics.REVIVAL_MAX]]
-	var amount := SanguowaiTactics.healing(tactic, adviser.strength, adviser.intelligence)
+	var amount := SanguowaiTactics.healing(tactic, adviser.strength, adviser.intelligence,
+			1, NostalgicOfficer.party_scale(state.level))
 	return ["为一名武将恢复最多%d兵。" % amount, "不能用于已败退或兵力已满的武将。"]
 
 
@@ -168,7 +169,8 @@ static func check_field_tactic(app, tactic_id: int, target_id: int) -> Array:
 		if missing == 0:
 			return ["兵力已满。", healing]
 		healing = mini(missing, SanguowaiTactics.healing(
-			app.database.tactic(tactic_id), strategist.strength, strategist.intelligence))
+			app.database.tactic(tactic_id), strategist.strength, strategist.intelligence,
+			1, NostalgicOfficer.party_scale(app.state.level)))
 		if healing <= 0:
 			return ["此人无法回复兵力。", healing]
 	return ["策略不足。" if field_tactic_points(app, strategist) < app.database.tactic(tactic_id).sp_cost \

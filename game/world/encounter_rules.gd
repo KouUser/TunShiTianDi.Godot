@@ -33,10 +33,20 @@ static func resolve_battle_chapter(previous_chapter: int, global_x: int, global_
 # file 0x7F527 / 0x7F52D, not the English guide's 0x3F518/0x3F51E.
 const FIRST_MASKS: Array = [255, 255, 3, 3, 3, 3]
 const SECOND_MASKS: Array = [255, 255, 7, 3, 1, 3]
+const PROTECTED_STEPS := 5
+const NORMAL_RATE_FROM := 11
+const DOUBLE_RATE_FROM := 33
 const FORMATION_SIZES: Array = [5, 4, 3, 2, 5, 4, 3, 2, 5, 4, 3, 5, 4, 3, 5, 4]
 const STAT_VARIANCE: Array = [0, 25, 38, 51, 0, 25, 38, 0, 25, 0, 25, 0, 0, 0, 0, 0]
+# 吞一杂兵按所在章节从四档取兵数，同一掷值还决定野战杂兵的历练。
+# 原版 ROM 文件 0x7E3C4，每章四个小端 16 位数。
+const TROOP_COUNTS := [
+	[0, 0, 0, 0], [100, 100, 120, 140], [120, 120, 150, 180],
+	[200, 220, 230, 250], [230, 250, 270, 300], [300, 320, 350, 380],
+	[700, 850, 900, 1000], [1000, 1100, 1200, 1300], [1500, 1650, 1800, 1900],
+]
 const TROOP_STARTING_LEVELS: Array = [0, 1, 8, 14, 20, 26, 32, 39, 46]
-const VETERAN_ODDS := [0, 0, 4, 3, 5, 2, 5, 8, 8]
+const VETERAN_ODDS := [0, 0, 4, 3, 5, 2, 4, 4, 4]
 const BANDIT_STATS: Array = [
 	[0, 0, 0], [32, 23, 4], [36, 26, 12], [42, 30, 20], [48, 34, 28],
 	[55, 39, 40], [63, 45, 56], [73, 52, 72], [84, 60, 88]
@@ -52,21 +62,44 @@ const BANDIT_DEFENSE: Array = [0, 0, 0, 1, 1, 2, 3, 4, 5]
 const REBEL_DEFENSE: Array = [0, 0, 1, 2, 3, 4, 5, 6, 7]
 
 
-## Two original independent mask tests, given two byte rolls.
-## The caller owns elapsed steps and the seed; no every-frame rolls.
+static func _eligible(behavior: int, depth: int, category: int) -> bool:
+	return behavior >= 2 and behavior < FIRST_MASKS.size() and not (depth == 1 and category == 0)
+
+
+## 只在可遇敌的格子上推进计数。剧情伏击沿用一代的基础概率。
+static func roll_step(state: GameState, behavior: int, category: int, story_ambush := false) -> bool:
+	if not _eligible(behavior, state.returns.size(), category):
+		return false
+	var step := NORMAL_RATE_FROM
+	if not story_ambush:
+		state.encounter_steps = mini(state.encounter_steps + 1, DOUBLE_RATE_FROM)
+		step = state.encounter_steps
+		if step <= PROTECTED_STEPS:
+			return false
+	var seed_box := [state.random_seed]
+	var hit := should_encounter_seed(behavior, seed_box, state.returns.size(), category, false, step)
+	state.random_seed = seed_box[0]
+	return hit
+
+
+## 第一关原本检查低两位。多检查一位使概率减半，少检查一位使概率翻倍。
+## 第二关保留一代地形差异，最高为丘陵的 1/2 × 1/2。
 static func should_encounter(terrain_behavior: int, random_first: int, random_second: int,
-		map_depth: int = 0, map_type: int = 0, smoke: bool = false) -> bool:
-	if smoke or terrain_behavior < 2 or terrain_behavior >= FIRST_MASKS.size():
+		map_depth: int = 0, map_type: int = 0, smoke: bool = false, step := NORMAL_RATE_FROM) -> bool:
+	if smoke or step <= PROTECTED_STEPS or not _eligible(terrain_behavior, map_depth, map_type):
 		return false
-	if map_depth == 1 and map_type == 0:
-		return false
-	return ((random_first & 255) & FIRST_MASKS[terrain_behavior]) == 0 and \
-		((random_second & 255) & SECOND_MASKS[terrain_behavior]) == 0
+	var mask: int = FIRST_MASKS[terrain_behavior]
+	if step < NORMAL_RATE_FROM:
+		mask = (mask << 1) | 1
+	elif step >= DOUBLE_RATE_FROM:
+		mask >>= 1
+	return (random_first & mask) == 0 and (random_second & SECOND_MASKS[terrain_behavior]) == 0
 
 
 static func should_encounter_seed(terrain_behavior: int, seed_box: Array,
-		map_depth: int = 0, map_type: int = 0, smoke: bool = false) -> bool:
-	return should_encounter(terrain_behavior, next(seed_box, 256), next(seed_box, 256), map_depth, map_type, smoke)
+		map_depth: int = 0, map_type: int = 0, smoke: bool = false, step := NORMAL_RATE_FROM) -> bool:
+	return should_encounter(terrain_behavior, next(seed_box, 256), next(seed_box, 256),
+			map_depth, map_type, smoke, step)
 
 
 ## ROM $B447: only enabled bit 0x10 and current chapter enter the descending
@@ -161,8 +194,9 @@ static func create_troop(database: RomDatabase, id: int, chapter: int, seed_box:
 	var intelligence: int = BattleRules.multiply_q8(stats[chapter][1], 256 + STAT_VARIANCE[next(seed_box, 16)]) & 255
 	var weapon: int = (REBEL_WEAPONS if id == 4 else BANDIT_WEAPONS)[chapter]
 	var defense_index: int = (REBEL_DEFENSE if id == 4 else (BANDIT_DEFENSE if id == 3 else PIRATE_DEFENSE))[chapter]
-	var level: int = garrison_level if garrison_level > 0 else TROOP_STARTING_LEVELS[chapter] + next(seed_box, 4)
-	var soldiers: int = NostalgicOfficer.common_troops(level)
+	var roll := next(seed_box, 4)
+	var level: int = garrison_level if garrison_level > 0 else TROOP_STARTING_LEVELS[chapter] + roll
+	var soldiers: int = TROOP_COUNTS[chapter][roll]
 	var unit = BattleTypes.BattleUnit.new()
 	unit.id = id
 	unit.level = level

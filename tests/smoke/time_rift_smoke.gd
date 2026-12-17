@@ -5,6 +5,7 @@ const ROSTERS := [
 	"司马师 司马昭 典满 董衡 兵士", "司马懿 张郃 徐晃 夏侯威 夏侯霸",
 ]
 const WON := BattleTypes.BattleOutcome.VICTORY
+const SiegeOrders := preload("res://tests/smoke/siege_orders.gd")
 
 
 func _finish_transition() -> void:
@@ -156,12 +157,31 @@ func _check_music(fc2_track: String) -> void:
 		and audio.looping.playing, "FC2 battle music " + fc2_track)
 
 
+func _check_starting_soldiers(unit: BattleTypes.BattleUnit, percent := 100) -> void:
+	var scale := NostalgicOfficer.party_scale(99)
+	var expected := roundi(NostalgicOfficer.troops_at_level(0, 99) * scale / 2.0)
+	if unit.id > 4:
+		var base := NostalgicOfficer.army_cap(app.database.character(unit.id), 99)
+		expected = floori(base * percent / 100.0)
+	_expect(is_equal_approx(unit.troop_scale, scale), "%s 战损与恢复倍率" % unit.name)
+	_expect(unit.level == 99 and unit.soldiers == expected and unit.max_soldiers == expected,
+		"%s expected %d soldiers, got %d/%d at level %d" % [
+			unit.name, expected, unit.soldiers, unit.max_soldiers, unit.level])
+
+
 func _check_army(wave: int) -> void:
 	_check_music(["", "06", "06", "05", "05", "06"][wave])
 	var names := PackedStringArray()
+	var types := ["", "剑刀剑剑剑", "剑剑剑剑剑", "剑刀枪刀剑", "枪剑枪剑", "剑枪斧剑弓"]
+	var actual := ""
+	var leader_percent := [100, 110, 110, 120, 120, 130]
 	for unit in app.battle.enemies:
+		_check_starting_soldiers(unit, leader_percent[wave] if names.is_empty() else 100)
 		names.append(unit.name)
-		_expect(unit.level == 99 and unit.soldiers > 0, "enemy strength " + unit.name)
+		if unit.id > 5:
+			actual += WeaponRules.item_label(unit.weapon)
+			_expect(unit.can_equip(unit.weapon), "FC2 weapon " + unit.name)
+	_expect(actual == types[wave], "FC2 army %d weapons %s" % [wave, actual])
 	print("wave ", wave, " ", names)
 	_expect(" ".join(names) == ROSTERS[wave], "army %d" % wave)
 	_expect(app.battle.is_fixed_battle, "fixed battle rules")
@@ -204,49 +224,30 @@ func _win() -> bool:
 	var engine = app.battle
 	print("SP ", engine.allied_sp, " attack ", engine.allies.map(func(unit): return unit.attack))
 	for i in 300:
-		var target := -1
-		for j in engine.enemies.size():
-			if engine.enemies[j].is_alive and (target == -1 or engine.enemies[j].intelligence > engine.enemies[target].intelligence):
-				target = j
-		var available: int = engine.allied_sp
-		var bagua: bool = engine.formation(1) == FormationRules.FormationId.BAGUA
-		if bagua:
-			# 从战斗中已观察到的结果逐步排除阵门。
-			for slot in 5:
-				if engine.formations[1].gate_candidates & (1 << slot):
-					target = slot
+		SiegeOrders.issue_orders(engine)
+		# 洛阳两战之间不能扎营，刘备在战斗中用随身的智复丹补给。
+		if app.state.rift_stage == 4 and engine.allied_sp < 140 and engine.has_living_allied_strategist:
+			for index in engine.pending:
+				if engine.allies[index].inventory.has(SupplementalItems.TACTICS_PILL):
+					engine.queue_command(index, BattleTypes.BattleCommand.item(SupplementalItems.TACTICS_PILL, -1))
 					break
-		for j in engine.allies.size():
-			var unit = engine.allies[j]
-			if not unit.is_alive:
-				continue
-			if unit.id == 168 and app.battle_id == TimeRiftBattle.FINAL and available < 100 and unit.inventory.has(SupplementalItems.TACTICS_PILL):
-				engine.queue_command(j, BattleTypes.BattleCommand.item(SupplementalItems.TACTICS_PILL, -1))
-			elif unit.id == 168 and app.battle_id == TimeRiftBattle.FINAL and available >= 8 and engine.allied_tactic_ids.has(0x19) and (
-					engine.effects[0].tactic_immunity > 0 or engine.effects[1].physical_immunity > 0
-					or not engine.effects[0].defectors.is_empty() or not engine.effects[0].bound_officers.is_empty()):
-				engine.queue_command(j, BattleTypes.BattleCommand.tactic(0x19, -1))
-				available -= 8
-			elif unit.id == 213 and available >= 16 and engine.effects[1].tactic_immunity == 0 and engine.allied_tactic_ids.has(0x13):
-				engine.queue_command(j, BattleTypes.BattleCommand.tactic(0x13, -1))
-				available -= 16
-			elif bagua and unit.id in [168, 213] and available >= 16 and engine.allied_tactic_ids.has(0x70):
-				engine.queue_command(j, BattleTypes.BattleCommand.tactic(0x70, -1))
-				available -= 16
-			elif available >= 8 and unit.id == 213 and engine.allied_tactic_ids.has(5):
-				engine.queue_command(j, BattleTypes.BattleCommand.tactic(5, target))
-				available -= 8
-			else:
-				engine.queue_command(j, BattleTypes.BattleCommand.attack(target))
 		var result = engine.advance_round()
 		GameBattle.commit_battle_state(app, result)
 		if app.battle.outcome == BattleTypes.BattleOutcome.ONGOING:
 			if i in [49, 299]:
 				print("auto ", app.battle.formation(1), " hp ", app.battle.enemies.map(func(u): return u.soldiers), " logs ", result.logs)
 			continue
-		print("battle ", app.battle.enemies[0].name, " rounds ", i + 1, " result ", app.battle.outcome, " hp ",engine.allies.map(func(u): return u.soldiers))
+		print("battle ", engine.enemies[0].name, " rounds ", i + 1, " result ", engine.outcome,
+			" hp ", engine.allies.map(func(u): return u.soldiers), " sp ", engine.allied_sp)
 		var won: bool = app.battle.outcome == WON
+		var chained: bool = won and app.battle_id == TimeRiftBattle.GUARD and app.state.rift_stage == 4
 		app.battle_controller.finish_outcome()
+		if chained:
+			_expect(app.battle != engine and app.battle.allied_sp == engine.allied_sp, "洛阳连战保留 SP")
+			for unit in engine.allies:
+				var member = app.state.member(unit.id)
+				_expect(member.soldiers == unit.soldiers and member.inventory == unit.inventory
+					and member.item_counts == unit.item_counts, "洛阳连战保留兵力和道具 " + unit.name)
 		_expect(won, "lost auto-battle")
 		return won
 	_expect(false, "battle timed out")
@@ -354,7 +355,11 @@ func _run() -> void:
 	if not _walk(Vector2i(141, 340)):
 		quit(1)
 		return
+	_expect(app.state.encounter_steps == 0, "关闭随机遇敌时山洞不累计步数")
 	GameplaySettings.settings.skip_random_encounters = false
+	for i in 5:
+		GameBattle.try_random_encounter(app, 3)
+		_expect(app.visual_stages == null and app.state.encounter_steps == i + 1, "袁术洞前五步保护")
 	for i in 512:
 		GameBattle.try_random_encounter(app, 3)
 		if app.visual_stages != null:
@@ -365,7 +370,8 @@ func _run() -> void:
 		quit(1)
 		return
 	for unit in app.battle.enemies:
-		_expect(unit.level == 99 and unit.name in ["盗贼", "黄巾贼"], "patrol")
+		_expect(unit.name in ["盗贼", "黄巾贼"], "patrol")
+		_check_starting_soldiers(unit)
 	_check_music("03")
 	await _picture("patrol")
 	var result = app.battle.auto_attack_round()
@@ -373,6 +379,7 @@ func _run() -> void:
 	_expect(app.battle.round_number > 0, "real patrol round")
 	GameBattle.complete_battle(app, BattleTypes.BattleOutcome.ESCAPED)
 	_finish_transition()
+	_expect(app.state.encounter_steps == 0, "袁术洞撤退重置遇敌步数")
 	_check_music("")
 	GameplaySettings.settings.skip_random_encounters = true
 	_expect(not app.state.rift_gate_open and app.state.rift_stage == 1, "escape")

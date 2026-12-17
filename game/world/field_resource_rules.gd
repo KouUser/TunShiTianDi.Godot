@@ -98,7 +98,7 @@ static func calculate_budget(physical_soldiers: Array):
 	var budget := FoodBudget.new()
 	budget.physical_soldier_total = total
 	budget.interval = 1 if quotient != 0 else (255 if total == 0 else min(255, int(1000 / total)))
-	budget.cost = quotient & 255 if quotient != 0 else 1
+	budget.cost = maxi(1, quotient)
 	return budget
 
 
@@ -113,7 +113,7 @@ static func tick_food(category: int, counter: int, interval: int, cost: int, foo
 		return result
 	result.counter = 0
 	result.charged = true
-	cost &= 255
+	cost = maxi(0, cost)
 	result.deducted = min(cost, result.food)
 	result.starvation = result.food < cost  # equality keeps the carry set.
 	result.food -= result.deducted
@@ -130,7 +130,7 @@ static func attrition(soldiers: int, status: int) -> FieldDamage:
 	result.physical_slot = -1
 	if (status & 0x80) == 0:
 		return result
-	var requested: int = max(1, int((soldiers & 65535) / 100))
+	var requested := maxi(1, soldiers / 100)
 	result.damage = min(requested, soldiers)
 	result.soldiers -= result.damage
 	if soldiers < requested:

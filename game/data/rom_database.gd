@@ -109,12 +109,13 @@ static func load_data():
 	var riddle = database.dialogue(0x1A9)
 	riddle.text = riddle.text.replace("所我就特地", "所以我就特地")
 	# 四个编号共用会心丹，商店、宝箱和旧档里的同名道具保持同价。
-	for id in range(0x35, 0x39):
+	for id in SupplementalItemsScript.CRITICAL_PILL_IDS:
 		var pill = database.item(id)
 		pill.price = 1000
 		pill.display_price = pill.price
 	database._add_supply_item(SupplementalItemsScript.CAMPING_TENT, "野营帐", 500)
 	database._add_supply_item(SupplementalItemsScript.TACTICS_PILL, "智复丹", 1500)
+	SupplementalItemsScript.configure_shop_pills(database.data.shops)
 	for item in OfficerLootScript.items():
 		if database.items.has(item.id):
 			push_error("An item path cannot address extended loot item %d." % item.id)
@@ -164,6 +165,8 @@ func _init(data) -> void:
 	# 隐藏关只占用空白地点，不改一代的入口、区域表和战役表。
 	places[TimeRiftMap.CAVE] = RomDataScript.RomPlace.from_dict({"id": TimeRiftMap.CAVE, "category": 2, "name": "袁术山洞"})
 	places[TimeRiftMap.WORLD] = RomDataScript.RomPlace.from_dict({"id": TimeRiftMap.WORLD, "category": 0, "name": "时空错乱"})
+	for id: int in CaoCaoTomb.NAMES:
+		places[id] = RomDataScript.RomPlace.from_dict({"id": id, "category": 2, "name": CaoCaoTomb.NAMES[id]})
 	for value in data.glyphs:
 		if not glyphs.has(value.unicode): glyphs[value.unicode] = value
 
@@ -392,8 +395,9 @@ static func tileset_for_category(category: int) -> int:
 func block_at(global_x: int, global_y: int, category: int, map_variant_flags = null, place: int = -1, opened_chest_mask: int = 0) -> int:
 	if global_x < 0 or global_x >= 512 or global_y < 0 or global_y >= 1024:
 		return 0
-	if TimeRiftMap.contains(place):
-		return resolve_chest(TimeRiftMap.block_at(terrain, place, global_x, global_y), place, global_x, global_y, opened_chest_mask)
+	if TimeRiftMap.contains(place) or CaoCaoTomb.contains(place):
+		var baked := StitchedMap.extra_block(terrain, place, global_x, global_y)
+		return resolve_chest(baked, place, global_x, global_y, opened_chest_mask)
 	if is_instance_valid(terrain):
 		var painted := terrain.edited_block(place, global_x, global_y)
 		if painted >= 0:

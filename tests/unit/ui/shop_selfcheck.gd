@@ -147,6 +147,42 @@ func _check_shop_footer(app: FakeApp, description: String, message: String) -> v
 	_ok(detail_y >= 0 and prompt_y > detail_y, description + " 在提示「" + message + "」上方")
 
 
+func _check_city_pills(db) -> void:
+	var app := _make_app(db)
+	# 道具店共用室内地图，按柜台坐标和进门前的城镇查货单。
+	app.state.place = 1
+	app.state.x = 120
+	var recipient = app.state.party[0]
+	var expected := {"冀州": 0x38, "长沙": 0x38, "汝南": 0x38,
+			"南阳": 0x71, "成都": 0x71, "建业": 0x71}
+	var bought := 0
+	for place in db.data.places:
+		if place.category not in [5, 6]:
+			continue
+		app.state.returns.back().place = place.id
+		var stock_id: int = app.campaign.resolve_shop_index(app.state)
+		if stock_id <= 0:
+			continue
+		ShopsMod.open_shop(app, -1, true)
+		app.menu.entries[0].selected.call()
+		var stock: Array = app.shop_session.stock.item_ids
+		var pills := stock.filter(func(id): return id in [0x35, 0x36, 0x37, 0x38, 0x71])
+		var wanted: int = expected.get(place.name, 0)
+		_ok(pills == ([wanted] if wanted else []), "%s道具店限售丹药 %s" % [place.name, pills])
+		if wanted and stock.has(wanted):
+			var row := stock.find(wanted)
+			var count: int = recipient.quantity(wanted)
+			app.state.gold = 1000 if wanted == 0x38 else 1500
+			app.menu.entries[row].selected.call()
+			app.menu.entries[0].selected.call()
+			_ok(app.state.gold == 0 and recipient.quantity(wanted) == count + 1
+					and app.menu.selection == row, place.name + "购买扣款、入包并返回原商品")
+			bought += 1
+		ShopsMod.cancel_shops(app)
+		app.menu = null
+	_ok(bought == expected.size(), "六城道具店均能买到对应的丹药")
+
+
 func _check_purchases(db) -> void:
 	var app := _make_app(db)
 	app.state.gold = 5000
@@ -501,6 +537,7 @@ func _initialize() -> void:
 			"shop cancel clears session+bounds")
 
 	_check_purchases(db)
+	_check_city_pills(db)
 
 	# ═══ 4) 名册 ═══
 	var app3 := _make_app(db)

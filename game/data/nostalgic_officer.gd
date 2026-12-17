@@ -2,8 +2,6 @@ class_name NostalgicOfficer
 extends RefCounted
 
 const ADVISER_INTELLIGENCE: int = 160
-const ALLY_GROWTH_FLOOR_CODE := 0x80  # 一代黄忠的兵力曲线
-
 ## The reference only defines ally lessons for its own playable cast. For a
 ## campaign recruit without an ally list, use the closest lower intellect
 ## band of a reference adviser. Individual lists keep their special tactics.
@@ -13,6 +11,9 @@ const ADVISER_BANDS: Array = [160, 175, 185, 195, 205, 235, 240, 245, 255]
 static var _profiles: Array = []
 static var _learnsets: Array = []
 static var _troop_curves: Array = []
+static var _party_scales: Dictionary[int, float] = {}
+
+const FC1_FASTEST_GROWTH := 0x94 # 张飞、张苞
 
 var has_reference: bool = false
 var strength: int = 0
@@ -54,17 +55,17 @@ static func build() -> void:
 	[1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 41, 42, 43, 49, 50, 51],
 	[1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 31, 36, 37, 41, 42, 43, 49, 50, 51],
 	[1, 2, 3, 4, 6, 7, 8, 11, 12, 13, 16, 17, 18, 21, 22, 23, 24, 25, 26, 36, 42, 43, 49, 51, 52],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 35, 36, 37, 38, 39, 41, 42, 43, 44, 47, 49, 50, 51, 52],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 35, 36, 37, 38, 39, 41, 42, 43, 47, 49, 50, 51, 52],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 34, 35, 36, 37, 38, 39, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 36, 37, 38, 39, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36, 37, 38, 39, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52],
 	[1, 2, 3, 4, 6, 7, 8, 11, 12, 13, 16, 17, 18, 21, 22, 23, 24, 25, 26, 36, 42, 43, 49, 51],
-	[1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 39, 41, 42, 43, 44, 46, 47, 49, 50, 51],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 34, 36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52],
-	[1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 39, 41, 42, 43, 44, 47, 49, 50, 51],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52],
-	[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 39, 41, 42, 43, 44, 47, 49, 50, 51],
+	[1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 39, 41, 42, 43, 46, 47, 49, 50, 51],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 34, 36, 37, 38, 39, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52],
+	[1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 39, 41, 42, 43, 47, 49, 50, 51],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 34, 35, 36, 37, 38, 39, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 36, 37, 38, 39, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52],
+	[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 31, 36, 37, 39, 41, 42, 43, 47, 49, 50, 51],
 	]
 	var troop_curves: Array = [
 	[140, 40, 50, 65, 85, 125, 130, 140, 150, 100, 80],
@@ -84,6 +85,7 @@ static func build() -> void:
 	]
 	# 首项为 true 时，RomDatabase 用本表的武力、智力、速度覆盖 ROM 原值。
 	# 没有专属学技表的武将，智力达到军师门槛时用 -1 按智力选表，未达到用 0。
+	# 第七列是单项地形专长，0 无、2 平、4 山、6 林、8 水。周仓的剧情和入队档案共用林战专长。
 	var rows: Array = []
 	rows.resize(256)
 	rows[0x08] = _make(false, 140, 20, 91, "", 0, 0, 0, 2, 7) # 周超
@@ -127,9 +129,9 @@ static func build() -> void:
 	rows[0x2E] = _make(true, 75, 195, 100, "", 0, 0, -1, 0, 22) # 审配
 	rows[0x2F] = _make(true, 236, 195, 165, "儁 乂", 4, 4, -1, 4, 23) # 张郃
 	rows[0x30] = _make(true, 60, 225, 120, "", 0, 0, -1, 6, 23) # 沮授
-	rows[0x31] = _make(true, 155, 220, 105, "元皓", 1, 0, -1, 9, 22) # 田丰
+	rows[0x31] = _make(true, 80, 220, 105, "元皓", 1, 0, -1, 9, 22) # 田丰
 	rows[0x32] = _make(true, 100, 210, 115, "子远", 1, 0, -1, 9, 22) # 许攸
-	rows[0x33] = _make(true, 195, 165, 95, "公则", 1, 2, -1, 3, 23) # 郭图
+	rows[0x33] = _make(true, 95, 165, 95, "公则", 1, 2, -1, 3, 23) # 郭图
 	rows[0x34] = _make(false, 20, 170, 70, "", 0, 0, -1, 6, 22) # 陈琳
 	rows[0x35] = _make(true, 130, 95, 30, "", 1, 0, 0, 2, 29) # 刘度
 	rows[0x36] = _make(false, 126, 126, 140, "", 0, 0, 0, 10, 27) # 刘贤
@@ -144,21 +146,21 @@ static func build() -> void:
 	rows[0x3F] = _make(true, 85, 120, 45, "", 1, 0, 0, 0, 26) # 巩志
 	rows[0x40] = _make(true, 85, 50, 80, "", 1, 0, 0, 2, 28) # 韩玄
 	rows[0x41] = _make(true, 242, 182, 172, "汉升", 16, 4, 2, 1, 27) # 黄忠
-	rows[0x42] = _make(true, 248, 155, 160, "文长", 8, 4, 0, 2, 27) # 魏延
+	rows[0x42] = _make(true, 242, 155, 160, "文长", 8, 4, 0, 2, 27) # 魏延
 	rows[0x43] = _make(true, 175, 120, 85, "", 1, 8, 0, 4, 26) # 杨龄
 	rows[0x44] = _make(true, 150, 45, 125, "", 1, 0, 0, 2, 26) # 陈应
 	rows[0x45] = _make(false, 110, 110, 115, "", 0, 0, 0, 7, 36) # 刘贵
 	rows[0x46] = _make(false, 110, 110, 115, "", 0, 0, 0, 7, 36) # 刘贵
 	rows[0x47] = _make(true, 115, 160, 80, "季玉", 1, 2, -1, 7, 38) # 刘璋
 	rows[0x48] = _make(true, 180, 155, 185, "子度", 1, 4, 0, 3, 37) # 孟达
-	rows[0x49] = _make(true, 220, 180, 155, "", 1, 4, -1, 1, 36) # 张任
+	rows[0x49] = _make(true, 220, 180, 155, "", 1, 6, -1, 1, 36) # 张任
 	rows[0x4A] = _make(true, 140, 105, 100, "", 1, 4, 0, 2, 36) # 刘循
 	rows[0x4B] = _make(true, 175, 105, 115, "", 1, 4, 0, 5, 35) # 杨怀
 	rows[0x4C] = _make(true, 175, 140, 75, "子远", 4, 4, 0, 4, 37) # 吴懿
 	rows[0x4D] = _make(true, 195, 105, 110, "", 4, 4, 0, 5, 35) # 吴兰
 	rows[0x4E] = _make(true, 205, 95, 95, "", 4, 2, 0, 3, 36) # 雷铜
-	rows[0x4F] = _make(true, 200, 160, 135, "", 4, 4, 3, 1, 36) # 严颜
-	rows[0x50] = _make(true, 145, 210, 130, "", 1, 4, -1, 10, 34) # 刘巴
+	rows[0x4F] = _make(true, 200, 160, 135, "", 4, 6, 3, 1, 36) # 严颜
+	rows[0x50] = _make(true, 75, 210, 130, "", 1, 4, -1, 10, 34) # 刘巴
 	rows[0x51] = _make(false, 44, 198, 180, "", 0, 0, -1, 6, 36) # 张松
 	rows[0x52] = _make(true, 110, 235, 185, "孝直", 1, 0, 4, 6, 35) # 法正
 	rows[0x53] = _make(true, 80, 205, 125, "公衡", 1, 0, -1, 6, 34) # 黄权
@@ -178,15 +180,15 @@ static func build() -> void:
 	rows[0x61] = _make(false, 182, 115, 172, "", 0, 0, 0, 3, 39) # 蒋钦
 	rows[0x62] = _make(true, 195, 115, 154, "", 0, 0, 0, 10, 39) # 陈武
 	rows[0x63] = _make(false, 124, 192, 88, "", 0, 0, -1, 9, 41) # 步骘
-	rows[0x64] = _make(true, 205, 130, 135, "", 0, 0, 0, 10, 40) # 韩当
+	rows[0x64] = _make(true, 205, 130, 135, "", 0, 6, 0, 10, 40) # 韩当
 	rows[0x65] = _make(true, 118, 242, 166, "子敬", 1, 0, 5, 8, 40) # 鲁肃
 	rows[0x66] = _make(true, 201, 250, 164, "公瑾", 1, 8, 6, 7, 40) # 周瑜
 	rows[0x67] = _make(true, 50, 235, 75, "子布", 1, 8, -1, 9, 42) # 张昭
 	rows[0x68] = _make(true, 75, 230, 85, "子纲", 1, 0, -1, 9, 43) # 张纮
-	rows[0x69] = _make(false, 215, 240, 180, "", 0, 0, -1, 13, 43) # 陆逊
+	rows[0x69] = _make(true, 175, 240, 180, "", 0, 6, -1, 13, 43) # 陆逊
 	rows[0x6A] = _make(true, 205, 210, 168, "", 0, 0, -1, 6, 42) # 程普
 	rows[0x6B] = _make(true, 69, 180, 110, "", 0, 0, -1, 0, 42) # 薛综
-	rows[0x6C] = _make(false, 160, 199, 143, "", 0, 0, -1, 10, 39) # 阚泽
+	rows[0x6C] = _make(true, 85, 199, 143, "", 0, 0, -1, 10, 39) # 阚泽
 	rows[0x6D] = _make(true, 69, 205, 176, "", 0, 0, -1, 6, 39) # 虞翻
 	rows[0x6E] = _make(true, 69, 175, 80, "", 0, 0, -1, 0, 43) # 严畯
 	rows[0x6F] = _make(true, 57, 180, 80, "", 0, 0, -1, 0, 43) # 陆绩
@@ -198,12 +200,12 @@ static func build() -> void:
 	rows[0x75] = _make(true, 185, 135, 175, "子和", 8, 0, 0, 2, 47) # 曹纯
 	rows[0x76] = _make(true, 185, 170, 110, "文烈", 4, 0, -1, 1, 48) # 曹休
 	rows[0x77] = _make(true, 185, 185, 125, "子丹", 1, 0, -1, 10, 46) # 曹真
-	rows[0x78] = _make(true, 254, 65, 155, "仲康", 4, 2, 0, 4, 49) # 许褚
-	rows[0x79] = _make(true, 254, 82, 160, "", 4, 4, 0, 2, 49) # 典韦
+	rows[0x78] = _make(true, 250, 65, 155, "仲康", 4, 2, 0, 4, 49) # 许褚
+	rows[0x79] = _make(true, 250, 82, 160, "", 4, 4, 0, 2, 49) # 典韦
 	rows[0x7A] = _make(true, 243, 158, 152, "元让", 4, 2, 0, 4, 47) # 夏侯惇
 	rows[0x7B] = _make(true, 233, 158, 205, "妙才", 4, 2, 0, 1, 46) # 夏侯渊
 	rows[0x7C] = _make(true, 215, 125, 170, "文谦", 1, 0, 0, 2, 50) # 乐进
-	rows[0x7D] = _make(true, 165, 185, 125, "曼成", 1, 0, -1, 2, 49) # 李典
+	rows[0x7D] = _make(true, 165, 185, 125, "曼成", 1, 6, -1, 2, 49) # 李典
 	rows[0x7E] = _make(true, 190, 175, 120, "文则", 1, 0, -1, 7, 51) # 于禁
 	rows[0x7F] = _make(true, 90, 220, 120, "", 1, 0, -1, 0, 48) # 刘晔
 	rows[0x80] = _make(true, 215, 80, 105, "", 4, 4, 0, 3, 49) # 牛金
@@ -230,19 +232,19 @@ static func build() -> void:
 	rows[0x95] = _make(true, 40, 205, 95, "子建", 16, 0, -1, 9, 47) # 曹植
 	rows[0x96] = _make(true, 235, 150, 175, "子文", 4, 2, 0, 10, 49) # 曹彰
 	rows[0x97] = _make(true, 84, 250, 130, "奉孝", 1, 0, -1, 9, 47) # 郭嘉
-	rows[0x98] = _make(true, 200, 80, 125, "元福", 8, 4, 0, 2, 20) # 周仓
-	rows[0x99] = _make(true, 200, 80, 125, "元福", 8, 4, 0, 2, 20) # 周仓
-	rows[0x9A] = _make(true, 160, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
-	rows[0x9B] = _make(true, 160, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
-	rows[0x9C] = _make(true, 160, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
-	rows[0x9D] = _make(true, 160, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
+	rows[0x98] = _make(true, 200, 80, 125, "元福", 8, 6, 0, 2, 20) # 周仓
+	rows[0x99] = _make(true, 200, 80, 125, "元福", 8, 6, 0, 2, 20) # 周仓
+	rows[0x9A] = _make(true, 85, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
+	rows[0x9B] = _make(true, 85, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
+	rows[0x9C] = _make(true, 85, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
+	rows[0x9D] = _make(true, 85, 251, 151, "士元", 1, 4, 7, 8, 31) # 庞统
 	rows[0x9E] = _make(true, 42, 175, 105, "", 0, 0, -1, 0, 1) # 孙乾
 	rows[0x9F] = _make(true, 45, 235, 90, "季常", 1, 0, 5, 9, 23) # 马良
 	rows[0xA0] = _make(true, 170, 210, 110, "幼常", 1, 4, 4, 10, 30) # 马谡
-	rows[0xA1] = _make(true, 250, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
-	rows[0xA2] = _make(true, 250, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
-	rows[0xA3] = _make(true, 250, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
-	rows[0xA4] = _make(true, 250, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
+	rows[0xA1] = _make(true, 225, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
+	rows[0xA2] = _make(true, 225, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
+	rows[0xA3] = _make(true, 225, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
+	rows[0xA4] = _make(true, 225, 160, 145, "维之", 2, 0, 8, 9, 45) # 关索
 	rows[0xA5] = _make(true, 40, 185, 45, "机伯", 1, 0, 9, 6, 26) # 伊籍
 	rows[0xA6] = _make(true, 144, 203, 100, "玄德", 1, 0, 10, 9, 6) # 刘备
 	rows[0xA7] = _make(true, 144, 203, 100, "玄德", 1, 0, 10, 9, 6) # 刘备
@@ -251,30 +253,30 @@ static func build() -> void:
 	rows[0xAA] = _make(true, 255, 115, 136, "益德", 4, 4, 0, 12, 5) # 张飞
 	rows[0xAB] = _make(true, 35, 75, 45, "", 0, 0, 0, 0, 1) # 刘禅
 	rows[0xAC] = _make(true, 235, 175, 150, "安国", 1, 4, 11, 11, 1) # 关兴
-	rows[0xAD] = _make(true, 240, 90, 145, "", 4, 0, 0, 12, 5) # 张苞
-	rows[0xAE] = _make(true, 190, 140, 135, "", 1, 0, 0, 7, 12) # 刘封
-	rows[0xAF] = _make(true, 210, 145, 145, "坦之", 2, 0, 0, 10, 12) # 关平
+	rows[0xAD] = _make(true, 225, 90, 145, "", 4, 0, 0, 12, 5) # 张苞
+	rows[0xAE] = _make(true, 190, 140, 135, "", 1, 6, 0, 7, 12) # 刘封
+	rows[0xAF] = _make(true, 210, 145, 145, "坦之", 2, 6, 0, 10, 12) # 关平
 	rows[0xB0] = _make(true, 250, 148, 196, "孟起", 4, 2, 0, 10, 36) # 马超
 	rows[0xB1] = _make(true, 230, 170, 135, "", 4, 2, 8, 4, 36) # 马岱
 	rows[0xB2] = _make(true, 245, 124, 147, "令明", 4, 2, 0, 2, 46) # 庞德
 	rows[0xB3] = _make(false, 99, 220, 79, "", 0, 0, -1, 9, 29) # 零陵路人
 	rows[0xB4] = _make(true, 60, 30, 5, "", 1, 0, 0, 0, 43) # 海贼
-	rows[0xB5] = _make(true, 265, 68, 180, "奉先", 1, 2, 0, 4, 38) # 吕布
-	rows[0xB6] = _make(true, 265, 68, 180, "奉先", 1, 2, 0, 4, 38) # 吕布
-	rows[0xB7] = _make(true, 265, 68, 180, "奉先", 1, 2, 0, 4, 38) # 吕布
+	rows[0xB5] = _make(true, 255, 68, 180, "奉先", 1, 2, 0, 4, 38) # 吕布
+	rows[0xB6] = _make(true, 255, 68, 180, "奉先", 1, 2, 0, 4, 38) # 吕布
+	rows[0xB7] = _make(true, 255, 68, 180, "奉先", 1, 2, 0, 4, 38) # 吕布
 	rows[0xB8] = _make(false, 80, 175, 40, "", 0, 0, -1, 0, 4) # 火虎
 	rows[0xB9] = _make(false, 125, 40, 48, "", 0, 0, 0, 2, 5) # 杨谨
 	rows[0xBA] = _make(false, 93, 34, 55, "", 0, 0, 0, 2, 1) # 邓茂
 	rows[0xBB] = _make(true, 185, 135, 135, "", 0, 0, 0, 5, 13) # 董卓
-	rows[0xBC] = _make(true, 265, 68, 180, "奉先", 1, 2, 0, 4, 13) # 吕布
+	rows[0xBC] = _make(true, 255, 68, 180, "奉先", 1, 2, 0, 4, 13) # 吕布
 	rows[0xBD] = _make(false, 72, 36, 60, "", 0, 0, 0, 2, 11) # 董旻
-	rows[0xBE] = _make(true, 165, 175, 135, "", 0, 0, -1, 7, 9) # 徐荣
+	rows[0xBE] = _make(true, 165, 185, 135, "", 0, 0, -1, 7, 9) # 徐荣
 	rows[0xBF] = _make(true, 110, 185, 110, "", 0, 0, -1, 0, 18) # 吕范
-	rows[0xC0] = _make(true, 265, 68, 180, "奉先", 1, 2, 0, 4, 16) # 吕布
+	rows[0xC0] = _make(true, 255, 68, 180, "奉先", 1, 2, 0, 4, 16) # 吕布
 	rows[0xC1] = _make(true, 170, 55, 95, "", 1, 0, 0, 2, 21) # 吕旷
-	rows[0xC2] = _make(true, 185, 120, 130, "", 1, 0, 0, 2, 20) # 高览
+	rows[0xC2] = _make(true, 200, 120, 130, "", 1, 0, 0, 2, 20) # 高览
 	rows[0xC3] = _make(true, 150, 55, 100, "", 1, 2, 0, 2, 20) # 吕翔
-	rows[0xC4] = _make(true, 265, 68, 180, "奉先", 1, 2, 0, 4, 23) # 吕布
+	rows[0xC4] = _make(true, 255, 68, 180, "奉先", 1, 2, 0, 4, 23) # 吕布
 	rows[0xC5] = _make(true, 180, 35, 115, "", 8, 2, 0, 2, 28) # 邢道荣
 	rows[0xC6] = _make(true, 150, 115, 125, "", 1, 4, 0, 10, 32) # 泠苞
 	rows[0xC7] = _make(true, 130, 95, 90, "", 1, 2, 0, 2, 29) # 赵范
@@ -283,7 +285,7 @@ static func build() -> void:
 	rows[0xCA] = _make(true, 215, 160, 204, "", 0, 0, -1, 3, 43) # 徐盛
 	rows[0xCB] = _make(true, 210, 184, 175, "", 0, 0, -1, 9, 45) # 丁奉
 	rows[0xCC] = _make(true, 208, 235, 155, "子明", 1, 8, -1, 7, 44) # 吕蒙
-	rows[0xCD] = _make(false, 125, 215, 198, "", 0, 0, -1, 6, 40) # 诸葛瑾
+	rows[0xCD] = _make(true, 125, 215, 150, "", 0, 0, -1, 6, 40) # 诸葛瑾
 	rows[0xCE] = _make(true, 127, 210, 110, "", 0, 0, -1, 9, 39) # 顾雍
 	rows[0xCF] = _make(true, 243, 152, 185, "", 8, 0, 0, 10, 40) # 甘宁
 	rows[0xD0] = _make(true, 240, 170, 152, "公明", 8, 4, -1, 5, 48) # 徐晃
@@ -321,28 +323,41 @@ func lessons() -> Array:
 	return []
 
 
-## 我方保留各自的一级兵力。原本固定兵力的武将，累计增量至少达到一代黄忠的水平。
+## 我方保留个人成长曲线与起兵差异，敌方只查一代固定兵力码。
 static func army_cap(source, level: int, enemy: bool = false) -> int:
 	var profile = get_entry(source.id)
 	var curve: int = profile.curve if profile != null else 0
-	var current := troops_at_level(curve, level)
 	if enemy:
-		return maxi(SoldierCount.enemy(source.enemy_soldier_code), current)
-	var code: int = source.ally_soldier_code
-	var original := SoldierCount.decode(code, level)
-	if (code & 0x80) != 0:
-		return maxi(original, current)
+		var fixed := SoldierCount.enemy(source.enemy_soldier_code)
+		# 一代只有剧情身份的曹操等没有出战兵数，供通关挑战独立取值。
+		return fixed if fixed > 0 else troops_at_level(curve, level)
 	var first := troops_at_level(curve, 1)
-	var base := maxi(original, first) if profile != null else maxi(original, 1)
-	# 比较从一级起的增量，既保留前期个人成长，也不把固定兵力当作倍率基数。
-	var fc_growth := SoldierCount.decode(ALLY_GROWTH_FLOOR_CODE, level) \
-		- SoldierCount.decode(ALLY_GROWTH_FLOOR_CODE, 1)
-	return base + maxi(current - first, fc_growth)
+	var opening := 314 if source.id == 0xA8 else first
+	if profile == null:
+		opening = clampi(SoldierCount.decode(source.ally_soldier_code, 1), 1, 314)
+	var lv := clampi(level, 1, Progression.MAXIMUM_LEVEL)
+	return roundi((opening + troops_at_level(curve, lv) - first) * party_scale(lv))
 
 
-# Rank-and-file troops use half the standard light-troop curve.
-static func common_troops(level: int) -> int:
-	return troops_at_level(0, level) / 2
+## 个人曲线决定各将的兵力差距。吞一的成长线超过当前最高兵力后才扩军。
+## 通关后继续用同一兵力码逐级计算，虎符在此基础上另算。
+static func party_scale(level: int) -> float:
+	var lv := clampi(level, 1, Progression.MAXIMUM_LEVEL)
+	if _party_scales.has(lv):
+		return _party_scales[lv]
+	var peak := _base_peak(lv)
+	var target := SoldierCount.decode(FC1_FASTEST_GROWTH, lv)
+	var scale := maxf(1.0, float(target) / peak)
+	_party_scales[lv] = scale
+	return scale
+
+
+static func _base_peak(level: int) -> int:
+	var liu_bei: int = get_entry(0xA8).curve
+	var peak := 314 + troops_at_level(liu_bei, level) - troops_at_level(liu_bei, 1)
+	for curve in _troop_curves.size():
+		peak = maxi(peak, troops_at_level(curve, level))
+	return peak
 
 
 static func troops_at_level(curve_id: int, level: int) -> int:

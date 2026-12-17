@@ -21,6 +21,7 @@ func _ready() -> void:
 
 
 func set_world_actor(entry, draw: WorldActorDraw) -> void:
+	self_modulate.a = draw.opacity
 	set_actor(entry, draw.direction, draw.animation, draw.flip_x, draw.bed, false, draw.under_quilt)
 
 

@@ -57,9 +57,11 @@ func _initialize() -> void:
 		return
 
 	_check_battle_speed(db)
+	_check_encounter_steps()
 	_check_damage()
 	_check_tactics()
 	_check_physical_buffs(db)
+	_check_terrain_bonus(db)
 	_check_soldiers()
 	_check_rewards()
 	_check_defeat()
@@ -142,6 +144,49 @@ func _initialize() -> void:
 	_finish()
 
 
+func _check_encounter_steps() -> void:
+	# 掩码最多使用低三位。穷举 64 对输入，覆盖每个分界点与丘陵上限。
+	var expected := {
+		1: [0, 0, 0], 5: [0, 0, 0], 6: [1, 2, 4], 10: [1, 2, 4],
+		11: [2, 4, 8], 32: [2, 4, 8], 33: [4, 8, 16], 100: [4, 8, 16],
+	}
+	for step in expected:
+		var counts := [0, 0, 0]
+		for t in range(2, 5):
+			for a in 8:
+				for b in 8:
+					if EN.should_encounter(t, a, b, 0, 0, false, step):
+						counts[t - 2] += 1
+		_ok(counts == expected[step], "第 %d 步命中次数 %s" % [step, counts])
+
+	var state := GameState.new_game()
+	state.returns.clear()
+	state.random_seed = 1
+	for i in 5:
+		_ok(not EN.roll_step(state, 4, 0), "前五步保护")
+	for t in [0, 1, 6, 14, 15]:
+		_ok(not EN.roll_step(state, t, 0), "安全格不遇敌")
+	GameMarch.activate_item(state, FieldResourceRules.SMOKE_ITEM)
+	for i in FieldResourceRules.EFFECT_DURATION:
+		GameMarch.tick_effects_at_fourteen_pixels(state)
+		_ok(not EN.roll_step(state, GameMarch.effective_encounter_behavior(state, 3), 2), "护身烟期间免遇敌")
+		GameMarch.finish_walking_step(state)
+	_ok(state.encounter_steps == 5 and state.random_seed == 1, "安全格和护身烟不推进判定")
+	EN.roll_step(state, GameMarch.effective_encounter_behavior(state, 3), 2)
+	_ok(state.encounter_steps == 6 and state.random_seed == 67634689, "护身烟结束后接着计数")
+	state.encounter_steps = 33
+	EN.roll_step(state, 2, 0)
+	_ok(state.encounter_steps == 33, "双倍档封顶")
+	for prior in [0, 7, 33]:
+		state.encounter_steps = prior
+		for seed_value in range(1, 129):
+			state.random_seed = seed_value
+			var original := [seed_value]
+			var hit := EN.should_encounter_seed(3, original)
+			_ok(EN.roll_step(state, 3, 0, true) == hit and state.random_seed == original[0]
+					and state.encounter_steps == prior, "剧情伏击保留原判定")
+
+
 func _check_battle_speed(db) -> void:
 	var base: int = _diffs
 	var kept: int = 0
@@ -214,34 +259,26 @@ func _check_battle_speed(db) -> void:
 
 func _check_damage() -> void:
 	var base: int = _diffs
-	var doc = _load_json(GOLD + "original_damage_cases.json")
+	var doc = _load_json(GOLD + "fc2_damage_cases.json")
 	if doc == null:
 		return
-	var rows = doc.get("rows", [])
-	var i: int = 0
-	for row in rows:
-		var input = row.get("input", {})
-		var actor = Types.BattleUnit.new()
-		actor.strength = int(input.get("strength", 0))
-		actor.intelligence = int(input.get("intelligence", 0))
-		actor.soldiers = int(input.get("soldiers", 0))
-		actor.max_soldiers = actor.soldiers
-		actor.weapon_index = int(input.get("weaponIndex", 0))
-		var target = Types.BattleUnit.new()
-		target.soldiers = 65535
-		target.max_soldiers = 65535
-		target.defense = int(input.get("defense", 0))
-		target.defending = bool(input.get("defend", false))
-		var actual: int = BR.physical_damage(actor, target,
-				int(input.get("varianceIndex", 0)), bool(input.get("critical", false)),
-				ENG.castle_factor(int(input.get("fixedBattleId", -1))),
-				bool(input.get("guard", false)), bool(input.get("doubled", false)))
-		_ok(actual == int(row.get("expected", -1)),
-				"Original ROM damage fixture %d: got %d want %d (%s)" % [
-					i, actual, int(row.get("expected", -1)), JSON.stringify(input)])
-		i += 1
-	_ok(i == 276, "damage rows: expect 276, got %d" % i)
-	print("TD damage: %d cases, %d diffs" % [i, _diffs - base])
+	var rows: Array = doc["rows"]
+	var actor = Types.BattleUnit.new()
+	var target = Types.BattleUnit.new()
+	for i in rows.size():
+		var row: Array = rows[i]
+		actor.soldiers = int(row[2])
+		actor.attack = int(row[3])
+		actor.strength = int(row[4])
+		target.defense = int(row[5])
+		var streak := int(row[7])
+		actor.critical_streak = maxi(0, streak - 1)
+		var actual := BR.physical_damage(actor, target, int(row[6]), streak > 0, int(row[8]),
+				false, false, false, false, 256, 256, 256, 256,
+				bool(row[0]), BattleBackdrop.BackdropTerrain.NONE, int(row[1]))
+		_ok(actual == int(row[9]), "FC2 $A51C #%d got %d, %s" % [i, actual, str(row)])
+	_ok(rows.size() == 512, "FC2 CPU 样本数")
+	print("FC2 damage: %d cases, %d diffs" % [rows.size(), _diffs - base])
 
 
 func _check_tactics() -> void:
@@ -275,11 +312,53 @@ func _buff_action(battle, side: int, index: int, command, seed_value := 1):
 	return result.events[0]
 
 
+func _check_terrain_bonus(db) -> void:
+	const Terrain = BattleBackdrop.BackdropTerrain
+	var attacker := Types.BattleUnit.new()
+	attacker.strength = 180
+	attacker.intelligence = 210
+	attacker.soldiers = 1000
+	attacker.weapon_index = 7
+	attacker.attack = 95
+	var target := Types.BattleUnit.new()
+	target.id = 0xAA
+	target.defense = 110
+	target.max_soldiers = 50000
+	target.soldiers = target.max_soldiers
+	for side in [0, 1]:
+		var battle := ENG.new([attacker], [target]) if side == 0 else ENG.new([target], [attacker])
+		battle.database = db
+		battle.water_nearby = true
+		for spec in [[0xA9, Terrain.PLAINS], [0xAA, Terrain.HILLS], [0x49, Terrain.FOREST],
+				[0x66, Terrain.WATER], [0xA8, null]]:
+			attacker.id = spec[0]
+			for terrain in range(Terrain.NONE, BattleBackdrop.TERRAIN_COUNT):
+				target.soldiers = target.max_soldiers
+				battle.battle_terrain = terrain
+				var match_terrain: bool = terrain == spec[1]
+				var normal = _buff_action(battle, side, 0, Types.BattleCommand.attack(0))
+				var critical = _buff_action(battle, side, 0, Types.BattleCommand.attack(0), 49)
+				_ok(normal.amount == ((334 if match_terrain else 297) if side == 0 else (167 if match_terrain else 149))
+						and critical.amount == ((401 if match_terrain else 357) if side == 0 else (201 if match_terrain else 179)),
+						"物理地形增伤 阵营 %d 武将 %d 战场 %d" % [side, attacker.id, terrain])
+				if side == 1:
+					var plan := BattleEnemyAi.EnemyRoundPlan.new(battle)
+					var estimate := BattleEnemyAi.estimate_enemy_attack(battle, 0, 0, plan, false)
+					_ok(is_equal_approx(estimate[1], normal.amount * 0.96875), "敌将估算按相同地形计算")
+		attacker.id = 0xA9
+		battle.battle_terrain = Terrain.PLAINS
+		battle.effects[side].double_strike.append(0)
+		target.accessory = OfficerLoot.BROCADE_BRACER
+		var hit = _buff_action(battle, side, 0, Types.BattleCommand.attack(0))
+		_ok(hit.amount == (634 if side == 0 else 317), "倍击先算地形，再结算护臂")
+		target.accessory = 0
+
+
 func _check_physical_buffs(db) -> void:
 	# 同一组兵力、装备、阵法，随机种子 1 为普通命中，49 为自然会心。
 	var spell_damage := {}
-	for sample in [[false, false, 271, 552], [true, false, 136, 276],
-			[false, true, 541, 1103], [true, true, 271, 551]]:
+	for sample in [[false, false, 297, 357, 381], [true, false, 149, 179, 191],
+			[false, true, 593, 713, 761], [true, true, 297, 357, 381]]:
 		var caster := Types.BattleUnit.new()
 		caster.id = 0xD5
 		caster.soldiers = 1000
@@ -289,6 +368,7 @@ func _check_physical_buffs(db) -> void:
 		attacker.intelligence = 210
 		attacker.soldiers = 1000
 		attacker.weapon_index = 7
+		attacker.attack = 95
 		var target := Types.BattleUnit.new()
 		target.id = 0x88
 		target.soldiers = 50000
@@ -316,7 +396,7 @@ func _check_physical_buffs(db) -> void:
 		attacker.add_item(0x35)
 		var pill = _buff_action(battle, 0, 1, Types.BattleCommand.item(0x35, 0))
 		_ok(not normal.critical and normal.amount == sample[2] and crit.critical and crit.amount == sample[3]
-				and pill.critical and pill.amount == crit.amount, "普攻、会心和会心丹叠加 %s" % [sample])
+				and pill.critical and pill.amount == sample[4] and attacker.critical_streak == 2, "普攻、会心和会心丹叠加 %s" % [sample])
 		for id in [5, 10, 0x4F, SW.TRAP]:
 			battle.water_nearby = id == 10
 			target.soldiers = 50000

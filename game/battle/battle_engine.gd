@@ -22,6 +22,7 @@ var recruited_character_ids: Array = []
 
 var formations: Array = []
 var formation_level: int = 1
+var siege_power: int = 1000
 var enemy_formation_break_immune: bool = false
 var formation_flat_terrain: bool = true
 # 默认 false = legacy 逐将 AI；true → PlanEnemyRound 走 BattleEnemyAi 规划器。
@@ -37,7 +38,6 @@ var unlimited_enemy_sp: bool:
 var last_enemy_control_round := -10
 var last_enemy_heal_round := -10
 var last_enemy_assassination_round := -10
-var last_enemy_drain_round := -10
 var enemy_control_targets := {}
 var allied_sp: int = 0
 var enemy_sp: int = 0
@@ -45,11 +45,11 @@ var enemy_officer_sp = null
 
 
 # 在设置倍率生效前，按章节分配野战与攻城的基础经验。将主要成长放在沿途野战。
-const FIELD_XP_PERCENT := [100, 250, 275, 425, 450, 525, 375, 250, 225]
-const SIEGE_XP_PERCENT := [300, 80, 140, 200, 340, 300, 220, 100, 70]
+const FIELD_XP_PERCENT := [100, 275, 350, 720, 910, 1710, 6700, 925, 225]
+const SIEGE_XP_PERCENT := [300, 90, 185, 330, 675, 950, 4450, 340, 70]
 
 
-## 敌将施计和布阵不耗点。普通敌将的个人谋略可被心乱计削减。
+## 敌将的个人谋略只用于判定可用计策和阵法，施放不扣点。
 func initialize_enemy_tactics() -> void:
 	if unlimited_enemy_sp:
 		# 幻影沿用我军装备后的属性，各自按敌将规则习得计策，费用判定始终按满点。
@@ -71,16 +71,6 @@ func enemy_points(slot: int) -> int:
 	if enemy_officer_sp != null and slot >= 0 and slot < enemy_officer_sp.size():
 		return enemy_officer_sp[slot]
 	return enemy_sp
-
-
-func _drain_enemy_points(slot: int) -> int:
-	if unlimited_enemy_sp:
-		return 0
-	var amount := mini(enemy_points(slot), 20)
-	if enemy_officer_sp != null:
-		enemy_officer_sp[slot] -= amount
-	enemy_sp -= amount
-	return amount
 
 
 var allied_tactic_ids: Array = []
@@ -145,6 +135,39 @@ class TeamEffects extends RefCounted:
 	var bound_officers: Array = []
 	var taunted_officers: Array = []
 	var tactic_reflections: Array = []
+
+	func cleanse(army: Array) -> bool:
+		var changed := tactic_immunity > 0 or reduced_tactic_damage or feigned_retreat \
+				or not defectors.is_empty() or not bound_officers.is_empty() or not taunted_officers.is_empty()
+		tactic_immunity = 0
+		reduced_tactic_damage = false
+		feigned_retreat = false
+		defectors.clear()
+		bound_officers.clear()
+		taunted_officers.clear()
+		for unit in army:
+			if unit.suspicion_turns > 0 or unit.confusion_turns > 0:
+				changed = true
+			unit.suspicion_turns = 0
+			unit.confusion_turns = 0
+		return changed
+
+	func has_buffs() -> bool:
+		return guard or fire_protection or water_protection or infiltrate or physical_immunity > 0 \
+				or smoke_shield or not haste.is_empty() or not double_strike.is_empty() \
+				or not ambush.is_empty() or not tactic_reflections.is_empty()
+
+	func clear_buffs() -> void:
+		guard = false
+		fire_protection = false
+		water_protection = false
+		infiltrate = false
+		physical_immunity = 0
+		smoke_shield = false
+		haste.clear()
+		double_strike.clear()
+		ambush.clear()
+		tactic_reflections.clear()
 
 
 class Turn extends RefCounted:
@@ -608,11 +631,11 @@ func attack(result, turn, target_side: int, target_index: int, force_critical: b
 			continue
 		if gate > 0:
 			target = actor
-		# Original $A185-$A198 rejects byte rolls 00..07.
 		var recipient_formation: int = formation(recipient_side)
-		var miss_threshold: int = 72 if (effects[recipient_side].smoke_shield or recipient_formation == FormationRules.FormationId.SILENCE) else 8
-		if not force_critical and next(256) < miss_threshold:
+		var miss := BattleRules.physical_miss_odds(effects[recipient_side].smoke_shield, recipient_formation)
+		if not force_critical and next(miss.y) < miss.x:
 			ev.failed = true
+			actor.critical_streak = 0
 			ev.physical_miss = true
 			ev.text = actor.name + " 的攻击未击中。"
 			result.logs.append(ev.text)
@@ -626,7 +649,6 @@ func attack(result, turn, target_side: int, target_index: int, force_critical: b
 		var castle: int = FormationRules.castle_multiplier(source_formation, recipient_formation,
 			turn.index, castle_factor(fixed_battle_id)) if castle_protected else 256
 		var guard: bool = effects[recipient_side].guard and (not is_fixed_battle or not left_protection)
-		var garrison: bool = use_enhanced_enemy_ai and is_fixed_battle and turn.side == 1 and recipient_side == 0
 		var amount: int = BattleRules.physical_damage(actor, target, next(16), critical, castle,
 			guard, effects[turn.side].double_strike.has(turn.index), ambush,
 			effects[turn.side].infiltrate and turn.side == 0 and is_fixed_battle and gate == 0,
@@ -634,7 +656,8 @@ func attack(result, turn, target_side: int, target_index: int, force_critical: b
 			FormationRules.defense_multiplier(recipient_formation, source_formation, recipient_index, true),
 			FormationRules.attack_terrain_multiplier(source_formation, recipient_formation, formation_flat_terrain),
 			FormationRules.defense_terrain_multiplier(recipient_formation, source_formation, formation_flat_terrain),
-			garrison)
+			turn.side == 1, battle_terrain, formation_level, siege_power if gate == 0 else 1000)
+		actor.critical_streak = actor.critical_streak + 1 if critical else 0
 		if target.accessory == OfficerLoot.BROCADE_BRACER:
 			amount = roundi(amount * 0.95)
 		amount = mini(target.soldiers, amount)
@@ -663,7 +686,7 @@ func tactic_cast_error(side: int, tactic, points: int) -> String:
 	var error = tactic_formation_error(side, tactic.id)
 	if error != null:
 		return error
-	if effects[side].tactic_immunity > 0 and tactic.id != 0x19:
+	if effects[side].tactic_immunity > 0 and tactic.id != SanguowaiTactics.DISPEL:
 		return "计策被封，请先解策。"
 	if tactic.id == SanguowaiTactics.GUARD:
 		if effects[side].guard:
@@ -708,8 +731,6 @@ func enemy_bind_immune(unit) -> bool:
 
 
 func _innate_immunity_reason(target, tactic_id: int) -> String:
-	if tactic_id == 0x6C and unlimited_enemy_sp and target in enemies:
-		return "幻影谋略无限，心乱计无效。"
 	if tactic_id == 0x1A and SanguowaiTactics.assassination_immune(target.id):
 		return "此将免疫暗杀"
 	if tactic_id == 0x67 and target in enemies and enemy_bind_immune(target):
@@ -744,15 +765,13 @@ func tactic_target_error(tactic, index: int) -> String:
 		return "该武将已有策返保护"
 	if tactic.cursor_attribute != 128 or index < 0 or index >= enemies.size():
 		return ""
-	if tactic.id == 0x6C and enemy_points(index) <= 0:
-		return "目标策略值已空"
 	# 天书在出手后判定。即使武将本身也能免疫，选人时仍可下令。
 	if SanguowaiTactics.dunjia_blocks(enemies[index], tactic.id):
 		return ""
 	return _innate_immunity_reason(enemies[index], tactic.id)
 
 
-## 敌方选招按实际受计者估算命中率，包括追加检定，不消耗战斗随机数。
+## 解策计在这里仅估算驱散对方增益的概率。己方解控不参与智力对抗。
 func tactic_probability(side: int, actor, target, tactic) -> float:
 	if _tactic_immune(target, tactic.id):
 		return 0.0
@@ -799,8 +818,6 @@ func use_tactic(result, turn) -> void:
 			enemy_control_targets[turn.command.target_index] = round_number
 		if tactic.id == 0x1A:
 			last_enemy_assassination_round = round_number
-		elif tactic.id == 0x6C:
-			last_enemy_drain_round = round_number
 		elif tactic.category == 3:
 			last_enemy_heal_round = round_number
 	resolve_tactic_effect(result, turn, actor, tactic)
@@ -828,7 +845,7 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 	if (tactic.sanguowai_id == 0x1F or tactic.sanguowai_id == 0x2A or tactic.sanguowai_id == 0x32) and tactic.cursor_attribute == 0:
 		apply_sanguowai_side_tactic(result, turn, tactic, actor)
 		return
-	if (tactic.id >= 0x10 and tactic.id <= 0x15) or tactic.id == 0x19 or tactic.id == 0x1d or tactic.id == 0x1e:
+	if (tactic.id >= 0x10 and tactic.id <= 0x15) or tactic.id == SanguowaiTactics.DISPEL or tactic.id == 0x1d or tactic.id == 0x1e:
 		side_tactic(result, turn, tactic)
 		return
 	# B90F does not retarget a single-target spell. B98F rejects a
@@ -877,7 +894,7 @@ func resolve_tactic_effect(result, turn, actor, tactic) -> void:
 				effects[turn.side].reduced_tactic_damage)
 			apply_tactic_damage(result, turn, tactic, actor, target, resolved_side, resolved_index, amount)
 		elif tactic.category == 3:
-			var heal: int = SanguowaiTactics.healing(tactic, actor.strength, actor.intelligence, group_divisor)
+			var heal := SanguowaiTactics.battle_healing(tactic, actor, group_divisor)
 			heal = mini(target.max_soldiers - target.soldiers, heal)
 			target.soldiers += heal
 			if target.soldiers > 0:
@@ -927,8 +944,8 @@ func apply_sanguowai_side_tactic(result, turn, tactic, actor) -> void:
 	var opponents = units(opponent_side)
 	var target: int = first_living(opponents)
 	var feigned_retreat: bool = tactic.sanguowai_id == 0x2A
-	if target < 0 or (feigned_retreat and (not is_fixed_battle or next(2) != 0)) or \
-			not tactic_succeeds(turn, actor.intelligence, opponents[target].intelligence, tactic.id):
+	if tactic.recovery_attribute < 128 and (target < 0 or (feigned_retreat and (not is_fixed_battle or next(2) != 0)) or \
+			not tactic_succeeds(turn, actor.intelligence, opponents[target].intelligence, tactic.id)):
 		log_message(result, turn, tactic.name + " 未能奏效。", true)
 		return
 	match tactic.sanguowai_id:
@@ -974,16 +991,6 @@ func apply_sanguowai_target_tactic(result, turn, tactic, actor,
 			if not effects[target_side].taunted_officers.has(target_index):
 				effects[target_side].taunted_officers.append(target_index)
 			message = target.name + " 离开城防位置。"
-		0x2C:
-			var removed: int = 0
-			if target_side == 0:
-				removed = mini(allied_sp, 20)
-				allied_sp -= removed
-				allied_sp_spent += removed
-			else:
-				removed = _drain_enemy_points(target_index)
-			var affected: String = "我方" if target_side == 0 else target.name
-			message = affected + "损失 " + str(removed) + " 点计谋值。"
 		0x2E:
 			if not effects[target_side].tactic_reflections.has(target_index):
 				effects[target_side].tactic_reflections.append(target_index)
@@ -1011,7 +1018,19 @@ func adjusted_tactic_damage(tactic, actor, target, target_side: int, damage: int
 	var forest_fire: bool = tactic.category == 0 and battle_terrain == BattleBackdrop.BackdropTerrain.FOREST
 	# 反弹后按实际受击方判定。城池加成只对守军生效。
 	var boosted: bool = forest_fire or (target_side == 1 and siege_stone(tactic.sanguowai_id, 0))
-	return BattleLoadout.tactic_damage(damage, actor, target, 130 if boosted else 100, formation(target_side))
+	var amount := BattleLoadout.tactic_damage(damage, actor, target, 130 if boosted else 100, formation(target_side))
+	# 陷井按实际剩余兵力取百分比，不再折算第二次。
+	if tactic.id == SanguowaiTactics.TRAP:
+		return amount
+	if siege_power != 1000:
+		var factor := clampi((1000 + siege_power) / 2, 600, 1800)
+		amount = maxi(1, amount * factor / 1000 if target_side == 0 else amount * 1000 / factor)
+	var loss := roundi(amount * target.troop_scale)
+	# 按原施计者所属队伍加成。策返只改变受击者，左慈的同名镜像仍是敌军。
+	if formation_level > Progression.MAIN_STORY_LIMIT and tactic.category in [0, 1, 2] and actor in allies:
+		var extra_levels := mini(formation_level, Progression.MAXIMUM_LEVEL) - Progression.MAIN_STORY_LIMIT
+		return roundi(loss * (100 + extra_levels) / 100.0)
+	return loss
 
 
 func apply_tactic_damage(result, turn, tactic, actor,
@@ -1030,12 +1049,21 @@ func side_tactic(result, turn, tactic) -> void:
 	var target: int = first_living(units(turn.side ^ 1))
 	turn.resolved_target_side = turn.side ^ 1
 	turn.resolved_target_index = target
-	if tactic.recovery_attribute < 128:
-		if target >= 0 and not tactic_succeeds(turn, units(turn.side)[turn.index].intelligence, units(turn.side ^ 1)[target].intelligence, tactic.id):
-			log_message(result, turn, tactic.name + " 未能奏效。", true)
-			return
 	var own = effects[turn.side]
 	var opponent = effects[turn.side ^ 1]
+	var actor = units(turn.side)[turn.index]
+	var cleansed := false
+	var check_hit: bool = tactic.recovery_attribute < 128 and target >= 0
+	if tactic.id == SanguowaiTactics.DISPEL:
+		# 先解己方异常。对面没有增益时不做多余的命中判定。
+		cleansed = own.cleanse(units(turn.side))
+		check_hit = check_hit and opponent.has_buffs()
+	if check_hit and not tactic_succeeds(turn, actor.intelligence, units(turn.side ^ 1)[target].intelligence, tactic.id):
+		if cleansed:
+			log_message(result, turn, actor.name + " 使用解策计。\n只解除了本方的异常。")
+		else:
+			log_message(result, turn, tactic.name + " 未能奏效。", true)
+		return
 	match tactic.id:
 		SanguowaiTactics.GUARD:
 			own.guard = true
@@ -1054,31 +1082,8 @@ func side_tactic(result, turn, tactic) -> void:
 			own.physical_immunity = 1
 		0x15:
 			own.infiltrate = true
-		0x19:
-			# BA78 clears the caster-side encoded status bytes. Team
-			# protection uses the opposite-side encoding, while6224
-			# tactic blockade belongs to the acting side (B97E).
-			# Keep our buffs and their blockade; dispel their buffs
-			# and our blockade, suspicion and confusion.
-			opponent.guard = false
-			opponent.fire_protection = false
-			opponent.water_protection = false
-			opponent.infiltrate = false
-			opponent.physical_immunity = 0
-			opponent.smoke_shield = false
-			opponent.haste.clear()
-			opponent.double_strike.clear()
-			opponent.ambush.clear()
-			opponent.tactic_reflections.clear()
-			own.tactic_immunity = 0
-			own.reduced_tactic_damage = false
-			own.feigned_retreat = false
-			own.defectors.clear()
-			own.bound_officers.clear()
-			own.taunted_officers.clear()
-			for u in units(turn.side):
-				u.suspicion_turns = 0
-				u.confusion_turns = 0
+		SanguowaiTactics.DISPEL:
+			opponent.clear_buffs()
 		0x1D, 0x1E:
 			if turn.side == 0:
 				outcome = BattleTypes.BattleOutcome.ESCAPED
@@ -1421,13 +1426,23 @@ func experience_reward() -> int:
 	# 落凤坡按同历练的蜀地杂兵逐队取整，不能按每队 65535 兵计经验。
 	var luofeng := fixed_battle_id == LuofengBattle.BATTLE_ID
 	for u in enemies:
-		var soldiers: int = NostalgicOfficer.common_troops(u.level) if luofeng else u.max_soldiers
+		var soldiers: int = u.max_soldiers
+		if luofeng:
+			var slot: int = u.level - EncounterRules.TROOP_STARTING_LEVELS[LuofengBattle.SHU]
+			soldiers = EncounterRules.TROOP_COUNTS[LuofengBattle.SHU][slot]
 		sum += BattleRules.multiply_q8(soldiers & 65535, rank[clampi(chapter, 0, 8)])
-	if luofeng:
-		return (sum * FIELD_XP_PERCENT[chapter] / 100) * 10
-	if use_enhanced_enemy_ai:
+	if use_enhanced_enemy_ai or luofeng:
 		var weights := SIEGE_XP_PERCENT if is_fixed_battle else FIELD_XP_PERCENT
-		return sum * weights[clampi(chapter, 0, 8)] / 100
+		var base: int = sum * weights[clampi(chapter, 0, 8)] / 100
+		if base <= 0:
+			return 0
+		var enemy_level := 1
+		for unit in enemies:
+			enemy_level = maxi(enemy_level, unit.level)
+		# 等级差只影响倍率前的基础经验。计算到主线满级为止，任何地点都能练级。
+		var lead := clampi(mini(formation_level, Progression.MAIN_STORY_LIMIT) - enemy_level, 0, 8)
+		var reward := maxi(1, base * 100 / (100 + 35 * lead * lead))
+		return reward * 10 if luofeng else reward
 	return BattleRules.multiply_q8(sum & 65535, 3 << 8) if is_fixed_battle else sum
 
 

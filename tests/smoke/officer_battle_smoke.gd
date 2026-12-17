@@ -87,7 +87,8 @@ func _run() -> void:
 		for key in tactics:
 			_check(labels.has(app.database.tactic(key).name), "未显示已习得计策 %d" % key)
 		if id == 0x88:
-			_check(tactics.size() == 25 and labels.has("击柔计") and labels.has("倍击计"), "最多计策样本含吞一两计")
+			_check(tactics.size() == 24 and not labels.has("心乱计") and labels.has("击柔计")
+					and labels.has("倍击计"), "司马懿移除心乱计后仍显示击柔和倍击")
 		if id == 0x66:
 			for form in FormationRules.MENU_ORDER:
 				_check(labels.has(FormationRules.name(form)), "未显示已习得阵法 %d" % form)
@@ -110,6 +111,7 @@ func _run() -> void:
 	view.stats_index = 4
 	var enemy_labels := await _frame("enemy")
 	_check_sheet(enemy_labels)
+	_check(not enemy_labels.has("心乱计"), "敌将资料不再显示心乱计")
 	for key in enemies[4].tactic_ids:
 		_check(enemy_labels.has(app.database.tactic(key).name), "敌将使用本场计策 %d" % key)
 	app.battle_controller.begin_commands()

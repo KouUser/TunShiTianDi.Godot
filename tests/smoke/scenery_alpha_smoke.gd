@@ -48,6 +48,84 @@ func _check_chests() -> void:
 					tag + " missing interior or clasp")
 
 
+## 二代石阵的石尖、石座透出原有洞底，移除整块后地面不能再有石壁的投影。
+func _check_xu_shu_boulder() -> void:
+	var sheet := load(Cutouts.Palette.OUTPUT + "maps_2.png") as Texture2D
+	var pixels := sheet.get_image()
+	for row in 2:
+		var uv := Vector2i(11, 13) if row == 0 else Vector2i(8, 11)
+		var start := HdField.overlay_coords(2, uv) * T
+		var visible := 0
+		var mismatch := 0
+		for y in T:
+			for x in T:
+				var p := Vector2i(x, y)
+				var alpha := pixels.get_pixelv(uv * T + p).a8
+				visible += int(alpha > 0)
+				mismatch += int(atlas.get_pixelv(start + p).a8 != alpha)
+				mismatch += int(_alpha(23, 6 * T + x, (6 + row) * T + y) != 0)
+		_expect(visible == [134, 225][row] and mismatch == 0, "Xu Shu cave boulder mask %d" % row)
+
+
+## 纹砖与其他洞窟的岩壁共用阻挡编号，既不能烘进遮罩，也不能写入实时高度图。
+func _check_tomb_inlays(place: int, pattern: TileMapPattern, ids: PackedByteArray, size: Vector2i) -> void:
+	var blocks: Dictionary[Vector2i, int] = {}
+	var tiles: Dictionary[Vector2i, Vector2i] = {}
+	for i in ids.size():
+		if ids[i] != CaoCaoTomb.FLOOR_INLAY:
+			continue
+		var cell := Vector2i(i % size.x, i / size.x)
+		var uv := pattern.get_cell_atlas_coords(cell) + Vector2i(0, HdField.STATIC_ROW)
+		var mask := atlas.get_region(Rect2i(uv * T, Vector2i(T, T)))
+		_expect(not mask.get_used_rect().has_area(), "tomb floor mask " + str(cell))
+		blocks[cell] = ids[i]
+		tiles[cell] = uv
+	_expect(tiles.size() == [0, 0, 2 * 4][place - CaoCaoTomb.COURT], "tomb floor count %d" % place)
+	var layout := load(PlaceTerrain.scene_path(place)).instantiate() as PlaceTerrain
+	HdTerrain.build(layout, blocks, tiles, Vector2.ZERO, func(_kind, rect, _north, _south, _foot):
+		_expect(false, "raised tomb floor %d %s" % [place, rect]))
+	layout.free()
+
+
+func _check_tomb_props(place: int, pattern: TileMapPattern, ids: PackedByteArray, size: Vector2i) -> void:
+	const Tomb := preload("res://game/story/cao_cao_tomb.gd")
+	var index := place - Tomb.COURT
+	_expect(ids.count(Tomb.STATUE_TOP) == [14, 0, 4][index], "tomb statues")
+	_expect(ids.count(Tomb.PILLAR_TOP) == [8, 24, 2][index], "tomb pillars")
+	if place == Tomb.CRYPT:
+		var center := (Tomb.THRONE.y - 2) * size.x + Tomb.THRONE.x
+		_expect(ids[center] == 1 and ids[center - size.x] != Tomb.PILLAR_TOP, "tomb center chest")
+		_expect(ids[center - 1] == Tomb.FLOOR_INLAY and ids[center + 1] == Tomb.FLOOR_INLAY, "tomb chest flanked by dragons")
+	_expect(ids.count(Tomb.LAMP_STAND) == [2, 0, 4][index], "tomb lamp stands")
+	_expect(ids.count(Tomb.RED_LAMP) + ids.count(Tomb.BLUE_LAMP) == [10, 24, 10][index], "tomb lights")
+	for i in ids.size():
+		var part := int(ids[i])
+		if not Cutouts.TombColors.PARTS.has(part):
+			continue
+		var cell := Vector2i(i % size.x, i / size.x)
+		var pos := (pattern.get_cell_atlas_coords(cell) + Vector2i(0, HdField.STATIC_ROW)) * T
+		if part in [Tomb.STATUE_TOP, Tomb.PILLAR_TOP]:
+			_expect(i + size.x < ids.size() and ids[i + size.x] == part + 1, "missing base " + str(cell))
+		var mask := atlas.get_region(Rect2i(pos, Vector2i(T, T)))
+		for y in T:
+			for x in T:
+				if (mask.get_pixel(x, y).a8 == 255) != Cutouts.TombColors.body(part, x, y):
+					_expect(false, "tomb cutout %d at %s pixel %d,%d" % [place, cell, x, y])
+					return
+		if part in [Tomb.STATUE_TOP, Tomb.PILLAR_TOP, Tomb.PILLAR_BASE]:
+			_expect(mask.get_pixel(0, 0).a8 == 0 and mask.get_pixel(15, 0).a8 == 0, "tomb corners")
+			_expect(mask.get_pixel(7, 0).a8 == 255 and mask.get_pixel(7, 15).a8 == 255, "tomb seam")
+			if part in [Tomb.PILLAR_TOP, Tomb.PILLAR_BASE]:
+				_expect(mask.get_pixel(12, 9).a8 == 255 and mask.get_pixel(13, 9).a8 == 0, "pillar edge")
+		elif part == Tomb.STATUE_BASE:
+			_expect(mask.get_pixel(0, 10).a8 == 0 and mask.get_pixel(7, 15).a8 == 255, "statue foot")
+		else:
+			for p in [Vector2i(8, 0), Vector2i(8, 4), Vector2i(1, 3), Vector2i(7, 10), Vector2i(4, 14)]:
+				_expect(mask.get_pixelv(p).a8 == 255, "tomb lamp cut " + str(cell))
+			for p in [Vector2i(1, 0), Vector2i(14, 3), Vector2i(4, 10), Vector2i(7, 15)]:
+				_expect(mask.get_pixelv(p).a8 == 0, "tomb lamp edge " + str(cell))
+
+
 ## 同一地点可以有多页洞窟。沿已导入的 TileSet 逐页读，检查实际显示的底图和投影轮廓。
 func _check_torches(tiles: TileSet, body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
 	var totals := Vector2i.ZERO
@@ -61,6 +139,10 @@ func _check_torches(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pa
 				continue
 			var size := Vector2i(int(page.width), int(page.height))
 			var ids := blocks.slice(int(page.offset), int(page.offset) + size.x * size.y)
+			if CaoCaoTomb.contains(int(place)):
+				_check_tomb_inlays(int(place), pattern, ids, size)
+				_check_tomb_props(int(place), pattern, ids, size)
+				continue
 			var positions := HdLighting.torch_positions(ids, size)
 			if int(place) == 74:
 				# 扩展洞窟单独校验，原有洞窟少一处也必须报错。
@@ -218,6 +300,23 @@ func _check_halls(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pack
 	_expect(thrones == 13 and braziers == 52, "missing throne or brazier")
 	_expect(couches == 1, "missing palace bed")
 	print("Palace columns=", columns, " thrones=", thrones, " braziers=", braziers, " beds=", couches)
+
+
+func _check_ruined_floor(body: Image, page: Dictionary, blocks: PackedByteArray) -> void:
+	var pattern: TileMapPattern = patterns[0x22]
+	var cell := Vector2i(76 - int(page.x), ViewportRules.encoded_tile_y_to_continuous_tile_y(418) - int(page.y))
+	_expect(blocks[int(page.offset) + cell.y * int(page.width) + cell.x] == 0x58, "ruined room floor ID")
+	var red := pattern.get_cell_atlas_coords(cell) * T
+	var normal := pattern.get_cell_atlas_coords(cell + Vector2i.LEFT) * T
+	var strokes := 0
+	for y in T:
+		for x in T:
+			var pos := Vector2i(x, y)
+			var c := body.get_pixelv(red + pos)
+			if c != body.get_pixelv(normal + pos):
+				strokes += 1
+				_expect(c.r8 > 2 * c.g8 and c.r8 > 2 * c.b8, "ruined room red ornament")
+	_expect(strokes > 40 and strokes < T * T / 2, "ruined room must retain the shared floor texture")
 
 
 func _check_ruins(page: Dictionary, blocks: PackedByteArray) -> void:
@@ -415,12 +514,14 @@ func _initialize() -> void:
 	var village: Dictionary = catalog["127"][0]
 	var blocks := FileAccess.get_file_as_bytes("res://assets/maps/blocks.bytes")
 	_check_chests()
+	_check_xu_shu_boulder()
 	_check_torches(tiles, body, catalog, blocks)
 	_check_blue_roofs(body, catalog, blocks)
 	_check_town_parts(body, catalog, blocks)
 	_check_signs(catalog, blocks)
 	_check_halls(tiles, body, catalog, blocks)
 	_check_ruins(catalog["113"][0], blocks)
+	_check_ruined_floor(body, catalog["34"][0], blocks)
 	# 东屋屋檐有两格沿用树的碰撞编号，按实际前景归属检查。
 	var ids := blocks.slice(int(village.offset), int(village.offset + village.width * village.height))
 	var roles := Cutouts.page_roles(Cutouts.Scene.VILLAGE, ids, int(village.width))

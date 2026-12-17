@@ -2,6 +2,7 @@
 extends RefCounted
 class_name Progression
 
+const MAIN_STORY_LIMIT := 50
 const MAXIMUM_LEVEL: int = 99
 const MAXIMUM_EXPERIENCE: int = 0xFFFFFF
 const THRESHOLD_COUNT: int = 50
@@ -13,6 +14,17 @@ const EXPERIENCE_THRESHOLDS: Array = [20, 50, 95, 162, 263, 404, 602, 897, 1267,
 	44579, 51944, 60045, 68956, 78759, 89542, 101403, 114451, 128803, 144591, 161957,
 	181060, 202073, 225188, 250614, 278583, 309349, 343191, 380417, 421365, 466408,
 	515956, 549978, 627686, 687775, 750868, 817116, 999999]
+
+
+static func level_limit(cleared: bool) -> int:
+	return MAXIMUM_LEVEL if cleared else MAIN_STORY_LIMIT
+
+
+## 老版本未通关也能超过 50 级。把超出的历练折回累计经验，保留高于门槛的零头。
+static func restore_level(state: GameState) -> void:
+	if not state.campaign_cleared and state.level > MAIN_STORY_LIMIT:
+		state.experience = maxi(state.experience, next_level_experience(state.level - 1))
+		state.level = MAIN_STORY_LIMIT
 
 
 static func clamp_experience(experience: int) -> int:
@@ -39,8 +51,8 @@ static func next_level_experience(level: int) -> int:
 	return last_threshold + added * last_cost + ADDITIONAL_EXPERIENCE_PER_LEVEL * (added * (added + 1) / 2)
 
 
-static func remaining_experience(level: int, experience: int) -> int:
-	return 0 if level >= MAXIMUM_LEVEL else maxi(0, next_level_experience(level) - clamp_experience(experience))
+static func remaining_experience(level: int, experience: int, cleared := false) -> int:
+	return 0 if level >= level_limit(cleared) else maxi(0, next_level_experience(level) - clamp_experience(experience))
 
 
 ## $B60E-$B66F: TP grows only when this level teaches a qualifying member a

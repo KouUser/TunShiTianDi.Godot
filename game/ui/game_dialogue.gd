@@ -242,7 +242,7 @@ static func pump_actions(app) -> void:
 			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.SET_EXPERIENCE:
-			if action.value < 0 and app.state.level >= ProgressionScript.MAXIMUM_LEVEL:
+			if action.value < 0 and app.state.level >= ProgressionScript.level_limit(app.state.campaign_cleared):
 				continue
 			var awarded_experience: int = maxi(app.state.experience, ProgressionScript.next_level_experience(app.state.level)) if action.value < 0 else action.value
 			GameProgression.apply_experience_total(app, awarded_experience, pump)

@@ -51,19 +51,20 @@ func _check_location() -> void:
 	_expect(not LuofengBattle.contains(s), "indoor overlap")
 	s.place = 0
 	s.returns.clear()
+	s.encounter_steps = 10
 	s.random_seed = _encounter_seed()
 	GameplaySettings.settings.skip_random_encounters = true
 	GameBattle.try_random_encounter(app, 2)
 	_expect(app.mode == ScreenMode.WORLD and s.random_seed == _encounter_seed(), "disabled encounters")
 	GameplaySettings.settings.skip_random_encounters = false
-	s.smoke_steps = 32
+	GameMarch.activate_item(s, FieldResourceRules.SMOKE_ITEM)
 	GameBattle.try_random_encounter(app, GameMarch.effective_encounter_behavior(s, 2))
-	_expect(app.mode == ScreenMode.WORLD, "smoke")
-	s.smoke_steps = 0
+	_expect(app.mode == ScreenMode.WORLD and s.encounter_steps == 10, "smoke")
+	GameMarch.clear_effects(s)
 	s.x = 80
 	s.random_seed = _encounter_seed()
 	GameBattle.try_random_encounter(app, 2)
-	_expect(app.mode == ScreenMode.WORLD, "encounter outside valley")
+	_expect(app.mode == ScreenMode.WORLD and s.encounter_steps == 10, "encounter outside valley")
 
 
 func _encounter_seed() -> int:
@@ -106,6 +107,7 @@ func _fight(instant: bool) -> void:
 		officer.shield = 0x137
 	s.party[0].accessory = OfficerLoot.FAQIU_SEAL
 	s.party[1].accessory = OfficerLoot.IMPERIAL_SEAL
+	s.encounter_steps = 10
 	s.random_seed = _encounter_seed()
 	NativeSmokeDriver.validation_fixture_scene(app, 85, 336, 0, 1, true)
 	await _capture("valley")
@@ -150,11 +152,15 @@ func _check_rewards(fight: BattleEngine, instant: bool) -> void:
 	var ordinary := []
 	for enemy in fight.enemies:
 		var soldier = EncounterRules.create_troop(app.database, 4, 6, [1], enemy.level)
+		# 固定历练对应原版兵力表中的同一档，不能用另一支随机兵的兵数做对照。
+		soldier.max_soldiers = [700, 850, 900, 1000][enemy.level - 32]
+		soldier.soldiers = soldier.max_soldiers
 		soldier.strength = EncounterRules.REBEL_STATS[6][0]
 		soldier.intelligence = EncounterRules.REBEL_STATS[6][1]
 		ordinary.append(soldier)
 	var baseline := BattleEngine.new(fight.allies, ordinary)
 	baseline.chapter = 6
+	baseline.formation_level = fight.formation_level
 	baseline.use_enhanced_enemy_ai = true
 	_expect(fight.experience_reward() == baseline.experience_reward() * 10, "experience")
 	_expect(fight.gold_reward() == baseline.gold_reward() * 5, "gold")

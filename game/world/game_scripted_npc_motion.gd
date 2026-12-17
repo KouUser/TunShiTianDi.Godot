@@ -80,23 +80,31 @@ static func start_original_npc_exit(app, action) -> void:
 	if actor == null:
 		push_error("InvalidOperationException: The source NPC exit requires its deployed actor.")
 		return
-	begin_source_npc_motion(app, actor, action.value, action.x, true, func() -> void:
+	var route: NpcExitRoute
+	if app.world_actors is WorldActors:
+		route = NpcExitRoute.plan(app.world_actors, actor, WorldTransitionRules.from_nes_direction(action.value))
+	var departed := func() -> void:
 		app.world_actors.hide_actor(actor.place, actor.slot)
 		app.pump_actions()
-	)
+	begin_source_npc_motion(app, actor, action.value, action.x, true, departed, route)
 
 
-##                                  bool freshAB, Action completed)
-static func begin_source_npc_motion(app, actor, nes_direction: int, target: int, fresh_ab: bool, completed: Callable) -> void:
+## 退场沿地图走。殿前奏报等指定屏幕站位的演出保留原坐标和时序。
+static func begin_source_npc_motion(app, actor, nes_direction: int, target: int, fresh_ab: bool,
+		completed: Callable, route: NpcExitRoute = null) -> void:
 	cancel_source_npc_motion(app)
-	var sx: int = actor.screen_x if actor.screen_position_override \
-			else _round(actor.pixel_x - app.visual_x + WorldVisualRules.CAMERA_ANCHOR_X)
-	var sy: int = actor.screen_y - 1 if actor.screen_position_override \
-			else _round(actor.pixel_y - app.visual_y + WorldVisualRules.CAMERA_ANCHOR_Y + WorldVisualRules.SPRITE_Y_OFFSET) - 1
-	if actor.screen_position_override and actor.screen_tracks_camera:
-		sx -= _round(app.visual_x - actor.screen_camera_x)
-		sy -= _round(app.visual_y - actor.screen_camera_y)
-	app.source_npc_motion = SourceNpcMotion.new(actor, sx, sy, nes_direction, target, app.state)
+	if route != null:
+		actor.screen_position_override = false
+		app.source_npc_motion = route
+	else:
+		var sx: int = actor.screen_x if actor.screen_position_override \
+				else _round(actor.pixel_x - app.visual_x + WorldVisualRules.CAMERA_ANCHOR_X)
+		var sy: int = actor.screen_y - 1 if actor.screen_position_override \
+				else _round(actor.pixel_y - app.visual_y + WorldVisualRules.CAMERA_ANCHOR_Y + WorldVisualRules.SPRITE_Y_OFFSET) - 1
+		if actor.screen_position_override and actor.screen_tracks_camera:
+			sx -= _round(app.visual_x - actor.screen_camera_x)
+			sy -= _round(app.visual_y - actor.screen_camera_y)
+		app.source_npc_motion = SourceNpcMotion.new(actor, sx, sy, nes_direction, target, app.state)
 	app.source_npc_motion_owner = app.state
 	app.source_npc_motion_actors = app.world_actors
 	app.source_npc_motion_actor = actor
@@ -155,7 +163,10 @@ static func update_source_npc_motion(app, delta_time: float) -> bool:
 			return true
 		tick_source_npc_idle_gait(app, app.source_npc_motion_actor)
 		app.source_npc_motion.tick()
-		if app.source_npc_motion.complete:
+		if app.source_npc_motion is NpcExitRoute:
+			if not app.source_npc_motion.complete:
+				continue
+		elif app.source_npc_motion.complete:
 			var actor = app.source_npc_motion_actor
 			actor.screen_position_override = true
 			actor.screen_x = app.source_npc_motion.screen_x
@@ -163,6 +174,7 @@ static func update_source_npc_motion(app, delta_time: float) -> bool:
 			actor.screen_tracks_camera = true
 			actor.screen_camera_x = app.visual_x
 			actor.screen_camera_y = app.visual_y
+		if app.source_npc_motion.complete:
 			var completed: Callable = app.source_npc_motion_completed
 			release_source_npc_motion(app)
 			if completed.is_valid():
@@ -200,6 +212,8 @@ static func release_source_npc_motion(app) -> void:
 
 
 static func cancel_source_npc_motion(app) -> void:
+	if app.source_npc_motion is NpcExitRoute:
+		app.source_npc_motion.finish()
 	var redraw: bool = app.source_npc_motion_redraw_completed.is_valid() \
 			and app.visual_completed == app.source_npc_motion_redraw_completed
 	if redraw:

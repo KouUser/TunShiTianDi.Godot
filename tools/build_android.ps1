@@ -67,8 +67,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'APK alignment check failed' }
     $info = & $aapt dump badging $name
     if ($LASTEXITCODE -ne 0 -or $info -match '^application-debuggable' -or
-            !($info -match "^package: name='com.quantumlinks.tunshitiandi'.*versionName='$version'") -or
-            !($info -match "^native-code: .*'arm64-v8a'.*'armeabi-v7a'")) { throw 'Unexpected Android package' }
+            !($info -match "^package: name='com.quantumlinks.tunshitiandi'.*versionName='$version'")) { throw 'Unexpected Android package' }
+    $nativeCode = ($info -match '^native-code:') -join ' '
+    if ($nativeCode -notmatch "^native-code:\s+'arm64-v8a'\s*$") {
+        throw "Expected an ARM64-only APK. aapt reported: $nativeCode"
+    }
     $info | Set-Content badging.txt -Encoding UTF8
     $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $name" | Set-Content "$name.sha256" -Encoding ASCII

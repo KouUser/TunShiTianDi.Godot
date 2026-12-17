@@ -19,7 +19,9 @@ func _initialize() -> void:
 	check_items()
 	check_team_equipment()
 	check_growth()
+	check_large_army()
 	check_growth_resume()
+	check_campaign_limits()
 	check_loadout()
 	check_weapon_families()
 	check_signature_weapons()
@@ -129,30 +131,30 @@ func check_items() -> void:
 	restored.party[2].soldiers = 0
 	restored.level = 50
 	NostalgicOfficer.restore_party_caps(restored, database)
-	check(injured.maximum_soldiers == SoldierCount.decode(0x8A, 50) and abs(2 * injured.soldiers - injured.maximum_soldiers) <= 1, "一代关羽兵力与伤兵比例")
+	check(injured.maximum_soldiers == 38_697 and abs(2 * injured.soldiers - injured.maximum_soldiers) <= 1, "关羽 50 级兵力与伤兵比例")
 	check(restored.party[2].soldiers == 0, "兵力迁移不复活")
 
 
 func check_growth() -> void:
 	var checked := 0
 	var recruitable := 0
-	var floor_gain := [0]
-	for level in range(1, Progression.MAXIMUM_LEVEL + 1):
-		floor_gain.append(SoldierCount.decode(0x80, level) - SoldierCount.decode(0x80, 1))
+	var peaks := PackedInt32Array()
+	peaks.resize(Progression.MAXIMUM_LEVEL + 1)
 	for source in database.data.characters:
 		if source.recruit_enabled != 0:
 			recruitable += 1
 		elif source.id < 5 or source.id > 0xD8:
 			continue
 		checked += 1
-		var first := NostalgicOfficer.army_cap(source, 1)
 		var last := 0
 		for level in range(1, Progression.MAXIMUM_LEVEL + 1):
 			var cap := NostalgicOfficer.army_cap(source, level)
 			check(cap > last, "%s %02X 等级%d 兵力%d→%d" % [source.name, source.id, level, last, cap])
-			if source.ally_soldier_code < 0x80:
-				check(cap - first >= floor_gain[level], "%s 等级%d 成长过低" % [source.name, level])
+			peaks[level] = maxi(peaks[level], cap)
 			last = cap
+	check(peaks[1] == 314 and peaks[50] == 41_332 and peaks[99] == 139_332, "起兵、主线和通关后最高兵力")
+	for level in range(23, Progression.MAXIMUM_LEVEL + 1):
+		check(peaks[level] == SoldierCount.decode(0x94, level), "继续按一代成长码计算 %d 级上限" % level)
 	check(checked > 0 and recruitable > 0, "覆盖可招降和剧情武将")
 	print("growth records=", checked, " recruit flag=", recruitable, " max level=", Progression.MAXIMUM_LEVEL)
 	var party := GameState.new_game(true)
@@ -172,6 +174,70 @@ func check_growth() -> void:
 	check(party.party[3].soldiers == 0, "升级不复活")
 
 
+func check_large_army() -> void:
+	var party := GameState.new_game(true)
+	party.campaign_cleared = true
+	party.level = 99
+	NostalgicOfficer.restore_party_caps(party, database)
+	var zhang = party.member(0xAA)
+	zhang.accessory = OfficerLoot.TIGER_TALLY
+	party.heal_party()
+	check(zhang.soldiers == 167_198, "虎符在六位数基础兵力上加两成")
+	zhang.soldiers -= 321
+	var loaded = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(party)))
+	NostalgicOfficer.restore_party_caps(loaded, database)
+	zhang = loaded.member(0xAA)
+	check(loaded.validate() and zhang.soldiers == 166_877 and zhang.maximum_soldiers == 167_198, "六位数伤兵存档往返")
+	var unit = BattleLoadout.from_party(database, loaded, zhang)
+	var enemy = BattleLoadout.from_character(database, 0x42, 1, true, 44)
+	check(enemy.troop_scale == 1.0 and enemy.soldiers == 1317, "守将兵力独立")
+	unit.attack = 140
+	enemy.defense = 200
+	var reference = BattleLoadout.from_party(database, loaded, zhang)
+	reference.attack = unit.attack
+	reference.troop_scale = 1.0
+	for count in [166_877, 139_332, 70_000, 65_536, 30_000]:
+		unit.soldiers = count
+		reference.soldiers = roundi(float(count) * 9906 / 139_332)
+		check(BattleRules.physical_damage(unit, enemy, 7) == BattleRules.physical_damage(reference, enemy, 7),
+				"普攻先折算后取整 %d" % count)
+	check(FieldResourceRules.attrition(166_877, 0x80).damage == 1668, "毒地按实兵百分之一扣兵")
+	GameMarch.recalculate_food_budget(loaded)
+	var total := 0
+	for member in loaded.party:
+		total += roundi(member.soldiers * 9906.0 / 139_332)
+	check(loaded.food_march_cost == total / 1000, "兵粮维持原消耗速度")
+
+
+func check_campaign_limits() -> void:
+	var party := GameState.new_game(true)
+	var bank := Progression.next_level_experience(64) + 17
+	party.experience = bank
+	party.party[1].soldiers = 0
+	var sequence := LevelUpSequence.new(database, party)
+	while not sequence.finished:
+		sequence.next()
+	check(party.level == 50 and party.experience == bank, "开局可直练 50 级并保留经验")
+	party = GameState.from_dict(party.to_dict())
+	for chapter in range(1, 9):
+		party.chapter = chapter
+		check(LevelUpSequence.new(database, party).next().kind == LevelUpSequence.LevelUpStepKind.COMPLETE
+				and party.level == 50 and party.experience == bank, "主线历练不分区域 %d" % chapter)
+	GameProgression.unlock_postgame({"state": party, "database": database})
+	check(party.campaign_cleared and party.level == 65 and party.experience == bank, "通关自动补足历练")
+	check(party.party[1].soldiers == 0 and party.party[0].maximum_soldiers ==
+			NostalgicOfficer.army_cap(database.character(party.party[0].id), 65), "补升兵力与阵亡状态")
+	Progression.restore_level(party)
+	check(party.level == 65 and party.experience == bank, "通关档正常读取")
+	party.campaign_cleared = false
+	party.experience = 0
+	Progression.restore_level(party)
+	check(party.level == 50 and party.experience == bank - 17, "老档保留超过 50 的历练")
+	party.experience = Progression.MAXIMUM_EXPERIENCE
+	GameProgression.unlock_postgame({"state": party, "database": database})
+	check(party.level == 99 and Progression.remaining_experience(99, party.experience, true) == 0, "通关上限 99")
+
+
 func check_growth_resume() -> void:
 	var party := GameState.new_game(true)
 	party.level = 44
@@ -179,15 +245,17 @@ func check_growth_resume() -> void:
 		check(party.recruit(id, database)[0], "旧档队员 %02X" % id)
 	var wei = party.member(0x42)
 	var xu = party.member(0xD6)
+	var ma = party.member(0xB0)
+	ma.accessory = OfficerLoot.TIGER_TALLY
 	wei.maximum_soldiers = 4753
 	wei.soldiers = 4752
 	xu.maximum_soldiers = 3462
 	xu.soldiers = 3462
 	NostalgicOfficer.restore_party_caps(party, database)
-	check(wei.maximum_soldiers == 18319 and wei.soldiers == 18315, "魏延读档保持伤兵比例")
-	check(xu.maximum_soldiers == 17645 and xu.soldiers == 17645, "徐庶读档补足满兵")
+	check(wei.maximum_soldiers == 21_733 and wei.soldiers == 21_728, "魏延读档保持伤兵比例")
+	check(xu.maximum_soldiers == 17_883 and xu.soldiers == 17_883, "徐庶读档补足满兵")
 	NostalgicOfficer.restore_party_caps(party, database)
-	check(wei.soldiers == 18315 and xu.soldiers == 17645, "重复读档不叠加兵力")
+	check(wei.soldiers == 21_728 and xu.soldiers == 17_883, "重复读档不叠加兵力")
 	party.experience = Progression.next_level_experience(party.level)
 	var sequence := LevelUpSequence.new(database, party)
 	var reported := {}
@@ -198,13 +266,15 @@ func check_growth_resume() -> void:
 		if step.dialogue_id == 0x02B:
 			reported[step.actor_id] = step.amount
 	check(sequence.finished and party.level == 45 and reported.size() == 7, "七人完整升级")
+	check(reported.get(ma.id) == ma.maximum_soldiers and ma.maximum_soldiers > ma.base_soldiers,
+			"升级提示包括虎符加成")
 	for member in [wei, xu]:
-		var expected := 20055 if member == wei else 19381
+		var expected := 24_043 if member == wei else 19_874
 		var unit = BattleLoadout.from_party(database, party, member)
 		check(reported.get(member.id) == expected and unit.max_soldiers == expected
-			and unit.soldiers == expected - (4 if member == wei else 0), "兵力提示与出战一致 %02X" % member.id)
-	check(NostalgicOfficer.army_cap(database.character(0x42), 44, true) == 3596
-		and NostalgicOfficer.army_cap(database.character(0xD6), 44, true) == 2959, "守军兵力独立")
+			and unit.soldiers == expected - (5 if member == wei else 0), "兵力提示与出战一致 %02X" % member.id)
+	check(NostalgicOfficer.army_cap(database.character(0x42), 44, true) == 1317
+		and NostalgicOfficer.army_cap(database.character(0xD6), 44, true) == 643, "守军兵力独立")
 
 
 func check_loadout() -> void:
@@ -229,8 +299,33 @@ func check_weapon_families() -> void:
 				and unit.attack == 20 and unit.defense == 15 and BattleRules.weapon_coefficient(unit) == OfficerLoot.damage_coefficient(20),
 				"开局初级套装实战 " + unit.name)
 		print("Opening ", unit.name, " ", database.item(unit.weapon).name, " ATK=", unit.attack)
-	var expected := {0xA8: "剑", 0xA9: "刀", 0xAA: "枪", 0x42: "刀", 0xD4: "枪", 0x2C: "枪",
-			0x41: "弓", 0xD0: "斧", 0xBC: "枪", 0xD7: "枪", 0x6A: "枪", 0x71: "剑"}
+	# 逐帧核过的出招名单。同形象不同编号均计入，避免只核对主角或可招募武将。
+	var expected := {}
+	var by_type := {
+		"斧": [0x38, 0x42, 0x6C, 0x73, 0x75, 0x87, 0x98, 0x99, 0xBA, 0xC5, 0xCE, 0xD0],
+		"刀": [0x14, 0x15, 0x17, 0x1D, 0x25, 0x29, 0x2E, 0x59, 0x5A, 0x5B, 0x5C, 0x5E,
+				0x5F, 0x61, 0x62, 0x64, 0x66, 0x6D, 0x6E, 0x72, 0x78, 0x7A, 0x7C, 0x83,
+				0xA1, 0xA2, 0xA3, 0xA4, 0xA9, 0xAC, 0xAF, 0xB1, 0xB2, 0xBB, 0xBE, 0xBF,
+				0xCA, 0xCB, 0xCC, 0xD1],
+		"枪": [0x0F, 0x10, 0x16, 0x18, 0x24, 0x27, 0x28, 0x2C, 0x2D, 0x2F, 0x4C, 0x4E, 0x55,
+				0x56, 0x58, 0x60, 0x6A, 0x79, 0x7E, 0x80, 0x8E, 0x96, 0xAA, 0xAD, 0xB0,
+				0xB4, 0xB5, 0xB6, 0xB7, 0xBC, 0xBD, 0xC0, 0xC4, 0xD4, 0xD7],
+		"弓": [0x0E, 0x2A, 0x41, 0x4F, 0x5D, 0x76, 0x7B, 0x8C, 0xC8, 0xCF],
+		"剑": [0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x11, 0x12, 0x13, 0x19, 0x1A,
+				0x1B, 0x1C, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x26, 0x2B, 0x30, 0x31, 0x32,
+				0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40,
+				0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4D, 0x50, 0x51, 0x52,
+				0x53, 0x54, 0x57, 0x63, 0x65, 0x67, 0x68, 0x69, 0x6B, 0x6F, 0x70, 0x71, 0x74,
+				0x77, 0x7D, 0x7F, 0x81, 0x82, 0x84, 0x85, 0x86, 0x88, 0x89, 0x8A, 0x8B,
+				0x8D, 0x8F, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x97, 0x9A, 0x9B, 0x9C, 0x9D,
+				0x9E, 0x9F, 0xA0, 0xA5, 0xA6, 0xA7, 0xA8, 0xAB, 0xAE, 0xB3, 0xB8, 0xB9, 0xC1,
+				0xC2, 0xC3, 0xC6, 0xC7, 0xC9, 0xCD, 0xD2, 0xD3, 0xD5, 0xD6, 0xD8],
+	}
+	for kind in by_type:
+		for id in by_type[kind]:
+			expected[id] = kind
+	check(expected.size() == 211, "全体武将及剧情编号")
+	var art := BattleAttackArt.get_shared()
 	var weapons := []
 	for item in database.items.values():
 		if item.attack > 0:
@@ -240,6 +335,30 @@ func check_weapon_families() -> void:
 		var owner := GameState.PartyMember.new()
 		owner.id = id
 		check(WeaponRules.officer_label(id) == expected[id], "武将类型 %02X" % id)
+		var enemy = BattleLoadout.from_character(database, id, 1, true)
+		var clip := art.weapon_clip(enemy)
+		check(owner.can_equip(enemy.weapon) and WeaponRules.item_label(enemy.weapon) == expected[id],
+				"敌军实际穿戴 %02X" % id)
+		if clip.replace_actor:
+			var actual := WeaponRules.attack_family(clip.id)
+			check(WeaponRules.NAMES.get(actual, "") == expected[id], "整身攻击武器 %02X" % id)
+			check(clip.poses.size() == (3 if actual == WeaponRules.BOW else 2), "出招段数 %02X" % id)
+			if clip.id != art.officer_clip_id(id):
+				check(OfficerLoot.signature_weapon(id) != 0 or OfficerLoot.trophy_weapon(id) != 0,
+						"无专武保留小人动作 %02X" % id)
+				if actual == WeaponRules.BOW:
+					# 只改兵器表而未重新生成图集时，第三帧会空白或仍是旧动作。
+					var frames := []
+					for pose in clip.poses.size():
+						var image := ActorColors.weapon_pose(id, pose, 0).source_texture.get_image()
+						check(not image.is_invisible() and not frames.has(image.get_data()),
+								"弓将攻击帧缺失或重复 %02X/%d" % [id, pose])
+						frames.append(image.get_data())
+						image.flip_x()
+						check(image.get_data() == ActorColors.weapon_pose(id, pose, 1).source_texture.get_image().get_data(),
+								"弓将双方动作对应 %02X/%d" % [id, pose])
+		if id in [0x42, 0x98, 0x99]:
+			check(clip.id == art.officer_clip_id(id), "魏延、周仓使用原版斧系动作 %02X" % id)
 		for item in weapons:
 			owner.add_item(item)
 			var before := owner.bag_data()
@@ -283,6 +402,12 @@ func check_weapon_families() -> void:
 	stash.weapon = 0x52
 	check(loaded.occupy_slot(0x71, stash.physical_slot, 100, 100) and loaded.member(0x71).weapon == 0x271
 			and loaded.member(0x71).equipment_bag.has(0x52), "空槽继承也检查类型")
+	var old_army := GameState.new_game(true)
+	old_army.recruit(0x76, database)
+	old_army.member(0x76).weapon = 0x276
+	var migrated = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(old_army)))
+	check(migrated.member(0x76).weapon == 0 and migrated.member(0x76).can_equip(0x311)
+			and migrated.equipment_bag.count(0x276) == 1, "旧档曹休转弓后轩辕剑归袋一次")
 	print("Weapon families=", WeaponRules.NAMES.size(), " weapons=", weapons.size(), " officers checked=", expected.size())
 
 
@@ -546,7 +671,7 @@ func check_reinforcements() -> void:
 		check(encounters == 0 if chapter == 1 else encounters > 0, "章节精锐 %d" % chapter)
 	var guards := GameBattle.build_garrison(self, database.data.battles[54])
 	check(guards.size() == 5 and guards[1].name == "近卫兵" and guards[1].attack >= 150
-			and guards[1].soldiers > NostalgicOfficer.common_troops(guards[1].level), "孙权近卫")
+			and guards[1].soldiers in [1000, 1100, 1200, 1300], "孙权近卫")
 
 
 func check_garrisons() -> void:
@@ -559,7 +684,27 @@ func check_garrisons() -> void:
 	check(GameBattle.GARRISON_LEVELS.size() == database.data.battles.size(), "关卡等级覆盖")
 	for record in database.data.battles:
 		var level: int = GameBattle.GARRISON_LEVELS[record.id]
+		var seed_before := state.random_seed
 		var enemies := GameBattle.build_garrison(self, record)
+		var replay := GameState.new_game(true)
+		replay.level = 50
+		replay.random_seed = seed_before
+		var other := GameBattle.build_garrison({"database": database, "state": replay}, record)
+		var region: int = 7 if record.id == 76 else 1
+		for id in record.general_ids:
+			if id > 4 and database.character(id).chapter in range(1, 9):
+				region = database.character(id).chapter
+				break
+		check(enemies.size() == other.size(), "历练不改变守军人数 %02X" % record.id)
+		for i in enemies.size():
+			var unit = enemies[i]
+			check(unit.soldiers == unit.max_soldiers and unit.soldiers == other[i].soldiers,
+					"满级不改变守军兵力 %02X" % record.id)
+			if unit.id <= 4:
+				check(unit.soldiers in EncounterRules.TROOP_COUNTS[region], "杂兵兵力 %02X" % record.id)
+			else:
+				var original := SoldierCount.enemy(database.character(unit.id).enemy_soldier_code)
+				check(unit.soldiers == original, "一代守将兵力 %02X %s" % [record.id, unit.name])
 		var allies := []
 		for id in [0xA9, 0xAA, 0x41, 0xB0, 0xD7]:
 			allies.append(BattleLoadout.from_character(database, id, level))

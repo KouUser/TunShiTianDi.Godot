@@ -38,6 +38,15 @@ static func data():
 			slot.x = chest.x
 			slot.y = TimeRiftMap.encoded(Vector2i(chest.x, chest.y)).y
 			slot.item_id = chest.z
+		for place: int in CaoCaoTomb.CHESTS:
+			var boxes: Array = CaoCaoTomb.CHESTS[place]
+			for i in boxes.size():
+				var chest: Vector3i = boxes[i]
+				var point := CaoCaoTomb.cell(Vector2i(chest.x, chest.y))
+				var slot = data.places[place].slots[i]
+				slot.x = point.x
+				slot.y = point.y
+				slot.item_id = chest.z
 		_cached = data
 	return _cached
 
@@ -112,7 +121,7 @@ static func find_hidden_at_in(data, global_x: int, global_y: int):
 
 
 static func classify_payload(item_id: int, hidden: bool = false) -> int:
-	if hidden and OfficerLootScript.is_extended(item_id):
+	if OfficerLootScript.is_extended(item_id):
 		return SearchPayloadKind.EQUIPMENT
 	if item_id < 0 or item_id > 255:
 		return SearchPayloadKind.UNSUPPORTED

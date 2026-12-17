@@ -66,6 +66,8 @@ func _initialize():
 	check_party_strategy()
 	check_field_revival()
 	check_costs_and_power()
+	check_stone_and_assassination()
+	check_smoke_and_dispel()
 	check_damage_formations()
 	check_reflected_volley()
 	check_bind_protection()
@@ -178,7 +180,7 @@ func check_costs_and_power():
 	check(guan.soldiers == mini(4000, guan.max_soldiers / 10) and b.allied_sp == 180, "按佩戴虎符后的上限招魂")
 	var old: int = guan.soldiers
 	cast(b, 0, 14, 2)
-	check(guan.soldiers - old == 9960 and b.allied_sp == 172, "金仙单体实际治疗")
+	check(guan.soldiers - old == 21_498 and b.allied_sp == 172, "金仙单体实际治疗")
 	check(T.revival_soldiers(300) == 300 and T.revival_soldiers(1700) == 400 and T.revival_soldiers(50000) == 4000, "招魂边界")
 	zhang.soldiers = 0
 	b.recover_accessories(BattleTypes.BattleRoundResult.new())
@@ -195,6 +197,76 @@ func check_costs_and_power():
 	b.is_fixed_battle = false
 	cast(b, 0, T.ESCAPE, 0, 2)
 	check(b.outcome == BattleTypes.BattleOutcome.ESCAPED, "普通战血路必退")
+
+
+func check_stone_and_assassination() -> void:
+	var pang = equipped(157, L.MENGDE_BOOK)
+	var b := fight([pang], [guard(0x88), guard(0x71), guard(0x0D)])
+	b.allied_strategist_id = pang.id
+	b.allied_tactic_ids = T.player_tactics(pang.id, 35)
+	b.battle_terrain = BattleBackdrop.BackdropTerrain.CITY
+	var stone = db.tactic(0x4E)
+	check(stone.power == 1120 and stone.sp_cost == 8 and b.allied_tactic_ids.has(0x4E), "35 级投石计威力与耗点")
+	check(b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power) == 1456, "投石计攻城加成")
+	b.allied_tactic_ids = T.player_tactics(pang.id, 47)
+	check(db.tactic(0x1A).sp_cost == 12 and b.allied_tactic_ids.has(0x1A), "47 级暗杀计耗 12 点")
+	var immune = cast(b, 0, 0x1A, 1)
+	check(immune.events[0].failed and b.allied_sp == 208, "曹丕天生免疫，选人时拦截")
+	var blocked = cast(b, 0, 0x1A, 0)
+	check(blocked.events[0].failed and b.enemies[0].is_alive and b.allied_sp == 196, "司马懿天书挡暗杀仍扣 12 点")
+	b.allied_sp = 12
+	b.random_state = 2
+	cast(b, 0, 0x1A, 2)
+	check(not b.enemies[2].is_alive and b.allied_sp == 0, "恰好 12 点可对普通目标施展暗杀")
+
+
+func check_smoke_and_dispel() -> void:
+	const F := FormationRules.FormationId
+	var z = equipped(213, L.TAIPING_ART)
+	var zhang = equipped(170, L.BROCADE_BRACER)
+	var b := fight([z, zhang], [guard(0x88), guard(0x71), guard(0x0D), guard(0x65), guard(0xCB)])
+	b.set_formation(1, F.BAGUA, 0)
+	b.random_state = 15
+	cast(b, 0, T.SMOKE, -1, 1)
+	check(b.effects[0].smoke_shield and b.allied_sp == 200 and b.random_state == 15, "张飞对八卦阵开烟盾必成，不掷命中")
+	check(b.tactic_probability(0, zhang, b.enemies[0], db.tactic(T.SMOKE)) == 1.0, "烟盾选招估值必成")
+	check(BattleRules.physical_miss_odds(true, F.SCATTER) == Vector2i(53, 160)
+			and BattleRules.physical_miss_odds(true, F.SILENCE) == Vector2i(53, 160)
+			and BattleRules.physical_miss_odds(false, F.SILENCE) == Vector2i(72, 256), "烟盾加 30 个百分点，与静寂取高")
+	var plan := BattleEnemyAi.EnemyRoundPlan.new(b)
+	var protected: float = BattleEnemyAi.estimate_enemy_attack(b, 0, 1, plan, false)[1]
+	b.effects[0].smoke_shield = false
+	var ordinary: float = BattleEnemyAi.estimate_enemy_attack(b, 0, 1, plan, false)[1]
+	check(ordinary > 0 and is_equal_approx(protected / ordinary, 0.66875 / 0.96875), "敌将估伤同步烟盾效果")
+	for side in 2:
+		var own = b.effects[side]
+		var other = b.effects[side ^ 1]
+		var partner = b.units(side)[1]
+		own.guard = true
+		own.tactic_immunity = 1
+		own.bound_officers = [1]
+		own.reduced_tactic_damage = true
+		partner.confusion_turns = 1
+		other.smoke_shield = true
+		other.double_strike = [0]
+		other.feigned_retreat = true
+		b.random_state = 15
+		var spent := b.allied_sp
+		var partial = cast(b, side, T.DISPEL, -1)
+		check(not partial.events[0].failed and own.tactic_immunity == 0 and own.bound_officers.is_empty()
+				and not own.reduced_tactic_damage and partner.confusion_turns == 0, "敌我解策必解本方异常")
+		check(own.guard and other.smoke_shield and other.double_strike == [0] and other.feigned_retreat,
+				"驱散失败不移除双方增益和对方异常")
+		check(b.allied_sp == spent - (8 if side == 0 else 0), "解策只扣一次费用")
+		b.random_state = 15
+		check(cast(b, side, T.DISPEL, -1).events[0].failed and other.smoke_shield, "只有敌方增益且驱散失败时报告未命中")
+		b.random_state = 1
+		cast(b, side, T.DISPEL, -1)
+		check(not other.has_buffs() and own.guard and other.feigned_retreat, "成功驱散只清对方增益")
+		own.tactic_immunity = 1
+		b.random_state = 15
+		cast(b, side, T.DISPEL, -1)
+		check(own.tactic_immunity == 0 and b.random_state == 15, "仅解己方封策无需命中判定")
 
 
 func check_damage_formations() -> void:
@@ -399,7 +471,7 @@ func check_enemy_endurance():
 	cast(b, 0, 5, 0)
 	check(b.last_tactic_id == 0, "我方点数不足时禁止再施计")
 
-	# 用首章初始化，覆盖旧章节点数上限，确认心乱计只影响选中的敌将。
+	# 用首章初始化，检查个人谋略不受章数限制，已移除的指令无法扣减任一方的谋略。
 	var victim = guard(0x88)
 	var other = guard(0x97)
 	b = fight([ally], [victim, other])
@@ -408,17 +480,14 @@ func check_enemy_endurance():
 	var full := b.enemy_points(0)
 	var untouched := b.enemy_points(1)
 	check(full == T.enemy_strategy_points(victim.id, victim.level, victim.intelligence) and full > 6, "取消按章截断敌将谋略点")
+	check(db.tactic(0x6C) == null and not victim.tactic_ids.has(0x6C), "移除心乱计及敌方选招")
 	b.allied_tactic_ids = [0x6C]
-	b.random_state = 17
-	cast(b, 0, 0x6C, 0)
-	check(b.enemy_points(0) == full - 20 and b.enemy_points(1) == untouched and b.allied_sp == 208 - db.tactic(0x6C).sp_cost, "心乱计只削减目标谋略点")
-	for i in 10:
-		b.random_state = 17
-		cast(b, 0, 0x6C, 0)
-	victim.tactic_ids = [5]
-	b.last_tactic_id = 0
-	cast(b, 1, 5, 0)
-	check(b.last_tactic_id == 0 and b.enemy_points(0) == 0 and b.enemy_sp == untouched, "谋略被耗尽后不能借同伴的点数施计")
+	victim.tactic_ids = [0x6C]
+	for side in [0, 1]:
+		var rejected = cast(b, side, 0x6C, 0)
+		check(rejected.events[0].failed and b.allied_sp == 208 and b.enemy_points(0) == full
+				and b.enemy_points(1) == untouched and b.enemy_sp == full + untouched, "失效指令不扣点 %d" % side)
+	check(b.plan_enemy_round()[0].kind != K.TACTIC, "敌军跳过失效的计策编号")
 	other.tactic_ids = [5]
 	cast(b, 1, 5, 0, 1)
 	check(b.last_tactic_id == 5 and b.enemy_points(1) == untouched, "同伴仍可正常出招")
@@ -437,7 +506,7 @@ func check_planning():
 	check(BattleEnemyAi.score_opponent_tactic(b, 0, 3, db.tactic(0x1A), plan) == 0, "暗杀避开待复归的青囊书")
 	var amount := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
 	var plain := T.elemental_damage(db.tactic(5), b.enemies[0].intelligence, 7, 1, false)
-	check(amount == roundi(plain * 0.90), "AI 按玉圭实际减伤预估")
+	check(amount == roundi(roundi(plain * 0.90) * jade.troop_scale), "AI 按玉圭实际减伤预估")
 	var regen = b.enemies[2]
 	regen.soldiers -= 1
 	check(BattleEnemyAi.healing_value(b, plan, regen, regen.soldiers, 5000) == 0, "太平清领道足以回满时不补兵")
@@ -457,8 +526,8 @@ func check_planning():
 	actions = b.plan_enemy_round()
 	check(actions.any(func(cmd): return cmd.kind == K.TACTIC and cmd.data_id == T.REVIVAL and cmd.target_index == 4), "分工救起阵亡队友")
 	check(actions.any(func(cmd): return cmd.kind == K.TACTIC and cmd.data_id == 14 and cmd.target_index == 1), "分工治疗濒危智将")
-	b.enemies[0].tactic_ids = [0x16, 0x17, 5, 0x6C]
-	b.enemies[1].tactic_ids = [0x16, 0x17, 5, 0x6C]
+	b.enemies[0].tactic_ids = [0x16, 0x17, 5]
+	b.enemies[1].tactic_ids = [0x16, 0x17, 5]
 	b.effects[0].tactic_reflections.append(1)
 	actions = b.plan_enemy_round()
 	check(actions.filter(func(cmd): return cmd.kind == K.TACTIC and BattleEnemyAi.is_control(cmd.data_id)).size() <= 1, "同队避免重复控制")

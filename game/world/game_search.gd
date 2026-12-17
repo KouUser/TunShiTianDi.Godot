@@ -98,7 +98,7 @@ static func has_search_tile(app, x: int, y: int, include_hidden: bool) -> bool:
 	var chest = ChestMapRules.find_at(app.state.place, x, y)
 	if chest != null:
 		return not app.state.flag(ChestMapRules.flag_key(app.state.place, chest.slot))
-	if not include_hidden or TimeRiftMap.contains(app.state.place):
+	if not include_hidden or TimeRiftMap.contains(app.state.place) or CaoCaoTomb.contains(app.state.place):
 		return false
 	if can_find_dunjia(app.state, x, y) or can_find_faqiu_seal(app.state, x, y) \
 			or GuanYuHealing.can_find_bag(app.state, x, y):
@@ -267,7 +267,7 @@ static func find_search_target(app) -> void:
 		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.TREASURE_OPENED))
 		search_say(app, 0x004, func() -> void: search_delay(app, func() -> void: commit_search_payload(app)))
 		return
-	if TimeRiftMap.contains(transaction.place):
+	if TimeRiftMap.contains(transaction.place) or CaoCaoTomb.contains(transaction.place):
 		search_final(app, 0x003)
 		return
 	if can_find_dunjia(app.state, transaction.x, transaction.y):
