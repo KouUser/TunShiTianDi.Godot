@@ -465,8 +465,8 @@ func validate() -> bool:
 		if not ids.has(id):
 			push_error("Formation references an absent member.")
 			return false
-	validate_roster_storage()
-	validate_search_storage()
+	if not validate_roster_storage() or not validate_search_storage():
+		return false
 	normalize_map_formation()
 	return true
 
@@ -1075,34 +1075,35 @@ func dismiss_reserve(index: int) -> Array:
 	return [true, refusal_dialogue]
 
 
-func validate_roster_storage() -> void:
+func validate_roster_storage() -> bool:
 	if party.size() > 7 or reserve == null or reserve.size() > RosterRulesScript.RESERVE_CAPACITY or vacant_slots == null:
 		push_error("Invalid roster capacity.")
-		return
+		return false
 	var slots := {}
 	var all_ids := {}
 	for member in party:
 		if member.physical_slot < 0 or member.physical_slot >= 7 or slots.has(member.physical_slot) or all_ids.has(member.id):
 			push_error("Invalid physical party slot.")
-			return
+			return false
 		slots[member.physical_slot] = true
 		all_ids[member.id] = true
 	for slot in vacant_slots:
 		if slot.physical_slot < 0 or slot.physical_slot >= 7 or slots.has(slot.physical_slot) or not slot.valid_inventory():
 			push_error("Invalid vacant-slot inventory.")
-			return
+			return false
 		slots[slot.physical_slot] = true
 	if slots.size() != 7:
 		push_error("A physical slot is missing.")
-		return
+		return false
 	for id in reserve:
 		if id <= 0 or id >= 0xD9 or all_ids.has(id):
 			push_error("Invalid reserve identity.")
-			return
+			return false
 		all_ids[id] = true
 	if formation.size() != party.size() or _distinct_count(formation) != formation.size():
 		push_error("Formation must contain each deployed member exactly once.")
-		return
+		return false
+	return true
 
 
 static func _distinct_count(values: Array) -> int:
@@ -1114,28 +1115,27 @@ static func _distinct_count(values: Array) -> int:
 
 # Original inventory6100..6137 is seven eight-byte officer slots.
 # Codes10..16 search the remaining fixed byte slots6138..61FF.
-func validate_search_storage() -> void:
+func validate_search_storage() -> bool:
 	if shared_item_slots == null:
 		shared_item_slots = []
 		shared_item_slots.resize(0xC8)
 		shared_item_slots.fill(0)
 	if shared_item_slots.size() != 0xC8:
 		push_error("Expected200 shared inventory bytes6138..61FF.")
-		return
+		return false
 	for item in shared_item_slots:
 		if item != 0 and (item < 0x10 or item >= 0x17):
 			push_error("Invalid item in shared inventory storage.")
-			return
+			return false
+	return true
 
 
 func shared_has_item(id: int) -> bool:
-	validate_search_storage()
-	return shared_item_slots.find(id) >= 0 and id != 0
+	return validate_search_storage() and id != 0 and shared_item_slots.has(id)
 
 
 func shared_remove_item(id: int) -> bool:
-	validate_search_storage()
-	if id == 0:
+	if id == 0 or not validate_search_storage():
 		return false
 	var slot: int = shared_item_slots.find(id)
 	if slot < 0:
@@ -1145,9 +1145,8 @@ func shared_remove_item(id: int) -> bool:
 
 
 func try_give_shared_item(id: int) -> bool:
-	if id < 0x10 or id >= 0x17:
+	if id < 0x10 or id >= 0x17 or not validate_search_storage():
 		return false
-	validate_search_storage()
 	var slot: int = shared_item_slots.find(0)
 	if slot >= 0:
 		shared_item_slots[slot] = id
@@ -1170,9 +1169,8 @@ func try_give_search_character_item(id: int) -> bool:
 
 ## database: RomDatabase，可为 null（鸭子类型）。
 func migrate_legacy_search_progress(database) -> void:
-	if legacy_search_migrated:
+	if legacy_search_migrated or not validate_search_storage():
 		return
-	validate_search_storage()
 	if opened_treasures != null and database != null:
 		for key in opened_treasures:
 			var kind: int = int(key / 256)

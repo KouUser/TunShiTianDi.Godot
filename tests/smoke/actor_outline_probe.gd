@@ -240,7 +240,7 @@ func _battle_pixels(bare: Image, outlined: Image) -> int:
 				for row in range(maxi(y - 1, 0), mini(y + 2, bare.get_height())):
 					for col in range(maxi(x - 1, 0), mini(x + 2, bare.get_width())):
 						if bare.get_pixel(col, row).a8 != 0:
-							color = Color.BLACK
+							color = ActorOutline.INK
 			if outlined.get_pixel(x, y) != color:
 				errors += 1
 	return errors + visible.count(0)
@@ -256,5 +256,5 @@ func _expected(sheet: Image, p: Vector2i) -> Color:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			if _inside(sheet, p + Vector2i(x, y)):
-				return Color.BLACK
+				return ActorOutline.INK
 	return Color.TRANSPARENT

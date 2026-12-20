@@ -291,6 +291,7 @@ func _initialize() -> void:
 	_ok(_cursors(s4).size() == 2, "rosterSelection=0 → 命令列+花名册双光标 got=%d" % _cursors(s4).size())
 	_assert_in_bounds(s4, "roster 9 项帧")
 
+	# ═══ 4) Present 系直调（桩→真身语义升级面）═══
 	# 4a) PresentFieldPartyPicker（teamPage=1 消费点 game_menus L467 同参形）
 	app.menu = _menu(_entries(["刘备", "关羽", "张飞"]))
 	OverviewMod.present_field_party_picker(app, FC.GENERALS, 1)
@@ -352,14 +353,23 @@ func _initialize() -> void:
 	OverviewMod.present_field_skills(app, [], "暂无可用阵法")
 	_ok(_texts(_present_frame(app)).has("暂无可用阵法"), "Skills 阵法空表文案（RTB2 消费点）")
 
-	# 4d) PresentFieldList：默认态 / orderedNames 双栏 / Save 分页
-	app.menu = _menu(_entries(["队列", "军师"]))
-	OverviewMod.present_field_list(app, FC.TEAM, 0, ["甲", "乙", "丙"])
+	# 4d) 双栏队列按槽位显示兵力，撤销后回到待选栏，菜单项仍只含姓名。
+	var order := FieldOrderState.new([0, 1, 2])
+	order.move(1)
+	order.confirm()
+	app.menu = _menu(_entries(MenusMod.field_slot_names(app, order.remaining)))
+	OverviewMod.present_field_list(app, FC.TEAM, 0, order)
 	var s8 := _present_frame(app)
 	var t8: Array = _texts(s8)
-	_ok(t8.has("甲") and t8.has("乙") and t8.has("丙") and t8.has("队列"),
-		"List(orderedNames)：右栏甲乙丙 + 左栏条目同画")
-	_assert_in_bounds(s8, "List orderedNames 帧")
+	_ok(t8.has("待选") and t8.has("已排") and t8.count("兵力") == 2 and t8.has("队列"),
+		"队列左右栏均列出兵力")
+	for physical in [0, 1, 2]:
+		var officer = app.state.member_at_physical_slot(physical)
+		_ok(t8.has(MenusMod.menu_member_name(app, officer)) and t8.has("%d/%d" % [officer.soldiers, officer.maximum_soldiers]),
+			"队列显示武将和当前兵力、兵力上限 %d" % physical)
+	_assert_in_bounds(s8, "队列双栏")
+	order.back()
+	_ok(_texts(_present_frame(app)).has("关羽") and order.remaining == [0, 1, 2], "撤销后恢复待选名单")
 	var save_entries: Array = []
 	for slot in 12:
 		save_entries.append(MenuEntry.new("存档%d" % (slot + 1), Callable()))

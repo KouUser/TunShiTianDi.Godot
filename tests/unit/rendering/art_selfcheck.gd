@@ -159,6 +159,22 @@ func _initialize() -> void:
 	var character_catalog = CharacterCatalog.load_data()
 	_check(character_catalog != null and character_catalog.entries.size() == 240,
 		"CharacterCatalog：json 孪生已产出 → Load 非 null、entries=240")
+	var saved_settings = GameplaySettings.settings
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	var cao = art.character_portrait(0x70)
+	var cao_large = art.characters.full_size_portrait(0x70)
+	_check(cao.source_texture.resource_path.ends_with("/portrait_second_3f59012287f1.png")
+			and cao_large.source_texture.resource_path.ends_with("/portrait_second_3f59012287f1_native.png"),
+			"曹操使用二代大小头像")
+	var guan_xing = art.character_portrait(0xAC)
+	for style in [GameplaySettings.PortraitStyle.FIRST, GameplaySettings.PortraitStyle.SECOND,
+			GameplaySettings.PortraitStyle.FIRST, GameplaySettings.PortraitStyle.DEFAULT]:
+		GameplaySettings.settings.portrait_style = style
+		_check(art.character_portrait(0x70) == cao and art.characters.full_size_portrait(0x70) == cao_large,
+				"切换头像风格后曹操仍使用二代图 %d" % style)
+		_check((art.character_portrait(0xAC) != guan_xing) == (style == GameplaySettings.PortraitStyle.FIRST),
+				"关兴仍跟随头像风格切换 %d" % style)
+	GameplaySettings.settings = saved_settings
 	var sage = character_catalog.entries[0x3A]
 	_check(sage.name == "水镜先生" and db.character(0x3A).name == sage.name
 			and db.character(0x3B).name == "陈登", "水镜与入队陈登没有混用姓名")

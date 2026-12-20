@@ -435,15 +435,35 @@ func _initialize() -> void:
 	_ok(FP.command_anchor(0, fid.LINE, 4) == Vector2i(112, 113) and FP.command_anchor(1, fid.LINE, 4) == Vector2i(128, 113), "L4 指挥位 ±16")
 	_ok(FP.slot_transition_ticks(fid.SCATTER, fid.ARROW, 0) == 8 and FP.slot_transition_ticks(fid.SCATTER, fid.ARROW, 0, true) == 16, "L5 SlotTransitionTicks")
 	_ok(FP.transition_ticks(fid.SCATTER, fid.ARROW, 31) == 8, "L6 TransitionTicks 掩码最大")
-	_ok(FP.transition_ticks(fid.SCATTER, fid.SILENCE, 31) == FP.SILENCE_TICKS and
-			FP.transition_ticks(fid.SILENCE, fid.SCATTER, 31) == FP.SILENCE_TICKS, "静寂阵原地隐现")
+	_ok(FP.transition_ticks(fid.SCATTER, fid.SILENCE, 31) == 209 and
+			FP.transition_ticks(fid.SILENCE, fid.SCATTER, 31) == 190 and
+			FP.transition_ticks(fid.SCATTER, fid.SILENCE, 31, 0) == 217 and
+			FP.transition_ticks(fid.SILENCE, fid.LINE, 31) == 198, "静寂阵显隐和走位分段播放")
 	var silent_view := BattleViewState.new()
 	silent_view.allied_formation = fid.SILENCE
-	_ok(FP.silence_alpha(silent_view, 0, 0, false) == FP.HIDDEN_ALPHA and
-			FP.silence_alpha(silent_view, 0, 0, true) == 1.0, "静寂阵行动时显形")
+	_ok(FP.army_hidden(silent_view, 0) and not FP.army_hidden(silent_view, 1), "静寂阵只隐去布阵一方")
 	silent_view.enemy_formation = fid.SILENCE
-	_ok(FP.silence_alpha(silent_view, 0, 0, false) == 1.0 and
-			FP.silence_alpha(silent_view, 1, 0, false) == 1.0, "双方同时布静寂时显形")
+	_ok(FP.army_hidden(silent_view, 0) and FP.army_hidden(silent_view, 1), "双方的静寂演出互相独立")
+	silent_view.phase = BattlePhase.ACTION
+	silent_view.action = BattleTypes.BattleEvent.new()
+	silent_view.action.has_formation_change = true
+	silent_view.formation_move_frames = 217
+	for pair in [[0, false], [7, false], [8, true], [27, true], [28, false], [46, false],
+			[47, true], [214, false], [215, true], [217, true]]:
+		silent_view.formation_move_frame = pair[0]
+		_ok(FP.army_hidden(silent_view, 0) == pair[1] and FP.army_hidden(silent_view, 1),
+				"静寂阵布阵 %d 帧" % pair[0])
+	silent_view.formation_from = fid.SILENCE
+	silent_view.enemy_formation = fid.SCATTER
+	silent_view.action.formation_side = 1
+	silent_view.formation_move_frames = 190
+	for pair in [[0, false], [1, true], [2, true], [3, false], [5, false], [6, true],
+			[170, true], [171, false], [190, false]]:
+		silent_view.formation_move_frame = pair[0]
+		_ok(FP.army_hidden(silent_view, 1) == pair[1] and FP.army_hidden(silent_view, 0),
+				"静寂阵解阵 %d 帧" % pair[0])
+	silent_view.outcome_animation = BattleOutcomeRules.BattleOutcomeAnimation.VICTORY
+	_ok(not FP.army_hidden(silent_view, 0), "胜利结算恢复显示")
 	_ok(FP.total_attack_slot_ticks(fid.ARROW, 0) == 20 and FP.total_attack_ticks(fid.ARROW, 31) == 20, "L7 总攻节拍")
 	_ok(FP.move_x(80, 64, 3) == 74 and FP.move_x(80, 64, 99) == 64 and FP.move_x(64, 64, 5) == 64, "L8 MoveX 钳制")
 	_ok(FP.total_attack_x(0, fid.ARROW, 0, true, 20) == 104 and FP.total_attack_x(0, fid.ARROW, 0, false, 0) == 104, "L9 TotalAttackX 进/退")

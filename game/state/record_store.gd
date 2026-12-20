@@ -25,6 +25,11 @@ class Marker extends RefCounted:
 			"recordId": record_id, "createdUtc": created_utc}
 
 	static func from_dict(d: Dictionary) -> Marker:
+		if not JsonFields.is_integer(d.get("schemaVersion")) or not JsonFields.is_integer(d.get("slot")) \
+				or not d.get("establishedUnstarted") is bool or not d.get("format") is String \
+				or not d.get("logicRomSha256") is String or not d.get("recordId") is String \
+				or not d.get("createdUtc", "") is String:
+			return null
 		var v := Marker.new()
 		v.schema_version = int(d.get("schemaVersion", 0))
 		v.format = String(d.get("format", ""))
@@ -47,6 +52,11 @@ class Snapshot extends RefCounted:
 			"writeUtcTicks": write_utc_ticks, "sha256": sha256}
 
 	static func from_dict(d: Dictionary) -> Snapshot:
+		# 缺少 existed 不能按 false 处理，否则回滚会把现有存档移走。
+		if not d.get("fileName") is String or not d.get("existed") is bool \
+				or not JsonFields.is_integer(d.get("writeUtcTicks", 0)) \
+				or (d.get("sha256") != null and not d["sha256"] is String):
+			return null
 		var v := Snapshot.new()
 		v.file_name = String(d.get("fileName", ""))
 		v.existed = bool(d.get("existed", false))
@@ -57,6 +67,7 @@ class Snapshot extends RefCounted:
 
 
 class Journal extends RefCounted:
+	var source_text: String = ""
 	var schema_version: int = 0
 	var id: String = ""
 	var operation: String = ""
@@ -79,6 +90,10 @@ class Journal extends RefCounted:
 			"slots": slots if slots != null else [], "snapshots": entries}
 
 	static func from_dict(d: Dictionary) -> Journal:
+		if not JsonFields.is_integer(d.get("schemaVersion")) or not d.get("id") is String \
+				or not d.get("status") is String or not d.get("operation", "") is String \
+				or not d.get("createdUtc", "") is String or (d.get("error") != null and not d["error"] is String):
+			return null
 		var v := Journal.new()
 		v.schema_version = int(d.get("schemaVersion", 0))
 		v.id = String(d.get("id", ""))
@@ -91,6 +106,8 @@ class Journal extends RefCounted:
 		if raw_slots is Array:
 			var numbers: Array = []
 			for e in raw_slots:
+				if not JsonFields.is_integer(e):
+					return null
 				numbers.append(int(e))
 			v.slots = numbers
 		var raw_shots: Variant = d.get("snapshots", null)
@@ -140,6 +157,9 @@ class RecoveryScan extends RefCounted:
 
 var _legacy: SaveStore
 var _directory: String = ""
+# 已校验的结案日志只复用解析结果。每次仍读原文，能发现同一秒内的改动。
+const CLOSED_CACHE_LIMIT := 256
+var _closed_journals: Dictionary[String, Journal] = {}
 
 
 var directory_path: String:
@@ -292,10 +312,10 @@ func _scan_journals() -> RecoveryScan:
 	for folder in DirAccess.get_directories_at(home):
 		var directory := home.path_join(folder)
 		var path := directory.path_join("journal.json")
-		if not FileAccess.file_exists(path):
-			continue # 准备阶段尚未修改正式存档。
 		var read := _read_journal(path)
 		if not read[0]:
+			if not FileAccess.file_exists(path):
+				continue # 准备阶段尚未生成日志，也没有修改正式存档。
 			scan.error = str(read[2])
 			push_warning("Record recovery journal read failed: " + scan.error)
 			break
@@ -530,11 +550,17 @@ func _read_journal(path: String) -> Array:
 	var read := SaveFiles.read_text(path)
 	if not read[0]:
 		return [false, null, str(read[2])]
-	var parsed: Variant = JSON.parse_string(str(read[1]))
+	var text: String = read[1]
+	var cached := _closed_journals.get(path) as Journal
+	if cached != null:
+		if cached.source_text == text:
+			return [true, cached, ""]
+		_closed_journals.erase(path)
+	var parsed: Variant = JSON.parse_string(text)
 	if not (parsed is Dictionary):
 		return [false, null, "Invalid record transaction journal."]
 	var journal = Journal.from_dict(parsed)
-	if journal.schema_version != 1 or journal.slots == null or journal.snapshots == null \
+	if journal == null or journal.schema_version != 1 or journal.slots == null or journal.snapshots == null \
 			or journal.id.is_empty() or path.get_base_dir().get_file() != journal.id:
 		return [false, null, "Invalid record transaction journal."]
 	if not _is_guid_n(journal.id) or journal.slots.size() == 0 or journal.slots.size() > 3 \
@@ -557,10 +583,14 @@ func _read_journal(path: String) -> Array:
 	for snapshot in journal.snapshots:
 		if snapshot == null or not allowed.has(snapshot.file_name) \
 				or snapshot.file_name != snapshot.file_name.get_file() or seen.has(snapshot.file_name) \
-				or (snapshot.existed and (snapshot.sha256.length() != 64
+				or (not snapshot.existed and not snapshot.sha256.is_empty()) \
+				or (snapshot.existed and (snapshot.sha256.length() != 64 or not snapshot.sha256.is_valid_hex_number(false)
 					or snapshot.write_utc_ticks < 0 or snapshot.write_utc_ticks > MAX_DOT_NET_TICKS)):
 			return [false, null, "Transaction paths or snapshots are invalid."]
 		seen[snapshot.file_name] = true
+	if journal.is_closed() and _closed_journals.size() < CLOSED_CACHE_LIMIT and text.length() <= 8192:
+		journal.source_text = text
+		_closed_journals[path] = journal
 	return [true, journal, ""]
 
 
@@ -570,16 +600,19 @@ func _rollback(tx: Transaction) -> Array:
 	if not read[0]:
 		return [false, str(read[2])]
 	tx.journal = read[1]
+	# 先核对全部快照再更改任何一个文件，避免最后一份备份损坏时只恢复半套。
 	for snapshot in tx.journal.snapshots:
 		var path := _directory.path_join(snapshot.file_name)
 		if DirAccess.dir_exists_absolute(path):
 			return [false, "Record path is a directory during recovery: " + snapshot.file_name]
+		var original := tx.folder.path_join("before").path_join(snapshot.file_name)
+		if FileAccess.file_exists(original) != snapshot.existed \
+				or (snapshot.existed and FileAccess.get_sha256(original) != snapshot.sha256):
+			return [false, "Recovery snapshot differs: " + snapshot.file_name]
+	for snapshot in tx.journal.snapshots:
+		var path := _directory.path_join(snapshot.file_name)
 		if snapshot.existed:
 			var original := tx.folder.path_join("before").path_join(snapshot.file_name)
-			if not FileAccess.file_exists(original):
-				return [false, "Recovery snapshot differs: " + snapshot.file_name]
-			if FileAccess.get_sha256(original) != snapshot.sha256:
-				return [false, "Recovery snapshot differs: " + snapshot.file_name]
 			if FileAccess.file_exists(path) and FileAccess.get_sha256(path) == snapshot.sha256:
 				continue
 			if FileAccess.file_exists(path) and not _archive(path, tx, "rolled-back-output"):

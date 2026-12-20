@@ -264,6 +264,12 @@ static func kind(scene: int, id: int) -> int:
 static func page_roles(scene: int, ids: PackedByteArray, width: int, place := -1) -> PackedByteArray:
 	var roles := PackedByteArray()
 	roles.resize(ids.size())
+	if place == TimeRiftMap.ROOMS:
+		# 这些房间的地板和陈设都用 03 表示。只为 16 号墙写入前景，不抬高地面。
+		for i in ids.size():
+			if ids[i] == 0x16:
+				roles[i] = Kind.INDOOR
+		return roles
 	var shop := scene == Scene.ROOM and (ids.has(0x22) or ids.has(0x50) or ids.has(0x51) or ids.has(0x52) or ids.has(0x53))
 	var room := Interiors.room_bounds(ids, width) if scene == Scene.ROOM and not shop else Rect2i()
 	for i in ids.size():

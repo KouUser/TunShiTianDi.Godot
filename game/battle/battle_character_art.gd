@@ -5,6 +5,7 @@ extends RefCounted
 const RESOURCE_FOLDER := "res://assets/resources/SanguowaiArt/"
 const SOURCE_SHA256 := "8c2d24803049a9a834a81050137cab17734eec6943e3a3a3ab41946796768c94"
 const CHARACTER_COUNT := 240
+const CAO_CAO := 0x70
 const ZUO_CI_PORTRAIT := "Portraits/portrait_second_57b4e15b062f"
 # 默认目录中这五位选用一代。单选二代时恢复原来的二代配色。
 const SECOND_PORTRAITS := {
@@ -198,6 +199,9 @@ func get_battle_colors(id: int) -> Variant:  # Array[Color] 或 null
 func _alternate_portrait(id: int, large: bool) -> PixelImage:
 	match GameplaySettings.portrait_style():
 		GameplaySettings.PortraitStyle.FIRST:
+			# 一代图集中的曹操误用了关兴的脸，大小头像都沿用目录中的二代图。
+			if id == CAO_CAO:
+				return null
 			if not _first_portraits.has(id):
 				if _first_atlas == null:
 					_first_atlas = preload("res://assets/resources/SanguowaiArt/Portraits/fc1_atlas.png").get_image()

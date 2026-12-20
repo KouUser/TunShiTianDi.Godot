@@ -87,8 +87,7 @@ func _add_page(file: String, place: int, ids: PackedByteArray, page_index: int) 
 	var pattern := TileMapPattern.new()
 	pattern.resource_name = path.get_file()
 	var size := image.get_size() / SIZE
-	# 二代室内陈设已在原图内，城镇继续共用民居与宫殿的逐像素轮廓。
-	var roles := PackedByteArray() if place == TimeRiftMap.ROOMS else Cutouts.page_roles(scene, ids, size.x, place)
+	var roles := Cutouts.page_roles(scene, ids, size.x, place)
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)

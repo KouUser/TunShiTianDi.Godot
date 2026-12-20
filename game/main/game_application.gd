@@ -105,7 +105,59 @@ func _has_command_line_arg(argument: String) -> bool:
 	return argument in OS.get_cmdline_user_args() or argument in OS.get_cmdline_args()
 
 
+## 在启动层下分帧提交真实视口，复用地点图页、建筑高度、镜头和着色器。
+## 使用独立状态和临时演员，不读写存档或玩家的剧情标志。
+const WARMUP_CELLS := [
+	Vector3i(311, 121, 0), Vector3i(28, 130, 126), Vector3i(66, 54, 4),
+	Vector3i(380, 377, PlaceMap.LOU_SANG_PLACE), Vector3i(454, 18, 5),
+]
+
+
+func warmup_count() -> int:
+	return WARMUP_CELLS.size() + 1
+
+
+func warm_scene(stage: int) -> void:
+	if world_scene.hd_field == null:
+		return
+	var width := GameTransitions.window_canvas_width()
+	if stage == WARMUP_CELLS.size():
+		var kind := BattleBackdrop.BackdropTerrain.PLAINS
+		var panorama := BattleBackdrop._panorama_texture(kind)
+		if panorama != null:
+			battle_scene.show_panorama(kind, panorama, width, Vector2i.ZERO, 0)
+			battle_scene.battlefield.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
+	var cell: Vector3i = WARMUP_CELLS[stage]
+	var preview := GameState.new_game(true)
+	preview.x = cell.x
+	preview.y = cell.y
+	preview.place = cell.z
+	var x := cell.x * 16
+	var y := ViewportRules.tile_y_to_pixel_y(cell.y)
+	var poses := []
+	if cell.z == PlaceMap.LOU_SANG_PLACE:
+		var trail := PartyTrail.new()
+		trail.reset(preview, true)
+		var actors := WorldActors.new(database, trail)
+		actors.enter_scene(preview, CampaignRuntime.new(database))
+		var view := WorldView.new(database, navigation, art, actors, trail)
+		view.collect_actors(width, preview, x, y, 1.0, poses, world_scene.scale.x)
+	world_scene.render(preview, x, y, 0.0, 1.0, false, width, false, poses)
+	world_scene.freeze_frame()
+
+
+func finish_warmup() -> void:
+	world_scene.set_native_active(false)
+	battle_scene.set_native_active(false)
+
+
 func _ready() -> void:
+	if _has_command_line_arg("--hd2d-tour"):
+		GameplaySettings.settings_path = "user://HD2DPreview/GameplaySettings.json"
+		GameplaySettings.settings = null
+	GameplaySettings.apply_volume()
+	GameDisplay.restore_mode()
 	Engine.max_fps = 60
 	get_viewport().disable_3d = true
 	if DisplayServer.get_name() != "headless":
@@ -146,8 +198,6 @@ func _ready() -> void:
 func start_village_preview() -> void:
 	field_command_cursor = 0
 	saves = SaveStore.new("user://HD2DPreview/Records")
-	GameplaySettings.settings_path = "user://HD2DPreview/GameplaySettings.json"
-	GameplaySettings.settings = null
 	state = GameState.new_game(true)
 	# 跳过家中开场，保留村庄通往大地图的返回点。
 	state.returns.pop_back()
@@ -1091,6 +1141,7 @@ func apply_flood_window_bounds() -> void:
 	GameFloodPlan.apply_flood_window_bounds(self)
 
 
+#     全量扫描补全，与 archive/docs_generated/_rta_field_scan.txt 一一对应）。───
 
 var bohai_bridge_phase: int = 0                        # enum BohaiBridgePhase（0=默认）
 var bohai_bridge_owner: GameState = null

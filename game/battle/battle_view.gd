@@ -276,6 +276,7 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gaug
 	var text_end: int = GameDisplay.LOGICAL_WIDTH + screen.center_offset_x - 4 if enemy else hp_bar_left - 3
 	var text_width: int = clampi(text_end - text_x, 1, 48)
 	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if enemy else HORIZONTAL_ALIGNMENT_RIGHT
+	var hidden := FormationPresentationRules.army_hidden(state, side)
 	for i in units.size():
 		var unit = units[i]
 		var visible: bool = (alive[i] if alive != null and i < alive.size() else unit.is_alive)
@@ -338,6 +339,8 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gaug
 				screen.battle_scene.contact(screen.battle_scene.art_anchor, true)
 			art.fallen_battle_character(screen, unit.id, side, fallen_position)
 			continue
+		if hidden:
+			continue
 		var placed := unit_sprite_position(side, i, state, layout)
 		var position: Vector2i = placed[0]
 		var formation_walk_frame: int = placed[1]
@@ -398,11 +401,7 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gaug
 		var swinging: bool = visible and playing_action and acting and physical_attack \
 			and BattleAttackArt.is_weapon_visible(weapon_age, state.attack_weapon_frames)
 		var weapon_replaces_actor: bool = swinging and BattleAttackArt.get_shared().replaces_actor(unit)
-		var active_pose: bool = not visible or taking_damage or (acting and not action.has_formation_change)
-		var opacity := FormationPresentationRules.silence_alpha(state, side, i, active_pose)
-		if opacity < 1.0:
-			tint = Color(Color.WHITE if tint == null else tint, opacity)
-		if screen is UiScene and opacity >= 0.5:
+		if screen is UiScene:
 			screen.battle_scene.contact(Vector2(position) + Vector2(screen.center_offset_x + 8, 8))
 		if swinging and not weapon_replaces_actor:
 			animation = BattleAttackArt.get_shared().weapon_pose_index(unit, weapon_age) & 1
@@ -486,11 +485,14 @@ static func unit_sprite_position(side: int, index: int, state, layout: ArmyLayou
 	if state.phase == BattlePhase.ACTION and action != null and action.has_formation_change \
 			and action.formation_side == side:
 		var lead_slot: int = action.actor_index if state.formation_lead_frame >= 0 else -1
+		var move_frame: int = state.formation_move_frame
+		if state.formation_from == FormationRules.FormationId.SILENCE and id != state.formation_from:
+			move_frame -= FormationPresentationRules.SILENCE_EXIT_TICKS
 		position.x = FormationPresentationRules.position_x(side, state.formation_from, id, index, false,
-			state.formation_move_frame, lead_slot)
-		if state.formation_move_frame < FormationPresentationRules.slot_transition_ticks(state.formation_from, id,
+			maxi(0, move_frame), lead_slot)
+		if move_frame >= 0 and move_frame < FormationPresentationRules.slot_transition_ticks(state.formation_from, id,
 				index, index == lead_slot):
-			walk_frame = state.formation_move_frame
+			walk_frame = move_frame
 	elif state.formation_lead_frame >= 0 and action != null and action.side == side and action.actor_index == index:
 		position.x += (1 if side == 0 else -1) * BattleAttackAnimation.step_distance(state.formation_lead_frame)
 		if state.formation_lead_frame < BattleAttackAnimation.STEP_FRAMES:
@@ -642,7 +644,8 @@ func draw_action_effect(screen, battle, state, layout: ArmyLayout) -> void:
 	if action.kind == BattleTypes.BattleActionKind.ATTACK:
 		var frame: int = BattleAttackAnimation.frame_at(state.total_attack, progress, state.attack_weapon_frames)
 		var weapon_age: int = BattleAttackAnimation.weapon_age(state.total_attack, frame, state.attack_weapon_frames)
-		if BattleAttackArt.is_weapon_visible(weapon_age, state.attack_weapon_frames):
+		if BattleAttackArt.is_weapon_visible(weapon_age, state.attack_weapon_frames) \
+				and not FormationPresentationRules.army_hidden(state, action.side):
 			screen.draw_layer = "Battle Weapon"
 			if not state.total_attack:
 				source.x += (1 if action.side == 0 else -1) * BattleAttackAnimation.step_distance(frame)

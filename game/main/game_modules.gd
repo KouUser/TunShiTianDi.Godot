@@ -3,6 +3,7 @@ class_name GameModules
 ## Script lookup by module name, so callers do not hard-code folder paths.
 
 const PATHS: Dictionary = {
+	"boot": "res://game/main/boot.gd",
 	"input_bindings": "res://game/state/input_bindings.gd",
 	"input_mapping_menu": "res://game/ui/input_mapping_menu.gd",
 	"field_settings": "res://game/ui/field_settings.gd",

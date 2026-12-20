@@ -57,7 +57,7 @@ func _run() -> void:
 	app.begin_new_game()
 	app.return_to_world()
 	_check(app.text_speed_raw == 0 and not GameplaySettings.instant_dialogue(), "normal uses the former fast speed")
-	FieldSettings._set_master_volume(0.75)
+	GameplaySettings.set_master_volume(3)
 	GameMenus.show_field_command_menu(app, GameMenus.FieldCommand.SETTINGS)
 	for i in 8:
 		await process_frame
@@ -84,11 +84,11 @@ func _run() -> void:
 	await _enter(titles[1])
 	_check(not _visible("关闭后双指轻点屏幕即可恢复"), "no touch hint in display")
 	_check(not app.crt_layer.visible and not GameplaySettings.crt_filter(), "CRT starts disabled")
-	await _cycle(["像素字体", "人物描边", "CRT滤镜", "HD-2D透视"],
-			[toggle, toggle, toggle, toggle], [1, 1, 0, 1])
+	await _cycle(["像素字体", "武将头像", "人物描边", "CRT滤镜", "HD-2D透视"],
+			[toggle, ["默认", "一代", "二代"], toggle, toggle, toggle], [1, 0, 1, 0, 1])
 	_check(GameplaySettings.hd2d_perspective(), "restore perspective")
 	_check(GameplaySettings.actor_outline() and not app.crt_layer.visible, "restore outline and CRT")
-	_check(panel.entries.size() == (5 if GameDisplay.can_toggle_fullscreen() else 4), "platform display options")
+	_check(panel.entries.size() == (6 if GameDisplay.can_toggle_fullscreen() else 5), "platform display options")
 	if GameDisplay.can_toggle_fullscreen():
 		var mode := root.mode
 		await _press("move_down")
@@ -96,16 +96,31 @@ func _run() -> void:
 		var label: String = panel.entries[panel.selection].menu_label
 		_check(root.mode == mode and label.begins_with("切换到"), "fullscreen requires confirm")
 		await _press("fc_confirm")
-		_check(root.mode != mode and app.menu == panel and panel.selection == 4
-				and panel.entries[4].menu_label != label, "toggle screen in place")
+		_check(root.mode != mode and app.menu == panel and panel.selection == 5
+				and panel.entries[5].menu_label != label, "toggle screen in place")
 		await _press("fc_confirm")
-		_check(root.mode == mode and panel.entries[4].menu_label == label, "restore screen mode")
+		_check(root.mode == mode and panel.entries[5].menu_label == label, "restore screen mode")
 	await _leave(titles[1])
 	await _press("move_down")
 	await _enter(titles[2])
 	await _cycle(["随机遇敌", "战斗经验", "战斗金钱", "兵粮不消耗", "穿墙"],
 			[toggle, rewards, rewards, toggle, toggle], [1, 1, 1, 0, 0])
+	await _press("move_up")
+	await _press("move_up")
+	await _press("move_right")
+	await _press("move_up")
+	await _press("move_right")
+	await _press("move_right")
 	await _leave(titles[2])
+	for n in 4:
+		if n % 2 == 1:
+			GameplaySettings.settings = null
+		await _enter(titles[2])
+		_check(panel.entries[1].value_text == "4倍" and GameplaySettings.experience_multiplier() == 4,
+				"经验倍率重新打开 %d" % n)
+		_check(panel.entries[2].value_text == "2倍" and GameplaySettings.gold_multiplier() == 2,
+				"金钱倍率重新打开 %d" % n)
+		await _leave(titles[2])
 	await _press("move_down")
 	await _enter(titles[3])
 	_check(panel is InputMappingMenu, "open mapping")
@@ -181,7 +196,7 @@ func _cycle(captions: Array, choices: Array, initial: Array) -> void:
 			GameplaySettings.settings = null
 			_check(GameplaySettings.instant_dialogue() and _visible("瞬间"), "instant dialogue saved")
 		elif entry.caption == "音量":
-			_check(is_equal_approx(FieldSettings._get_master_volume(), 1.0), "volume at 100%")
+			_check(is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(0)), 1.0), "volume at 100%")
 		await _press("fc_confirm")
 		_check(app.menu == panel and entry.value_text == values.front(), "Confirm at row %d" % row)
 		if entry.caption == "文字速度":

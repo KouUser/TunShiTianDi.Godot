@@ -76,6 +76,47 @@ func _check_shared_gauge(app: GameApplication, view: BattleView) -> void:
 			"清空战场时不残留上一帧的武将和读数")
 
 
+func _check_silence(app: GameApplication, view: BattleView) -> void:
+	var allies := []
+	for id in [0xA8, 0xA9, 0xAA, 0xB0, 0xD7]:
+		allies.append(BattleLoadout.from_character(app.database, id, 48))
+	var battle := BattleEngine.new(allies, [BattleLoadout.from_character(app.database, 0x70, 48, true)])
+	var state := BattleViewState.new()
+	state.backdrop = BattleBackdrop.BackdropTerrain.PLAINS
+	state.phase = BattlePhase.ACTION
+	state.allied_formation = FormationRules.FormationId.SILENCE
+	state.action = BattleTypes.BattleEvent.new()
+	state.action.kind = BattleTypes.BattleActionKind.FORMATION
+	state.action.has_formation_change = true
+	state.formation_move_frames = 209
+	var ui := app.ui_scene
+	var scene := app.battle_scene
+	for beat in [[0, false], [20, true], [39, false], [207, false], [209, false], [210, false], [211, true]]:
+		state.formation_move_frame = beat[0]
+		if beat[0] == 209:
+			state.action.has_formation_change = false
+			state.action.kind = BattleTypes.BattleActionKind.ATTACK
+			state.action.target_side = 1
+			state.action.has_target_life = true
+			state.action.target_alive = true
+			state.action.amount = 10
+			state.action_progress = 0.4
+		elif beat[0] == 210:
+			state.action.side = 1
+			state.action.target_side = 0
+		elif beat[0] == 211:
+			state.phase = BattlePhase.FIRST_COMMAND
+			state.allied_formation = FormationRules.FormationId.SCATTER
+		ui.begin(428, &"BattleHud", scene)
+		view.draw(ui, battle, state)
+		ui.finish()
+		var correct := scene.unit(1, 0).body.visible
+		for slot in allies.size():
+			var unit := scene.unit(0, slot)
+			correct = correct and unit.body.visible == beat[1] and unit.readout.visible and unit.bar.visible
+		_ok(correct, "静寂阵五人同步显隐，保留兵力栏和对方小人 %d" % beat[0])
+
+
 func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 	var allies := []
 	var enemies := []
@@ -366,6 +407,7 @@ func _run() -> void:
 			_ok(node.modulate.is_equal_approx(c.color), tag + "tint")
 		source.dispose()
 	_check_shared_gauge(app, view)
+	_check_silence(app, view)
 	for pixel in [false, true]:
 		GameplaySettings.settings.pixel_font = pixel
 		_check_full_ranks(app, view)
@@ -434,7 +476,7 @@ func _check_ink(texture: Texture2D, source: Image) -> bool:
 					for dx in range(-1, 2):
 						var neighbor := p + Vector2i(dx, dy)
 						if bounds.has_point(neighbor) and source.get_pixelv(neighbor).a8 != 0:
-							expected = Color.BLACK
+							expected = ActorOutline.INK
 			if image.get_pixel(x, y) != expected:
 				return false
 	return true

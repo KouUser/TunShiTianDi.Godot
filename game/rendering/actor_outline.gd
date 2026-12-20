@@ -3,6 +3,7 @@ class_name ActorOutline
 extends RefCounted
 ## 描边只看当前帧的透明通道。缓存跟随原纹理释放，翻转和缩放由 Sprite2D 处理。
 
+const INK := Color("#443b40")
 const SNAP := preload("res://game/rendering/actor_outline.tres")
 const FRAMES := &"_actor_ink_frames"
 const PIXELS := &"_actor_source_pixels"
@@ -50,12 +51,12 @@ static func _outlined(image: Image, rect: Rect2i) -> Texture2D:
 	if cut.is_empty() or cut.is_invisible():
 		return null
 	var result := Image.create_empty(rect.size.x + 2, rect.size.y + 2, false, Image.FORMAT_RGBA8)
-	var black := Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
-	black.fill(Color.BLACK)
+	var ink := Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
+	ink.fill(INK)
 	var bounds := Rect2i(Vector2i.ZERO, rect.size)
 	for y in 3:
 		for x in 3:
 			if x != 1 or y != 1:
-				result.blit_rect_mask(black, cut, bounds, Vector2i(x, y))
+				result.blit_rect_mask(ink, cut, bounds, Vector2i(x, y))
 	result.blit_rect_mask(cut, cut, bounds, Vector2i.ONE)
 	return ImageTexture.create_from_image(result)

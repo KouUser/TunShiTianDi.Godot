@@ -41,6 +41,13 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1280, 720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# 单独保留冷启动基准。加 --warm-scenes 时复现正式启动层的分帧准备。
+	if "--warm-scenes" in OS.get_cmdline_user_args():
+		for step in app.warmup_count():
+			await process_frame
+			app.warm_scene(step)
+		await process_frame
+		app.finish_warmup()
 	app.begin_new_game()
 	app.return_to_world()
 	app.starting_house_music = false

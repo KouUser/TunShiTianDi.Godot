@@ -23,7 +23,7 @@ func save(state, slot: int) -> bool:
 	if state == null:
 		push_warning("Save called with a null state.")
 		return false
-	if not _validate_gate(state):
+	if not state.validate():
 		return false
 	if not SaveFiles.ensure_directory(_directory):
 		return false
@@ -38,7 +38,7 @@ func save(state, slot: int) -> bool:
 	if reloaded == null:
 		push_warning("Save load failed: Empty save.")
 		return false
-	if not _validate_gate(reloaded):
+	if not reloaded.validate():
 		return false
 	return SaveFiles.replace(temporary, path, path + ".backup")
 
@@ -53,7 +53,7 @@ func try_load(slot: int) -> Array:
 		# Preserve the original file for recovery; never replace corrupt input with a fresh game.
 		push_warning("Save load failed: Empty save.")
 		return [false, null, "记录无法读取，原文件已保留。"]
-	if not _validate_gate(state):
+	if not state.validate():
 		push_warning("Save load failed: Validate() rejected the record.")
 		return [false, null, "记录无法读取，原文件已保留。"]
 	return [true, state, ""]
@@ -61,9 +61,71 @@ func try_load(slot: int) -> Array:
 
 static func _deserialize(text: String):
 	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary):
+	if not (parsed is Dictionary) or not _valid_fields(parsed):
 		return null
 	return _from_dict(parsed)
+
+
+## 先检查整份记录。子对象解码中途出错时，GDScript 仍可能把只读了一部分的背包交给调用方。
+static func _valid_fields(data: Dictionary) -> bool:
+	if not data.get("romSha256", "") is String or not data.get("commanderName", "") is String:
+		return false
+	for key in ["version", "x", "y", "place", "direction", "level", "experience", "gold", "food",
+			"chapter", "storyPhase", "sp", "maximumSp", "strategistId", "spentSp", "strategyCapacity",
+			"steps", "encounterSteps", "speedSteps", "smokeSteps", "randomSeed", "zuoCiWins",
+			"riftStage", "riftClears", "fieldTacticCaveEntryWarpId", "mapFormation", "foodMarchCounter",
+			"foodMarchInterval", "foodMarchCost", "marchEffectFlags", "detoxSteps"]:
+		if data.has(key) and not JsonFields.is_integer(data[key]):
+			return false
+	for key in ["formation", "flags", "defeatedBattles", "openedTreasures", "mapVariants",
+			"mapFormationSlots", "mapFormationRoster", "reserve", "issuedWeapons", "sharedItemSlots",
+			"zuoCiRoute"]:
+		if data.has(key) and not _integer_array(data[key]):
+			return false
+	for key in ["party", "vacantSlots", "returns", "worldTrail"]:
+		var entries: Variant = data.get(key, [])
+		if not entries is Array:
+			return false
+		for entry in entries:
+			if not entry is Dictionary:
+				return false
+			if key == "party" or key == "vacantSlots":
+				if not _valid_member_fields(entry):
+					return false
+			else:
+				for field in ["x", "y", "place", "direction", "visualOffsetX", "visualOffsetY"]:
+					if entry.has(field) and not JsonFields.is_integer(entry[field]):
+						return false
+	return true
+
+
+static func _valid_member_fields(entry: Dictionary) -> bool:
+	for key in ["id", "physicalSlot", "soldiers", "maximumSoldiers", "equippedMaximumSoldiers", "marchSoldiers"]:
+		if entry.has(key) and not JsonFields.is_integer(entry[key]):
+			return false
+	for key in OfficerInventory.SLOTS:
+		if entry.has(key) and not JsonFields.is_integer(entry[key]):
+			return false
+	if entry.get("inventory") != null and not _integer_array(entry["inventory"]):
+		return false
+	if entry.has("equipmentBag") and not _integer_array(entry["equipmentBag"]):
+		return false
+	var counts: Variant = entry.get("itemCounts", {})
+	if not counts is Dictionary:
+		return false
+	for item in counts:
+		if not JsonFields.is_integer(item) or not JsonFields.is_integer(counts[item]):
+			return false
+	return true
+
+
+static func _integer_array(values: Variant) -> bool:
+	if not values is Array:
+		return false
+	for value in values:
+		if value != null and not JsonFields.is_integer(value):
+			return false
+	return true
 
 
 static func _to_dict(state) -> Dictionary:
@@ -141,7 +203,7 @@ static func _to_dict(state) -> Dictionary:
 	}
 
 
-## JsonUtility.FromJson<GameState>：只覆盖 JSON 里出现的 key，缺失者保留
+## 缺失的可选字段沿用旧档默认值。
 static func _from_dict(d: Dictionary):
 	var state = GameState.new()
 	state.read_record_info(d)
@@ -272,38 +334,6 @@ static func _from_dict(d: Dictionary):
 	state.read_equipment_bag(d)
 	state.restore_rift_position()
 	return state
-
-
-## Validate() 现在返回 bool（true=通过）时直接采用；仍兼容 void 版并用
-static func _validate_gate(state) -> bool:
-	if state == null:
-		return false
-	var verdict: Variant = state.validate()
-	if verdict != null and not bool(verdict):
-		return false
-	if int(state.version) != 2:
-		push_warning("Save version unsupported: " + str(state.version))
-		return false
-	if String(state.rom_sha256) != GameState.ROM_SHA256:
-		push_warning("Save belongs to a different ROM version.")
-		return false
-	if int(state.level) < 1:
-		push_warning("Save level is out of range.")
-		return false
-	if int(state.x) < 0 or int(state.x) >= 512 or int(state.y) < 0 or int(state.y) >= 1024 \
-			or int(state.place) < 0 or int(state.place) >= 128:
-		push_warning("Save position is outside the ROM address space.")
-		return false
-	if state.party == null or state.party.size() == 0:
-		push_warning("Save party is missing.")
-		return false
-	if state.formation == null or state.formation.size() == 0:
-		push_warning("Save formation is empty.")
-		return false
-	if state.map_variants == null or state.map_variants.size() != 256:
-		push_warning("Save map flags are invalid.")
-		return false
-	return true
 
 
 ## 兼容旧档中用 null 填充的数组项。

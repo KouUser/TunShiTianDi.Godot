@@ -233,7 +233,8 @@ func _visual_block(indoor: bool, town: bool, tile: int) -> int:
 	if indoor:
 		if tile == 8:
 			return 0
-		if tile in [2, 3, 4, 5, 6, 7]:
+		# 07 在民居中是杂物，在兵器铺中是交叉兵器。只有 02～06 是连续砖墙。
+		if tile in [2, 3, 4, 5, 6]:
 			return 0x16
 		return 0x03
 	if town:
