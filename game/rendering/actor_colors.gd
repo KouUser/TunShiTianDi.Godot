@@ -40,7 +40,7 @@ static func weapon_pose(id: int, pose: int, side: int) -> PixelImage:
 		var frame := _weapons.get_region(weapon_rect(id, pose))
 		if side == 0:
 			frame.flip_x()
-		_weapon_frames[key] = PixelImage.new(ImageTexture.create_from_image(frame))
+		_weapon_frames[key] = PixelImage.new(ActorOutline.from_image(frame))
 	return _weapon_frames[key]
 
 
@@ -56,7 +56,7 @@ static func variant(id: int, field: bool) -> PixelImage:
 	if red_armor:
 		var armor := (load(LIU_BEI_WALK) as Texture2D).get_image()
 		_apply_red_armor(armor, 0, STRIP.y)
-		_variants[key] = PixelImage.new(ImageTexture.create_from_image(armor))
+		_variants[key] = PixelImage.new(ActorOutline.from_image(armor))
 		return _variants[key]
 	if _costumes == null:
 		_costumes = (load(COSTUMES) as Texture2D).get_image()
@@ -70,7 +70,7 @@ static func variant(id: int, field: bool) -> PixelImage:
 		strip = _costumes.get_region(rect)
 	var sprite: PixelImage = null
 	if not strip.is_invisible():
-		sprite = PixelImage.new(ImageTexture.create_from_image(strip))
+		sprite = PixelImage.new(ActorOutline.from_image(strip))
 	_variants[key] = sprite
 	return sprite
 

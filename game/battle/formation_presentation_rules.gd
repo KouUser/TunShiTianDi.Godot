@@ -1,3 +1,11 @@
+# 成员全量；internal static class → class_name，GDScript 无 internal）。
+#
+# 2. int[,] AlliedX → 嵌套 const Array（行=FormationId 0..9，列=slot 0..4），
+#    行尾注释（Scatter…Bagua）逐行保留；[row, col] → [row][col]。
+#    @warning_ignore("integer_division")（distance 取绝对值后非负，截断一致）。
+# 5. FormationId 参数 → int 形参，FormationId.Scatter 走
+# 6. 默认参数（commandOfficerSlot=-1、commandOfficerAdvanced=false）直译。
+
 extends RefCounted
 class_name FormationPresentationRules
 
@@ -5,6 +13,8 @@ const INITIAL_Y: int = 17
 const ROW_SPACING: int = 24
 const PIXELS_PER_TICK: int = 2
 const COMMAND_ADVANCE_PIXELS: int = 16
+const SILENCE_TICKS := 28
+const HIDDEN_ALPHA := 0.24
 
 # Bank $28:$97A2. Each normal row is followed by the command actor's forward row.
 # Enemy positions mirror these 16-pixel sprites on the 256-pixel screen.
@@ -53,10 +63,34 @@ static func slot_transition_ticks(from, to, slot: int, command_officer_advanced:
 
 static func transition_ticks(from, to, living_mask: int, command_officer_slot: int = -1) -> int:
 	var ticks: int = 0
+	# 静寂与散开站位相同，隐现不能依赖横向位移的时长。
+	if living_mask and from != to and FormationRules.FormationId.SILENCE in [from, to]:
+		ticks = SILENCE_TICKS
 	for slot in range(FormationRules.SLOT_COUNT):
 		if (living_mask & (1 << slot)) != 0:
 			ticks = maxi(ticks, slot_transition_ticks(from, to, slot, slot == command_officer_slot))
 	return ticks
+
+
+## 逐排闪隐，出手、受击及结算时显形。双方同布静寂时抵消。
+static func silence_alpha(state: BattleViewState, side: int, slot: int, active: bool) -> float:
+	if active or state.outcome_animation != BattleOutcomeRules.BattleOutcomeAnimation.NONE:
+		return 1.0
+	var own := state.allied_formation if side == 0 else state.enemy_formation
+	var other := state.enemy_formation if side == 0 else state.allied_formation
+	var silent := FormationRules.FormationId.SILENCE
+	var hidden := own == silent and other != silent
+	var change = state.action
+	if state.phase == BattlePhase.ACTION and change != null and change.has_formation_change \
+			and state.formation_move_frames > 0:
+		var before := state.formation_from == silent and other != silent if change.formation_side == side \
+			else own == silent and state.formation_from != silent
+		if before != hidden:
+			const STEPS := [1.0, 0.5, 0.9, 0.32, 0.64, HIDDEN_ALPHA]
+			var tick := clampi(state.formation_move_frame - 2 * slot, 0, 15)
+			var alpha: float = STEPS[tick / 3]
+			return alpha if hidden else 1.0 + HIDDEN_ALPHA - alpha
+	return HIDDEN_ALPHA if hidden else 1.0
 
 
 static func total_attack_x(side: int, formation, slot: int, advancing: bool, tick: int) -> int:

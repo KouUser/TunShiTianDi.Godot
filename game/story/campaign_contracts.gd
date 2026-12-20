@@ -1,3 +1,9 @@
+#
+# 结构决策（跨文件引用形态，全工程统一）：
+#   跨文件引用形态：CampaignContracts.CampaignActionKind.ShowDialogue
+#                （或 preload 脚本 const 后 <Const>.CampaignActionKind.ShowDialogue）。
+#   CampaignContracts.CampaignAction.new(...)（同 RomData.RomCharacter 先例）。
+#   跨文件引用形态 CampaignContracts.CampaignFlags.NpcSpoken(place, slot)。
 extends RefCounted
 class_name CampaignContracts
 
@@ -55,6 +61,8 @@ enum CampaignActionKind {
 	FIELD_QUAKE = 44,
 	GUAN_ZHANG_DEPARTURE = 45,
 	SILVER_KEY = 46,
+	BEGIN_SCENE_CHANGE = 47,
+	END_SCENE_CHANGE = 48,
 }
 
 enum CampaignDepartureInventory { UNEQUIP = 0, PRESERVE = 1 }

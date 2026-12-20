@@ -93,7 +93,7 @@ func _initialize() -> void:
 	await press("fc_confirm")
 	GameplaySettings.settings = null
 	var arranged := app.audio_player.looping_clip
-	check(not GameplaySettings.fc_bgm() and app.menu.selection == 2 and app.menu.entries[2].menu_label == "背景音乐　新版", "arranged music persisted")
+	check(not GameplaySettings.fc_bgm() and app.menu.selection == 2 and app.menu.entries[2].menu_label == "背景音乐　增强版", "arranged music persisted")
 	check(app.audio_player.current_music == track and arranged != original and "/FC/" not in arranged.resource_path, "same track, new arrangement")
 	await press("fc_confirm")
 	GameplaySettings.settings = null

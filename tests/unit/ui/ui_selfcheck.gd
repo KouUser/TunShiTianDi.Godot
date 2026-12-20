@@ -1,3 +1,7 @@
+# BlitUiSprite/字体接线/HpBar 裁剪重染/光标转置）、UguiQuadClip（裁剪几何手推
+# 断言）、UguiCanvasLayout（数据壳 IsConfigured）。
+# 运行：Godot --headless --path <proj> -s res://tests/unit/ui/ui_selfcheck.gd
+# （-s 模式 PNG/OTF load 依赖 lead 已跑过一次 --import 的 .godot/imported 缓存；
 extends SceneTree
 
 var failures := 0
@@ -17,6 +21,7 @@ func _make_entries(count: int) -> Array:
 	return entries
 
 
+## 所有命令矩形须落在画布内（本批面板全部整幅绘制，无越界源矩形）。
 func _all_commands_in_canvas(screen: PixelScreen, label: String) -> void:
 	var bad := ""
 	for c in screen.commands:
@@ -80,10 +85,8 @@ func _initialize() -> void:
 				flipped_cursor = true  # Board border=11 → ppu=100·11/6≈183.33
 	_check(board_hits == 2, "Board 框 + 选中行光标 BlitUiSprite == 2（ChoiceRow 仅 selected 行出光标）")
 	_check(flipped_cursor, "Board 九宫格边距 11")
-	_check(UiSkin.FONT != null, "SourceHanSerifSC-Heavy.otf 已加载（UiSkin.FONT）")
+	_check(UiSkin.FONT != null, "宋体子集已加载（UiSkin.FONT）")
 	# ChoiceRow 字号 10 的 Text 命令必须带 Font（SongUiFont.Database 注入后由
-	# UiSkin.Text 传入 otf）；art.Text 字号 14 命令 TextFont=null 与 Unity
-	# 一致（UguiGameView 渲染期才套 SongUiFont.Font，oracle 走位图兜底）。
 	var pair: Array = _count_text_with_font(s2, 10)
 	_check(pair[0] > 0 and pair[0] == pair[1],
 		"UiSkin.Text(字号10) Text 命令 %d 条全部 Font 非 null" % pair[0])

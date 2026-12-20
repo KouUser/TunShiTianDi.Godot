@@ -1,21 +1,32 @@
-extends SceneTree
+## 在真实场景树中检查启动、输入、行走计时和新游戏状态。
+extends "res://tests/unit/self_check.gd"
 
-const GameApplicationScript := preload("res://game/main/game_application.gd")
 const TextSpeedRulesScript := preload("res://game/ui/text_speed_rules.gd")
-
-var _fails := 0
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _initialize() -> void:
 	_run_in_tree.call_deferred()
+
+
+func _check_walk_clock(app: GameApplication) -> void:
+	for mode in [ScreenMode.DIALOGUE, ScreenMode.BATTLE, ScreenMode.MENU, ScreenMode.TRANSITION]:
+		app.mode = mode
+		app._sync_field_refresh()
+		app.walk_frame_accumulator = 0.9
+		app.return_to_world()
+		app._sync_field_refresh()
+		_ok(app.walk_frame_accumulator == 0.0 and app._field_motion_delta(0.11) <= 1.0 / 60.0,
+				"模式 %d 返回地图不补走暂停时间" % mode)
+		app._field_motion_delta(1.0 / 120.0)
+		_ok(is_equal_approx(app._field_motion_delta(0.11), 1.0 / 60.0),
+				"模式 %d 延迟一帧的卡顿也不连走" % mode)
+	for fps in [20, 30, 60, 90, 120, 144]:
+		app._reset_walk_clock()
+		app._field_motion_delta(1.0 / fps)
+		var ticks := 0.0
+		for frame in fps:
+			ticks += app._field_motion_delta(1.0 / fps) * 60.0
+		_ok(is_equal_approx(ticks, 60.0), "%d FPS 稳定行走每秒 60 个逻辑帧" % fps)
 
 
 func _run_in_tree() -> void:
@@ -85,6 +96,7 @@ func _run_in_tree() -> void:
 	app.title_clock.frame = 0
 
 	# ── NewGame 状态装载 ──
+	_check_walk_clock(app)
 	app.begin_new_game()
 	_ok(app.state != null, "BeginNewGame → state 非空")
 	_ok(app.state.place == 5 and app.state.x == 454, "NewGame 出生点 place=5/x=454")
@@ -128,6 +140,7 @@ func _run_in_tree() -> void:
 	var second: int = app.read_direction(true)
 	_ok(first == 2 and second == -1, "ReadDirection 重复节流（repeatAt 门控）")
 
+	#    在 GDScript 侧为 push_error+(-1)，属主规则已落地，本处只用合法值）
 	app.set_text_speed(4)
 	_ok(app.validation_text_speed == TextSpeedRulesScript.validate_raw(4) and app.validation_text_speed == 4,
 			"SetOriginalTextSpeed(4) → 4")
@@ -164,6 +177,7 @@ func _run_in_tree() -> void:
 	_ok(missing.is_empty(), "RTD 鸭子面实例方法 %d 个齐备（缺:%s）" % [surface.size(), str(missing)])
 	_ok(Callable(app, "restart_title").is_valid(),
 			"Callable(app,\"RestartOriginalTitle\") 有效（game_opening 依赖）")
+	# 未落地属主 → 缺省值兜底；已落地属主 → 只验可调与不崩，不锁业务值
 	_ok(Callable(app, "battle_music_for_presentation").is_valid(),
 			"BattleMusicForPresentation 可调（属主已落地，值语义随 battle 现场）")
 	_ok(app.viewing_battle_officer() == false and app.source_npc_motion_keeps_windows == false,
@@ -179,7 +193,7 @@ func _run_in_tree() -> void:
 	_ok(emo == -1 or emo >= 0, "EndingMusicOverride 属性桥（landed）可调（%d）" % emo)
 	_ok(app.ending_shows_world == false, "EndingShowsWorld 属性桥（landed）可调，非结局期=false")
 	_ok(app.shows_field_overview == false, "ShowsFieldOverview 属性桥（landed）可调，无概览=false")
-	app.pump_actions()
+	app.pump_actions()   # game_dialogue 已落地：空队列 PumpActions 不崩即通过
 	_ok(not app.story_actions_completed.is_valid(),
 			"PumpActions（landed）空队列后 storyActionsCompleted 仍未挂接")
 
@@ -200,7 +214,7 @@ func _run_in_tree() -> void:
 	var moved_out: bool = app.move_direction(2)
 	print("  info MoveDirection(Down) 返回=%s（可行走或被阻挡，均不得崩溃）" % str(moved_out))
 
-	app.free()   # NOTIFICATION_PREDELETE → OnDestroy()（Cancel* 全走 fallback）
+	app.free()
 	if _fails == 0:
 		print("SMOKE RTA OK")
 		quit(0)

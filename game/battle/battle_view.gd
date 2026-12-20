@@ -25,6 +25,8 @@ const DOCK_MARGIN := 5
 const DOCK_HEIGHT := 54
 const DOCK_TOP := GameDisplay.LOGICAL_HEIGHT - DOCK_HEIGHT - DOCK_MARGIN
 const DOCK_ROW_HEIGHT := 16
+const TACTIC_HINT_HEIGHT := 18
+const TACTIC_HINT_TOP := DOCK_TOP - TACTIC_HINT_HEIGHT - 3
 const DOCK_MAX_WIDTH: int = 212
 const PORTRAIT_CARD_SIZE: int = 52
 const SUMMARY_WIDTH: int = 76
@@ -396,7 +398,11 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gaug
 		var swinging: bool = visible and playing_action and acting and physical_attack \
 			and BattleAttackArt.is_weapon_visible(weapon_age, state.attack_weapon_frames)
 		var weapon_replaces_actor: bool = swinging and BattleAttackArt.get_shared().replaces_actor(unit)
-		if screen is UiScene:
+		var active_pose: bool = not visible or taking_damage or (acting and not action.has_formation_change)
+		var opacity := FormationPresentationRules.silence_alpha(state, side, i, active_pose)
+		if opacity < 1.0:
+			tint = Color(Color.WHITE if tint == null else tint, opacity)
+		if screen is UiScene and opacity >= 0.5:
 			screen.battle_scene.contact(Vector2(position) + Vector2(screen.center_offset_x + 8, 8))
 		if swinging and not weapon_replaces_actor:
 			animation = BattleAttackArt.get_shared().weapon_pose_index(unit, weapon_age) & 1
@@ -872,10 +878,19 @@ func draw_choices(screen, choices, selection: int, title = null,
 
 
 func draw_tactic_choices(screen, state) -> void:
-	var shortcuts: bool = state.tactic_menu_stage == BattleTacticMenuStage.MAIN
-	var width: int = mini(133 if shortcuts else 154, battle_dock_bounds(screen).size.x)
-	@warning_ignore("integer_division")
-	var bounds := Rect2i((GameDisplay.LOGICAL_WIDTH - width) / 2, DOCK_TOP, width, DOCK_HEIGHT)
+	# 说明框从原指令栏向上展开，不占用列表和策略点的高度。
+	var portrait := battle_portrait_bounds(screen, 0)
+	var left := portrait.end.x + 4
+	var right := GameDisplay.LOGICAL_WIDTH - portrait.position.x
+	var point_width := clampi(right - left - 196, 54, 70)
+	var width := right - left - point_width - 4
+	var bounds := Rect2i(left, DOCK_TOP, width, DOCK_HEIGHT)
+	if not state.tactic_choice_effect.is_empty():
+		var info := Rect2i(left, TACTIC_HINT_TOP, right - left if width < 188 else width, TACTIC_HINT_HEIGHT)
+		UiSkin.frame(screen, info)
+		UiSkin.text(screen, state.tactic_choice_effect, info.position.x + 4, info.position.y,
+			info.size.x - 8, info.size.y, DOCK_TEXT_SIZE, Color("ffda83"),
+			HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 	UiSkin.frame(screen, bounds)
 	var visible_rows := clampi((state.choices.size() + 1) >> 1, 1, 3)
 	@warning_ignore("integer_division")
@@ -899,31 +914,31 @@ func draw_tactic_choices(screen, state) -> void:
 			@warning_ignore("integer_division")
 			draw_row_cursor(screen, x + (cell_width - label.length() * font_size) / 2 - 9, y, row_height)
 		var locked: bool = state.formation_choices_enabled != null and not state.formation_choices_enabled[i]
+		var aiming: bool = i == state.choice_selection and state.phase in [BattlePhase.ALLY_TARGET, BattlePhase.ENEMY_TARGET]
 		UiSkin.text(screen, label, x, y, cell_width, row_height, font_size,
-			UiSkin.muted if locked else UiSkin.white, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+			Color("ffda83") if aiming else (UiSkin.muted if locked else UiSkin.white),
+			HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 	if end < state.choices.size():
 		UiSkin.cursor(screen, bounds.get_center().x - 3, bounds.end.y - 6, true)
 
-	var right_edge: int = GameDisplay.LOGICAL_WIDTH + screen.center_offset_x - 3
-	var label_x: int = mini(bounds.end.x + 10, right_edge - 52)
-	var label_width: int = mini(73, right_edge - label_x)
 	var label_height := (DOCK_HEIGHT - 2) >> 1
-	draw_tactic_point_label(screen, Rect2i(label_x, DOCK_TOP, label_width, label_height), "策略点",
-		state.tactic_choice_points)
-	if state.tactic_choice_cost != null:  # [B4] int? HasValue
-		draw_tactic_point_label(screen, Rect2i(label_x, DOCK_TOP + label_height + 2, label_width, label_height),
-			"消耗", state.tactic_choice_cost)
+	var points := Rect2i(bounds.end.x + 4, DOCK_TOP, point_width, label_height)
+	draw_tactic_point_label(screen, points, "策略点", state.tactic_choice_points)
+	if state.tactic_choice_cost != null:
+		points.position.y = bounds.end.y - label_height
+		draw_tactic_point_label(screen, points, "消耗", state.tactic_choice_cost,
+			state.tactic_choice_cost > state.tactic_choice_points)
 
 
-static func draw_tactic_point_label(screen, bounds: Rect2i, label: String, value: int) -> void:
+static func draw_tactic_point_label(screen, bounds: Rect2i, label: String, value: int, shortfall := false) -> void:
 	UiSkin.frame(screen, bounds)
-	# 三字标签和四位点数共用一行，先保证文字间距，再向两边增加留白。
 	var inset := clampi((bounds.size.x - 52) >> 1, 4, 10)
 	var font_size: int = DOCK_TEXT_SIZE if bounds.size.x >= 60 else 8
 	UiSkin.text(screen, label, bounds.position.x + inset, bounds.position.y, bounds.size.x - 2 * inset, bounds.size.y,
 		font_size, UiSkin.muted, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 	UiSkin.text(screen, str(value), bounds.position.x + inset, bounds.position.y, bounds.size.x - 2 * inset,
-		bounds.size.y, font_size, null, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER)
+		bounds.size.y, font_size, Color("ff9187") if shortfall else UiSkin.white,
+		HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER)
 
 
 func draw_formation_statistics(screen, own: int, opposing: int, unit, slot: int, flat: bool,
@@ -1136,25 +1151,36 @@ func draw_message_with_source_prompt(screen, message, speaker_id: int, revealed_
 		limit -= 1
 	var width: int = message_bounds.size.x - 18
 	var lines: Array = []
+	# 整页参与字号计算，只有已揭示的换行才参与滚动。
+	var full_lines := PackedStringArray()
+	var visible_start := 0
 	var start := 0
 	var advance := 0
-	for index in limit:
+	for index in text.length():
 		var glyph: int = text.unicode_at(index)
 		var glyph_width: int = 0 if glyph == 10 else ceili(art.advance(glyph) * DOCK_TEXT_SIZE / 16.0)
 		if glyph == 10 or advance + glyph_width > width:
-			lines.append(text.substr(start, index - start))
+			full_lines.append(text.substr(start, index - start))
 			start = index + 1 if glyph == 10 else index
+			if index < limit:
+				lines.append(full_lines[-1])
+				visible_start = start
 			advance = 0
 		advance += glyph_width
-	lines.append(text.substr(start, limit - start))
+	full_lines.append(text.substr(start))
+	lines.append(text.substr(visible_start, limit - visible_start))
 	var visible_rows: int = 3 if source_aftermath_window else 4
 	var row_height: int = 13 if source_aftermath_window else 12
 	var top := UiSkin.centered_rows_top(message_bounds, visible_rows, row_height)
 	var first: int = maxi(0, lines.size() - visible_rows) if source_aftermath_window else 0
+	if screen is UiScene:
+		screen.section.dialogue_page = "\n".join(full_lines)
 	for row in visible_rows:
 		if first + row < lines.size():
 			UiSkin.text(screen, lines[first + row], message_bounds.position.x + 9, top + row * row_height,
 				width, row_height, DOCK_TEXT_SIZE, null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
+	if screen is UiScene:
+		screen.section.dialogue_page = ""
 	if source_aftermath_window and source_held_confirmation and (source_confirmation_ticks & 16) == 0:
 		@warning_ignore("integer_division")
 		UiSkin.cursor(screen, message_bounds.position.x + message_bounds.size.x / 2 - 4,

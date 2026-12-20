@@ -134,8 +134,9 @@ static func talk(app) -> void:
 	var prompt: String = INTRO[wins]
 	if wins + 1 == NO_ATTACK and GameFieldTactics.field_strategist(app) == null:
 		prompt = "第二阵，汝军不得攻击或总攻。\n汝军尚无军师，难施计谋。\n仍要应战么？"
-	_say(app, prompt,
-		func() -> void: app.show_field_confirmation(app.dialogue, accept, app.return_to_world), true)
+	_say(app, prompt, func() -> void:
+		GameDialogue.show_story_confirmation(app, accept,
+			"呵呵，倒也沉得住气。\n待汝准备妥当，再来此处寻我。"), true)
 
 
 static func item_error(stage: int, item: int) -> String:
@@ -171,7 +172,7 @@ static func cast_storm(engine, result) -> void:
 	turn.index = -1
 	turn.command = BattleTypes.BattleCommand.tactic(tactic.id, BattleTypes.BattleCommand.ALL_TARGETS)
 	var start: int = result.events.size()
-	var divisor := maxi(1, engine.living_unit_count(0) - 1)
+	var divisor := SanguowaiTactics.group_divisor(engine.living_unit_count(0))
 	for index in engine.allies.size():
 		var unit = engine.allies[index]
 		if not unit.is_alive:

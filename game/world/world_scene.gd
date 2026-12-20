@@ -409,7 +409,8 @@ func _paint_strip(state, category: int, lousang: bool, scenery: MapSceneryRules,
 			var page: TerrainPage = layout.pages[0]
 			island = WorldVisualRules.palace_island(page.baked, page.bounds.size.x)
 			island.position += page.bounds.position
-	var land_banks: bool = backdrop != null and (lousang or island.has_area() or state.place == 96)
+	var land_banks: bool = backdrop != null and (lousang or island.has_area() or state.place == 96 \
+			or TimeRiftMap.is_pass(state.place))
 	var ids := PackedByteArray()
 	if pad > 0:
 		ids.resize(stride * (rows + 2))
@@ -539,18 +540,21 @@ func _paint_strip(state, category: int, lousang: bool, scenery: MapSceneryRules,
 func _render_actors(state, visual_x: float, visual_y: float, step_progress: float,
 		canvas_width: int, draw_actors: bool,
 		poses: Variant, ui_scale: float) -> void:
-	_actor_draws.clear()
 	var projection := hd_field.projection if hd_field != null and backdrop != null else null
 	var upright := projection != null and projection.lens != HdProjection.FLAT
+	var draws := _actor_draws
 	if poses != null:
-		# 结局按导演表站位，不能让当前队伍或地图 NPC 混入演员列表。
-		_actor_draws.append_array(poses)
+		# 结局的演员由导演表持有，不混入实时缓冲，以免下一帧改写剧情站位。
+		draws = poses
 	elif draw_actors:
-		world_view.collect_actors(canvas_width, state, visual_x, visual_y, step_progress, _actor_draws, ui_scale, projection)
+		world_view.collect_actors(canvas_width, state, visual_x, visual_y, step_progress,
+				draws, ui_scale, projection, true)
+	else:
+		draws.clear()
 	# 相机已包含宽屏两侧的偏移量，演员使用世界坐标。
 	var used := 0
-	for i in _actor_draws.size():
-		var draw: WorldActorDraw = _actor_draws[i]
+	for i in draws.size():
+		var draw: WorldActorDraw = draws[i]
 		var sprite := _actor_sprite(used)
 		used += 1
 		sprite.field_material = hd_field.canvas.actor_material if upright and not draw.bed else null

@@ -1,3 +1,10 @@
+# BT3C 最小冒烟（SceneTree，禁 --import）：RomDatabase+BattleEngine 构造一战
+# （开段同 battle2_smoke），BattleView 256×240 渲染三相位帧——命令流
+# 非空 / 坐标界内 / 文本命令 TextFont 非空（SongUiFont.Database 注入）/ 调色板
+# 基索引 ∈[0,63]（Actor 0x40、源 0x80 标志位掩去后）；BattleTacticAnimation
+# 固定步长推进帧号确定性 + 界外 age 零命令；DrawSurrenderMenu 7 参冻结面；
+# 闪烁半帧判定；BattleBackdrop.Select 择景 3 例。
+# 运行：Godot --headless --path . -s res://tests/unit/battle/battle_view_selfcheck.gd
 extends SceneTree
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
@@ -115,9 +122,20 @@ func _initialize() -> void:
 			tactics.choices.append("计策" + str(i))
 		tactics.choice_rows = (sample[0] + 1) >> 1
 		tactics.choice_selection = sample[1]
+		tactics.tactic_choice_effect = BattleTacticText.EFFECTS[SanguowaiTactics.DISPEL]
 		var list := PixelScreen.new()
 		list.rasterize = false
 		view.draw_tactic_choices(list, tactics)
+		var panels := list.commands.filter(func(c): return c.texture == UiSkin.BOARD)
+		_check(panels.size() >= 2 and panels[1].y == 181 and panels[1].height == 54
+				and panels[0].x == panels[1].x and panels[0].y + panels[0].height < panels[1].y,
+				"效果框单独位于原计策栏上方")
+		var rows := list.commands.filter(func(c): return c.text.begins_with("计策"))
+		for i in rows.size():
+			_check(rows[i].y == 184 + (i >> 1) * 16 and rows[i].height == 16, "计策三行原位显示")
+		var hints := list.commands.filter(func(c): return c.text == tactics.tactic_choice_effect)
+		_check(rows.size() >= 5 and hints.size() == 1 and hints[0].y + hints[0].height <= 181,
+				"说明不占用计策行")
 		var arrows := list.commands.filter(func(c): return c.texture == UiSkin.CURSOR)
 		_check(arrows.size() == sample[2], "计策列表下箭头 %s" % str(sample))
 

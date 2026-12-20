@@ -1,19 +1,13 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/world/world_selfcheck.gd
+# 断言：place 0 / place 5 的 PlaceMap 尺寸与 NPC 数据 = game_data.json 直算；
+#       抽样格 block == RomDatabase.RomBlockAt；MapCatalog 128 图全可解析。
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const MapCatalogScript := preload("res://game/world/map_catalog.gd")
 const PlaceMapScript := preload("res://game/world/place_map.gd")
 const MapSceneryRulesScript := preload("res://game/world/map_scenery_rules.gd")
 const ProgressionScript := preload("res://game/state/progression.gd")
-
-var _fails := 0
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _initialize() -> void:
@@ -136,6 +130,7 @@ func _initialize() -> void:
 			and ProgressionScript.clamp_experience(12345) == 12345,
 			"ClampExperience 负数/上限/原值")
 	_ok(ProgressionScript.next_level_experience(1) == 20
+			and ProgressionScript.next_level_experience(49) == 817116
 			and ProgressionScript.next_level_experience(50) == 999999
 			and ProgressionScript.next_level_experience(51) > ProgressionScript.next_level_experience(50),
 			"NextLevelExperience 表内(1/50) + 50后线性外推(51)")
@@ -143,6 +138,24 @@ func _initialize() -> void:
 			and ProgressionScript.level_for_experience(19) == 1
 			and ProgressionScript.level_for_experience(0x7FFFFFFF) == 99,
 			"LevelForExperience 2/1/99")
+	var previous_threshold := 0
+	var previous_cost := 0
+	for level in range(1, ProgressionScript.MAXIMUM_LEVEL):
+		var threshold := ProgressionScript.next_level_experience(level)
+		var cost := threshold - previous_threshold
+		_ok(cost > previous_cost and ProgressionScript.level_for_experience(threshold - 1) == level
+				and ProgressionScript.level_for_experience(threshold) == level + 1, "历练门槛与单级开销 %d" % level)
+		previous_threshold = threshold
+		previous_cost = cost
+	_ok(ProgressionScript.battle_experience(6, false, 4200, 35, 34) == 1550
+			and ProgressionScript.battle_experience(6, true, 9400, 35, 34) == 9500
+			and ProgressionScript.battle_experience(6, false, 0, 35, 34) == 0,
+			"蜀地野战与攻城分开结算")
+	var large_army := ProgressionScript.battle_experience(6, false, 65535 * 5, 35, 34)
+	_ok(large_army > 1550 and large_army < 3100
+			and ProgressionScript.battle_experience(6, false, 4200, 35, 36) < 1550
+			and ProgressionScript.battle_experience(6, false, 4200, 35, 50) == ProgressionScript.battle_experience(6, false, 4200, 35, 43),
+			"大兵团经验收益递减，超出敌军八级后不再降低")
 	_ok(BattleLoadout.restored_strategy_points(159, 10) == 0
 			and BattleLoadout.restored_strategy_points(160, 10) == 6,
 			"BattleLoadout 桩 RestoredStrategyPoints(智160,上限10)=10*160/255=6")

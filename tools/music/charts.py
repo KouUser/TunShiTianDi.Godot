@@ -1,4 +1,4 @@
-"""Concert pitch and phrase cues for the 19 in-game themes."""
+"""Concert pitch and phrase cues for the campaign and the three time-rift battles."""
 
 from dataclasses import dataclass
 
@@ -19,7 +19,26 @@ class Score:
     changes: str
 
 
+# FC2 battle cues use one Ogg each. The sample offsets are the original
+# loop points. Keep the intro and the repeating 64 beats separate.
+RIFT_LOOPS = {"03": 256410, "05": 294740, "06": 352248}
+
 SCORES = {
+    "03": Score(
+        20, 16, 0, "Ab", 0.78, "CVCVPEVC", "6768778977787789",
+        "Eo . . D5 Eo . . D5 Eo . . D5 Eo . . F5 "
+        "Db Eb Fm . Db Eb Fm . Db Eb Fm . Db Eb C5 .",
+    ),
+    "05": Score(
+        23, 16, 0, "Db", 0.92, "CVPECEVC", "8789778978898899",
+        "Bbm Ab Ebm F5 " * 3 + "Bb5 Ab5 Ebm F5 "
+        "Gb Ab Bbm . Gb Ab Bb5 Gb5 Gb Ab Bbm . Gb Ab Bbm .",
+    ),
+    "06": Score(
+        22, 20, 0, "Gb", 1.0, "VCVCECVC", "9889789988998999",
+        "Ebm . Db5 . B . Db5 Bb5 " * 2
+        + "B . Db . Ebm Db5 C5 . B . Db . Ebm . . .",
+    ),
     "20": Score(
         32,
         1,
@@ -177,6 +196,9 @@ SCORES = {
 
 # Preludes do not recur in the looping section.
 PRELUDES = {
+    "03": "D5 . . . F5 Db5 F5 .",
+    "05": "F5 Gb5 Bb5 Gb5 Gb5 . Ab .",
+    "06": "D5 C5 Eb5 Db5 C5 Bb5 B5 . Db5 .",
     "22": "D G C#m A5 A E5 Es Am",
     "23": "Gm .",
     "24": "A .",
@@ -201,6 +223,8 @@ def chords(text):
             out.append(())
         else:
             root = pitch_class(name)
-            steps = {"m": (0, 3, 7), "5": (0, 7), "s": (0, 5, 7)}.get(name[-1], (0, 4, 7))
+            steps = {"m": (0, 3, 7), "5": (0, 7), "s": (0, 5, 7), "o": (0, 3, 6)}.get(
+                name[-1], (0, 4, 7)
+            )
             out.append(tuple((root + interval) % 12 for interval in steps))
     return out

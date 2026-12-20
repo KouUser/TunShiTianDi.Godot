@@ -11,13 +11,13 @@ static func variant(texture: Texture2D) -> Texture2D:
 		return null
 	if _cache.has(texture):
 		return _cache[texture]
-	var image := texture.get_image()
+	var image := ActorOutline.source_pixels(texture)
 	if image == null:
 		return texture
 	var transposed := Image.create_empty(image.get_height(), image.get_width(), false, Image.FORMAT_RGBA8)
 	for y in transposed.get_height():
 		for x in transposed.get_width():
 			transposed.set_pixel(x, y, image.get_pixel(y, x))
-	var result := ImageTexture.create_from_image(transposed)
+	var result := ActorOutline.from_image(transposed)
 	_cache[texture] = result
 	return result

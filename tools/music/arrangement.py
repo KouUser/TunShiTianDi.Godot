@@ -6,10 +6,10 @@ from math import cos, pi, sin
 import instruments as folk
 import numpy as np
 import sample_bank
-from charts import PRELUDES, SCORES, chords, pitch_class
+from charts import PRELUDES, RIFT_LOOPS, SCORES, chords, pitch_class
 from instruments import RATE, hz
 
-WAR = {"23", "24", "25", "26"}
+WAR = {"23", "24", "25", "26"} | set(RIFT_LOOPS)
 GRAND = WAR | {"22", "27", "28", "2a", "2c", "2d", "2f", "32"}
 STRINGS = {"violin", "cello", "vln_sp", "vc_sp", "bass", "viola"}
 WINDS = {"flute", "oboe", "horn", "horn_sp", "trp", "trp_sp", "tbn"}

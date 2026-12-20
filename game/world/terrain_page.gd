@@ -13,6 +13,8 @@ const TENT_ROOMS := [76, 77, 78, 79, 80, 107, 114, 115, 116, 118, 119, 122]
 
 # 墙顶和墙脚占用额外的画面空间，不参与寻路、传送和编辑格坐标。
 static func wall_margin(place: int, category: int) -> int:
+	if TimeRiftMap.SITE_NAMES.has(place):
+		return 0 # 二代原图已包含墙顶和墙脚。
 	if category in [3, 6] or (category == 4 and place in TENT_ROOMS):
 		return 1
 	if category == 5 and place != 127:
@@ -23,6 +25,8 @@ static func wall_margin(place: int, category: int) -> int:
 
 # 城南墙脚之外要多一行承接阴影。仅增加画面，不能让补景盖回这一行。
 static func foot_margin(place: int, category: int) -> int:
+	if TimeRiftMap.SITE_NAMES.has(place):
+		return 0
 	return wall_margin(place, category) + int(category == 5 and place != 127)
 
 

@@ -1,4 +1,17 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/story/story3_selfcheck.gd
+#
+# 基线：RomDatabase.Load() + GameState.NewGame(false)，duck 假 app = 本文件内联
+#   含本批 32 个分部字段 → 同时验证入口守护 `"x" in app` 双面）。
+# 渲染面规避（模块头决策注记）：
+#   - GuanZhang 全流程含 BeginVisualTransition/RedrawSourceFieldPrepared（真身渲染
+#     捕获需 PixelScreen/RomArt 全栈）→ 测试止于 ApplyOriginalGuanZhangState 的
+#     纯状态面 + Cancel/Sample/Update 的 gating 面；键完成回调（含转场）不驱动。
+#   - YuanShang 的 RedrawBeforeMotion/RedrawFinal/Complete 三信号在测试端以
+#     SignalHandler 包装器代答（等价源 RedrawCompleted 续作；Complete 仅记录，
+#     真实 CancelYuanShangScene 随后直接调用断言）；Persist/PresentMotion/HideNpc
+#     走模块真身 ConsumeYuanShangSignal。
+# 有意 push_error（stderr 出现 ERROR 行属预期）：GuanZhang Start 双 guard、
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -13,6 +26,7 @@ const LB := preload("res://game/story/game_lu_bu_departure.gd")
 const Rules := preload("res://game/story/yuan_shang_rules.gd")
 
 
+## 声明本批 32 分部字段 → 入口守护在此恒 false=字段在场，走真实逻辑）。
 # 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
 class FakeApp extends Node:
 	var database = null
@@ -129,16 +143,7 @@ class FakeDialogue extends RefCounted:
 	var callbacks: Array = []
 
 
-var _fails := 0
 var _db = null
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _make_app() -> FakeApp:
@@ -169,7 +174,6 @@ func _initialize() -> void:
 	_db = RomDatabaseScript.load_data()
 	_ok(_db != null, "RomDatabase.Load() 成功")
 
-	# ════ 0) 伴生规则类 YuanShangRules（真身，stubs 桩已销）════
 	_ok(Rules.CALLER_TOKEN == 0xA903 and Rules.PLACE == 0x67 and Rules.NPC_SLOT == 4 \
 		and Rules.GENERAL_ID == 0x27 and Rules.BATTLE_ID == 0x17 \
 		and Rules.HOLD_FRAMES == 32 and Rules.RETURN_BLACK_FRAMES == 22 \

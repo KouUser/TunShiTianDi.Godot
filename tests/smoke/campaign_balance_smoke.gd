@@ -11,6 +11,10 @@ const STAGES := [
 const FOLLOW_UP := {77: 54, 70: 71}
 const SHOPS := [[0], [2, 4], [6, 8], [10, 13], [15, 19], [21, 24], [28, 30], [32, 34]]
 const C := BattleTypes.BattleCommand
+const SiegeOrders := preload("res://tests/smoke/siege_orders.gd")
+const ROUTE_PATH := "user://siege_route.bin"
+var record_sieges := false
+var siege_entries := {}
 # 可选的后两章配装，用 --accessories=A 或 B。默认沿用实际掉落，两套阵容合计覆盖九件饰品。
 const ACCESSORY_SETS := {
 	"A": {
@@ -60,6 +64,11 @@ var started := Time.get_ticks_msec()
 
 func _initialize():
 	for arg in OS.get_cmdline_user_args():
+		if arg == "--record-sieges":
+			record_sieges = true
+			use_sites = true
+			coordinate_party = true
+			extra_training = true
 		if arg.begins_with("--wild="):
 			wild_per_gate = maxi(0, arg.get_slice("=", 1).to_int())
 		if arg.begins_with("--accessories="):
@@ -106,23 +115,45 @@ func _initialize():
 		if index == 4:
 			replace(185, 0xD7)
 			replace(184, 0xD5)
+		if record_sieges and index == 6:
+			# 后两章关张已离队，补回赵云、魏延，沿用本路线取得的装备。
+			replace(169, 215)
+			replace(170, 66)
+			state.formation = [215, 66, 65, 176, 213]
 
 		for shop in SHOPS[index]:
 			for id in database.data.shops[shop].item_ids:
 				if not stock.has(id):
 					stock.append(id)
+		if detail:
+			var shop_attack := 0
+			var defense := [0, 0, 0, 0]
+			for item_id in stock:
+				var group := FieldInventoryRules.equipment_group(item_id)
+				if group == 0:
+					shop_attack = maxi(shop_attack, database.item(item_id).attack)
+				elif group in [1, 2, 3]:
+					defense[group] = maxi(defense[group], database.item(item_id).defense)
+			var veteran_attack := 0
+			for item_id in BattleLoadout.VETERAN_WEAPONS[state.chapter]:
+				veteran_attack = maxi(veteran_attack, database.item(item_id).attack)
+			print("Supply ", state.chapter, " shop=", shop_attack, "/", mini(255, defense[1]+defense[2]+defense[3]), " veteran=", veteran_attack)
 		for id in STAGES[index]:
 			for i in wild_per_gate:
 				if not train():
 					return fail("野外 %d" % id)
 			prepare()
+			if record_sieges:
+				# 保存首次出击前的队伍，失败重试和补练不能抬高本关的测试等级。
+				siege_entries[id] = state.to_dict().duplicate(true)
 			var success := false
-			for attempt in 12:
+			var attempts := 24 if record_sieges else 12
+			for attempt in attempts:
 				if assault(id):
 					success = true
 					break
 				retry += 1
-				if attempt == 11:
+				if attempt == attempts - 1:
 					break
 				if extra_training and attempt % 3 == 2:
 					for i in 4:
@@ -147,6 +178,12 @@ func _initialize():
 		return fail("结算")
 	if not extra_training and wild != (won - FOLLOW_UP.size()) * wild_per_gate:
 		return fail("野战场次")
+	if record_sieges:
+		var output := FileAccess.open(ROUTE_PATH, FileAccess.WRITE)
+		if output == null:
+			return fail("写入攻城测试队伍")
+		output.store_var(siege_entries)
+		output.close()
 	print("战役模拟耗时 %d ms" % (Time.get_ticks_msec() - started))
 	print("Field upgrades=%d veteran_drops=%d wild_retries=%d accessories=%d" % [field_upgrades, veteran_drops, wild_failures, equipped_accessories])
 	print("SMOKE campaign OK drops=%d swaps=%d tactics=%d formations=%d income=%d spent=%d" % [
@@ -328,55 +365,10 @@ func prepare_accessories() -> bool:
 
 
 func fight(id: int) -> bool:
-	seed_value += 5077
-	state.random_seed = seed_value
+	if not simulate_battle(id):
+		return false
 	var fixed := id >= 0
-	var enemies: Array
-	if fixed:
-		enemies = GameBattle.build_garrison(self, database.data.battles[id])
-	else:
-		var seed_box := [seed_value]
-		enemies = EncounterRules.build_party(database, state.chapter, 2, seed_box, null, state.formation)
-		state.random_seed = seed_box[0]
-	for i in enemies.size():
-		if enemies[i].id > 4:
-			enemies[i].agility = BattleLoadout.initial_speed(database, state, enemies[i].id, 7 + i)
-	if state.chapter >= 7 and not accessory_set.is_empty() and not prepare_accessories():
-		push_error("无法完成饰品组 " + accessory_set + " 配装")
-		return false
-	var previous = battle
-	battle = BattleEngine.new(GameBattle.build_allies(self), enemies, state.random_seed)
-	battle.previous_wave_loot = BattleOfficerLoot.previous_wave_reward(previous, id)
-	battle.database = database
-	battle.chapter = state.chapter
-	battle.fixed_battle_id = id
-	battle.is_fixed_battle = fixed
-	apply_site(id)
-	battle.formation_level = state.level
-	battle.allied_sp = state.sp
-	battle.allied_strategist_id = state.strategist_id
-	battle.allied_strategy_capacity = state.strategy_capacity
-	battle.allied_starting_sp_spent = state.spent_sp
-	battle.allied_tactic_ids = SanguowaiTactics.player_tactics(state.strategist_id, state.level)
-	battle.set_initial_formation(0, state.map_formation_id)
-	GameBattle.configure_enemy_battle(self, id, enemies)
-	if detail and fixed:
-		print("  Gate ", id, " XP ", state.experience, " gold ", state.gold,
-			" team ", battle.allies.map(func(u): return [u.max_soldiers, u.attack, u.defense]),
-			" vs ", battle.enemies.map(func(u): return [u.max_soldiers, u.attack, u.defense]))
-	if fixed and BattleOpeningRules.forces_enemy_surprise(id):
-		battle.advance_enemy_surprise_round()
-	while battle.outcome == 0 and battle.round_number < 160:
-		if battle.pending_interaction != null:
-			battle.answer_interaction(false)
-			continue
-		for i in battle.allies.size():
-			if battle.can_command_officer(0, i):
-				battle.queue_command(i, choose(i))
-		battle.advance_round()
-
-	if battle.outcome != BattleTypes.BattleOutcome.VICTORY:
-		return false
+	var enemies: Array = battle.enemies
 	GameBattle.commit_battle_state(self, null)
 	if fixed:
 		var remaining := 0
@@ -483,3 +475,61 @@ func choose(i: int):
 			tactics += 1
 			return C.tactic(skill, target)
 	return C.attack(target)
+
+
+# 对照试验只跑战斗，不结算经验、战利品或剧情。
+func simulate_battle(id: int, rush := false) -> bool:
+	seed_value += 5077
+	state.random_seed = seed_value
+	var fixed := id >= 0
+	var enemies: Array
+	if fixed:
+		enemies = GameBattle.build_garrison(self, database.data.battles[id])
+	else:
+		var seed_box := [seed_value]
+		enemies = EncounterRules.build_party(database, state.chapter, 2, seed_box, null, state.formation)
+		state.random_seed = seed_box[0]
+	for i in enemies.size():
+		if enemies[i].id > 4:
+			enemies[i].agility = BattleLoadout.initial_speed(database, state, enemies[i].id, 7 + i)
+	if state.chapter >= 7 and not accessory_set.is_empty() and not prepare_accessories():
+		push_error("无法完成饰品组 " + accessory_set + " 配装")
+		return false
+	var previous = battle
+	battle = BattleEngine.new(GameBattle.build_allies(self), enemies, state.random_seed)
+	battle.previous_wave_loot = BattleOfficerLoot.previous_wave_reward(previous, id)
+	battle.database = database
+	battle.chapter = state.chapter
+	battle.fixed_battle_id = id
+	battle.is_fixed_battle = fixed
+	apply_site(id)
+	battle.formation_level = state.level
+	battle.allied_sp = state.sp
+	battle.allied_strategist_id = state.strategist_id
+	battle.allied_strategy_capacity = state.strategy_capacity
+	battle.allied_starting_sp_spent = state.spent_sp
+	battle.allied_tactic_ids = SanguowaiTactics.player_tactics(state.strategist_id, state.level)
+	battle.set_initial_formation(0, state.map_formation_id)
+	GameBattle.configure_enemy_battle(self, id, enemies)
+	if detail and fixed:
+		print("  Gate ", id, " XP ", state.experience, " gold ", state.gold,
+			" team ", battle.allies.map(func(u): return [u.max_soldiers, u.attack, u.defense]),
+			" vs ", battle.enemies.map(func(u): return [u.max_soldiers, u.attack, u.defense]))
+	if fixed and BattleOpeningRules.forces_enemy_surprise(id):
+		battle.advance_enemy_surprise_round()
+	while battle.outcome == 0 and battle.round_number < 160:
+		if battle.pending_interaction != null:
+			battle.answer_interaction(false)
+			continue
+		if rush:
+			battle.auto_attack_round()
+			continue
+		if record_sieges and fixed and (state.chapter >= 7 or id in [75, 79]):
+			SiegeOrders.issue_orders(battle)
+		else:
+			for i in battle.allies.size():
+				if battle.can_command_officer(0, i):
+					battle.queue_command(i, choose(i))
+		battle.advance_round()
+
+	return battle.outcome == BattleTypes.BattleOutcome.VICTORY

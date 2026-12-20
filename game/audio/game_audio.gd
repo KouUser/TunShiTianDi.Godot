@@ -1,4 +1,4 @@
-## FC 原声与新版编曲共用曲号、首遍和循环点。音效及计策音独立播放。
+## FC 原声与增强版共用曲号、首遍和循环点。音效及计策音独立播放。
 class_name GameAudio
 extends Node
 
@@ -12,11 +12,11 @@ const MUSIC_TRACK_COUNT: int = SoundRules.RIFT_DECISIVE_MUSIC + 1
 
 const AUDIO_ROOT: String = "res://assets/resources/Rom/Audio/"
 const CATALOG_PATH: String = AUDIO_ROOT + "audio_catalog.json"
-# 二代原声由 Ogg 导入设置指定循环起点，两种配乐设置共用同一份音频。
+# 时空错乱的两版音频各自包含前奏和循环段，导入时使用同一循环点。
 const RIFT_TRACKS := {
-	SoundRules.RIFT_PATROL_MUSIC: AUDIO_ROOT + "FC2/music_03.ogg",
-	SoundRules.RIFT_STORY_MUSIC: AUDIO_ROOT + "FC2/music_05.ogg",
-	SoundRules.RIFT_DECISIVE_MUSIC: AUDIO_ROOT + "FC2/music_06.ogg",
+	SoundRules.RIFT_PATROL_MUSIC: "music_03.ogg",
+	SoundRules.RIFT_STORY_MUSIC: "music_05.ogg",
+	SoundRules.RIFT_DECISIVE_MUSIC: "music_06.ogg",
 }
 
 var introduction: AudioStreamPlayer
@@ -133,7 +133,7 @@ func track(id: int) -> void:
 		return
 	if current != id:
 		play(id)
-	elif _playing_fc != GameplaySettings.fc_bgm() and id <= 0x2E:
+	elif _playing_fc != GameplaySettings.fc_bgm() and (id <= 0x2E or RIFT_TRACKS.has(id)):
 		# 同一首曲子的两版采样数一致，在原来所在的首遍或循环段内继续。
 		var intro := _intro_pending >= 0
 		var player := introduction if intro else looping
@@ -253,7 +253,8 @@ func _ensure_catalog() -> void:
 
 func _music_path(id: int, intro: bool) -> String:
 	if RIFT_TRACKS.has(id):
-		return "" if intro else RIFT_TRACKS[id]
+		var folder := "FC2/" if GameplaySettings.fc_bgm() else "Rift/"
+		return "" if intro else AUDIO_ROOT + folder + RIFT_TRACKS[id]
 	_ensure_catalog()
 	var track: CatalogTrack = _catalog.get(id)
 	var root := AUDIO_ROOT + ("FC/" if GameplaySettings.fc_bgm() else "")

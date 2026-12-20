@@ -1,4 +1,28 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/ui/overview_selfcheck.gd
+#
+# FieldItemLabels/FieldItemIndices 经泛型 _RtCall load 路径命中 game_menus 真身。
+# 概览打开走 GameMenus.ShowFieldCommandMenu（与运行时同一 lambda 装配面），
+# 绘制走 MenuPanel.Draw→ContentDraw 真身。
+#
+# 断言面（任务书强制项）：
+# 1. NewGame+place5 基线（state.place==5）。
+# 2. 概览打开→Draw 一帧：命令数>0、逐命令界内（X∈[0,CanvasWidth)、Y∈[0,240)、
+#    W/H>0）、首命令=全屏黑幕 Fill(0,0,0,102)、七命令标签+大将/军师/谋/历练/经验/兵粮
+#    文本齐全、光标图元恰 1、Frame 窗口≥4。
+# 3. 「缩略图 1 点采样 == WorldVisualRules/RomArt 推导」：本文件源面 grep 无
+#    MapBlock/WorldVisualRules 消费点（地图缩略块 N/A，见 game_field_overview.gd
+#      a) 白底 Draw 后 (2,2) 角点 == BlendOver(white,(0,0,0,102)) == (153,153,153,255)；
+#      b) 概览帧内大将缩略图 blit 的 X/Y/W/H == FieldMenuLayout.Rect(-690,376,200,200)
+#         逐值（设计空间常数 → 画布几何推导）；
+#      c) 独立 ScaledPortrait 光栅 1 点采样 == RomArt FullSizePortrait 源像素按
+#         border=0 的 SliceCoordinate 线性映射（pixel_screen L309-317）推导值。
+# 4. 光标推进：Selection 0→1 光标 Y 下移；team 弹层第二光标；rosterSelection=0 光标；
+#    7 槽上限（roster 9 项→兵力行 7 行）。
+# 5. Present 系直调不崩 + 效果断言：PartyPicker(teamPage)/Popup(labels 快照语义)/
+#    Skills(Columns=2、WrapSelection=false、20/页翻页、灰度着色、空表文案)/
+#    List(Save 分页 first=Selection/3*3 精确、orderedNames 双栏)/Inventory
+#    (pickingOfficer/无选中/有选中/frozen/装备五态 + 兵力武力智力速度盾牌、右栏兵粮)。
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -7,7 +31,6 @@ const OverviewMod := preload("res://game/ui/game_field_overview.gd")
 const MenusMod := preload("res://game/ui/game_menus.gd")
 const FC := OverviewMod.FieldCommand
 
-var _fails := 0
 var _finished := false
 
 
@@ -15,14 +38,6 @@ func _guard_quit() -> void:
 	if not _finished:
 		printerr("SMOKE RTO ABORTED (mid-script runtime error)")
 		quit(1)
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 # 菜单和对话的回调会引用宿主。由场景树统一释放，避免循环持有整份数据库。
@@ -276,7 +291,6 @@ func _initialize() -> void:
 	_ok(_cursors(s4).size() == 2, "rosterSelection=0 → 命令列+花名册双光标 got=%d" % _cursors(s4).size())
 	_assert_in_bounds(s4, "roster 9 项帧")
 
-	# ═══ 4) Present 系直调（桩→真身语义升级面）═══
 	# 4a) PresentFieldPartyPicker（teamPage=1 消费点 game_menus L467 同参形）
 	app.menu = _menu(_entries(["刘备", "关羽", "张飞"]))
 	OverviewMod.present_field_party_picker(app, FC.GENERALS, 1)
@@ -304,7 +318,7 @@ func _initialize() -> void:
 	var skills25: Array = []
 	for i in 25:
 		labels25.append("技%02d" % i)
-		skills25.append([i + 1, i % 2 == 0])
+		skills25.append([i + 1, i % 2 == 0])  # [Cost, Enabled]（RTB2 §D 约定）
 	app.menu = _menu(_entries(labels25))
 	OverviewMod.present_field_skills(app, skills25, "暂无可用计策")
 	_ok(app.menu.columns == 2 and app.menu.wrap_selection == false,

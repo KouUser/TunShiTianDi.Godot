@@ -71,7 +71,7 @@ func _run() -> void:
 	await _enter(titles[0])
 	_check(panel.entries.size() == (5 if GameDisplay.touch_enabled else 4), "common options")
 	await _cycle(["文字速度", "音量", "背景音乐", "按键记忆"],
-			[["正常", "瞬间"], ["0%", "25%", "50%", "75%", "100%"], ["FC版", "新版"], toggle], [0, 3, 0, 0])
+			[["正常", "瞬间"], ["0%", "25%", "50%", "75%", "100%"], ["FC版", "增强版"], toggle], [0, 3, 0, 0])
 	await _press("fc_confirm")
 	_check(GameplaySettings.input_memory(), "remember settings cursor")
 	if DisplayServer.get_name() != "headless":

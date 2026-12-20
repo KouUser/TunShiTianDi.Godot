@@ -387,7 +387,7 @@ func _run() -> void:
 	GameplaySettings.set_crt_filter(false)
 	_check(not GameplaySettings.actor_outline(), "关闭人物描边后重新加载")
 	GameplaySettings.set_actor_outline(true)
-	_check(not GameplaySettings.fc_bgm(), "新版配乐设置保留")
+	_check(not GameplaySettings.fc_bgm(), "增强版配乐设置保留")
 	GameplaySettings.set_fc_bgm(true)
 	GameplaySettings.set_pixel_font(false)
 	GameplaySettings.set_input_memory(false)

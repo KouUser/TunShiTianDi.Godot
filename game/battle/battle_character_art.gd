@@ -6,6 +6,14 @@ const RESOURCE_FOLDER := "res://assets/resources/SanguowaiArt/"
 const SOURCE_SHA256 := "8c2d24803049a9a834a81050137cab17734eec6943e3a3a3ab41946796768c94"
 const CHARACTER_COUNT := 240
 const ZUO_CI_PORTRAIT := "Portraits/portrait_second_57b4e15b062f"
+# 默认目录中这五位选用一代。单选二代时恢复原来的二代配色。
+const SECOND_PORTRAITS := {
+	38: "Portraits/portrait_second_f7458b8f09f5",
+	87: "Portraits/portrait_second_0cbad0cefeef",
+	102: "Portraits/portrait_second_169a53749349",
+	136: "Portraits/portrait_second_0386fb930922",
+	204: "Portraits/portrait_second_cc3d07c40dc4",
+}
 
 class Entry:
 	var id: int = 0
@@ -96,6 +104,8 @@ var walking: Array[PixelImage] = []
 var field_walking: Array[PixelImage] = []
 var portraits: Array[PixelImage] = []
 var full_size_portraits: Array[PixelImage] = []
+var _first_atlas: Image
+var _first_portraits := {}
 var battle_colors = []
 
 func _init(database: RomDatabase) -> void:
@@ -185,6 +195,25 @@ func get_battle_colors(id: int) -> Variant:  # Array[Color] 或 null
 		return null
 	return battle_colors[id]
 
+func _alternate_portrait(id: int, large: bool) -> PixelImage:
+	match GameplaySettings.portrait_style():
+		GameplaySettings.PortraitStyle.FIRST:
+			if not _first_portraits.has(id):
+				if _first_atlas == null:
+					_first_atlas = preload("res://assets/resources/SanguowaiArt/Portraits/fc1_atlas.png").get_image()
+				var cell := Vector2i(id % 16, id >> 4) * 48
+				var image := _first_atlas.get_region(Rect2i(cell, Vector2i(48, 48)))
+				image.convert(Image.FORMAT_RGBA8)
+				var pixels := build_pixels_parallel(image.get_data(), 48, 48)
+				_first_portraits[id] = PixelImage.from_pixels(48, 48, pixels, null, ImageTexture.create_from_image(image))
+			return _first_portraits[id]
+		GameplaySettings.PortraitStyle.SECOND:
+			if SECOND_PORTRAITS.has(id):
+				var path: String = SECOND_PORTRAITS[id]
+				return load_data(path + "_native", 96, 96) if large else load_data(path, 48, 48)
+	return null
+
+
 func portrait(id: int) -> PixelImage:
 	if id == ZuoCiTrial.SPEAKER_ID:
 		return load_data(ZUO_CI_PORTRAIT, 48, 48)
@@ -195,6 +224,9 @@ func portrait(id: int) -> PixelImage:
 	var character = database.character(id)
 	if character == null or not character.has_portrait:
 		return null
+	var alt := _alternate_portrait(id, false)
+	if alt != null:
+		return alt
 	if portraits[id] == null:
 		portraits[id] = load_data(entries[id].portrait, 48, 48)
 	return portraits[id]
@@ -209,6 +241,9 @@ func full_size_portrait(id: int) -> PixelImage:
 	var character = database.character(id)
 	if character == null or not character.has_portrait:
 		return null
+	var alt := _alternate_portrait(id, true)
+	if alt != null:
+		return alt
 	if full_size_portraits[id] == null:
 		full_size_portraits[id] = portrait(id) if entries[id].full_size_portrait == "" \
 			else load_data(entries[id].full_size_portrait, 96, 96)

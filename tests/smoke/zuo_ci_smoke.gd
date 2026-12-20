@@ -134,6 +134,9 @@ func challenge(accept := true) -> bool:
 	check(has_zuo_ci_face(app.menu.dialogue_backdrop), "邀战确认时保留左慈头像和姓名")
 	app.menu.entries[0 if accept else 1].selected.call()
 	if not accept:
+		check(app.mode == ScreenMode.DIALOGUE and app.menu == null and has_zuo_ci_face(app.dialogue)
+				and "沉得住气" in app.dialogue.current, "拒绝后左慈答话，选择框已关闭")
+		settle()
 		return app.mode == ScreenMode.WORLD
 	for i in 1600:
 		tick(false)

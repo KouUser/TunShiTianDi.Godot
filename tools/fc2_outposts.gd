@@ -124,7 +124,8 @@ func inside(p) -> void:
 	var door: int = p.ids.find(0x90, (y + height - 1) * p.size.x + x) % p.size.x
 	assert(p.at(x + width - 1, y) == 0x19 and p.at(door, y + height - 1) == 0x90)
 	p.surface([0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d], 6, "18")
-	p.surface([0x90, 0x01, 0x02], 0x0e, "78")
+	# 台子右边的 a1/a2 是原版画了投影的通路，阴影由场景实时生成。
+	p.surface([0x90, 0x01, 0x02, 0xa1, 0xa2], 0x0e, "78")
 	# 后帘移到预留的一排，原墙格露出帐内地面。
 	assert(y > 0)
 	for j in range(-1, height):
@@ -164,5 +165,17 @@ func inside(p) -> void:
 				p.stamp(col, row, 0x0e, mat)
 				p.stamp(col + 1, row + 1, 0x0e, "58")
 			elif id == 0x61 and p.at(col - 1, row) != 0x61:
-				var count: int = p.span(col, row, [0x61]) - 1
-				p.stamp(col, row, 0x0e, "80" + "81".repeat(count) + "82/88" + "89".repeat(count) + "8a")
+				_command_table(p, col, row)
+
+
+func _command_table(p, x: int, y: int) -> void:
+	var width: int = p.span(x, y, [0x61])
+	assert(width >= 2 and p.span(x, y + 1, [0x60]) == width)
+	# 二代营帐的台沿和木座只重复中段，框内沿用一代 61 格的织纹。
+	var middle := width - 2
+	p.stamp(x, y, 0x0e, "83" + "84".repeat(middle) + "85/8b" + "8c".repeat(middle) + "8d")
+	for i in width:
+		var left := 3 if i == 0 else 0
+		var right := 12 if i == width - 1 else 16
+		var cloth := Rect2i(16 + left, 6 * 16 + 3, right - left, 13)
+		p.canvas.blit_rect(p.fallback, cloth, Vector2i((x + i) * 16 + left, y * 16 + 3))

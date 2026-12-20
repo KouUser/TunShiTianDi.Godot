@@ -1,6 +1,5 @@
 extends SceneTree
 
-const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 
 var _fails := 0
 var _checks := 0
@@ -58,6 +57,23 @@ func _check_shared_gauge(app: GameApplication, view: BattleView) -> void:
 		_ok(allied.material.get_shader_parameter("ink") == PaletteDisplay.color(0x28 if plain else 0x26)
 				and enemy.material.get_shader_parameter("ink") == PaletteDisplay.color(0x22 if plain else 0x28),
 				"重用战斗节点时关羽和周瑜分别在平地和水面显示黄条")
+	# 相同画面重画时不应反复隐藏角色，清空一帧时仍要让所有部件退场。
+	var unit := scene.unit(0, 0)
+	var changes := [0]
+	var record := func(): changes[0] += 1
+	for part in [unit.body, unit.readout, unit.bar]:
+		part.visibility_changed.connect(record)
+	ui.begin(428, &"BattleHud", scene)
+	view.draw(ui, battle, state)
+	ui.finish()
+	_ok(changes[0] == 0 and unit.body.visible and unit.readout.visible and unit.bar.visible,
+			"战场重复绘制保持常驻部件可见")
+	for part in [unit.body, unit.readout, unit.bar]:
+		part.visibility_changed.disconnect(record)
+	ui.begin(428, &"BattleHud", scene)
+	ui.finish()
+	_ok(not unit.body.visible and not unit.readout.visible and not unit.bar.visible,
+			"清空战场时不残留上一帧的武将和读数")
 
 
 func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
@@ -222,6 +238,27 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _check_unreadable_sheet(scene: BattleScene) -> void:
+	# 占位纹理有尺寸但没有 CPU 图像，模拟设备无法回读。不能整张图集贴上屏。
+	var source := PlaceholderTexture2D.new()
+	source.size = Vector2(96, 16)
+	var pose := AtlasTexture.new()
+	pose.atlas = source
+	pose.region = Rect2(16, 0, 16, 16)
+	var actor := WorldScene.ACTOR_SCENE.instantiate() as FieldActor
+	actor._show_frame(pose)
+	_ok(actor.texture == source and actor.region_enabled and actor.region_rect == pose.region
+			and actor.offset == Vector2(-8, -8), "unreadable walk sheet uses original source region")
+	actor.free()
+	scene.begin(Vector2.ZERO, 1.0, 256)
+	scene.place_sprite("Actor", source, pose.region, Vector2i(30, 12), true, false, Color.WHITE, 1)
+	scene.finish()
+	var sprite: Sprite2D = scene.get_node("SpriteRoot").get_child(0)
+	_ok(sprite.texture == source and sprite.region_enabled and sprite.region_rect == pose.region
+			and sprite.flip_h and sprite.offset == Vector2.ZERO and sprite.material == null,
+			"unreadable battle sheet keeps original pose and facing")
+
+
 func _run() -> void:
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
 	var app: GameApplication = load("res://game/main/main.tscn").instantiate()
@@ -312,13 +349,16 @@ func _run() -> void:
 			var c = expected[i]
 			var node = sprites[i]
 			var origin: Vector2 = node.position
-			if node is AnimatedSprite2D:
+			if node is FieldActor:
 				origin -= Vector2(8, 8)
 				var region := Rect2i(c.source_x, c.source_y, 16, 16)
 				var expected_frame: Image = c.texture.get_image().get_region(region)
 				var actual: Image = node.current_texture().get_image()
 				_ok(actual.get_size() == region.size and actual.get_data() == expected_frame.get_data(),
 						tag + "original walk frame")
+				_ok(node.current_texture().atlas == c.texture and node.current_texture().region == Rect2(region)
+						and not node.region_enabled and node.offset == Vector2(-9, -9)
+						and _check_ink(node.texture, expected_frame), tag + "outlined walk frame")
 			else:
 				origin += node.offset * node.scale
 				_ok(node.texture == c.texture and node.region_rect == Rect2(c.source_x,c.source_y,c.width,c.height), tag + "source")
@@ -348,20 +388,53 @@ func _run() -> void:
 						and unit.bar.max_value == 64 and unit.bar.value == spec[1]
 						and unit.bar.material.get_shader_parameter("ink") == PaletteDisplay.color(0x28),
 						"troops %d alignment, length and terrain color" % troops)
-	ui.begin(256, &"BattleHud", scene)
 	var tex: PixelImage = app.art.characters.walk(engine.allies[0].id)
-	ui.draw_layer = "Actor"
-	ui.blit(tex,0,0,16,16,66,44,true,null,true)
-	ui.blit(tex,80,0,16,16,90,44,false,null,true)
-	ui.finish()
-	_ok(scene.used_sprites == 2, "two transposed sprites")
-	for i in 2:
-		var sprite: Sprite2D = scene.get_node("SpriteRoot").get_child(i)
-		_ok(sprite.texture.get_size() == Vector2(16, 96)
-				and sprite.region_rect == Rect2(0, 80 * i, 16, 16), "transposed sheet region")
-		_ok(sprite.texture == TransposedTexture.variant(tex.source_texture) and sprite.flip_v == (i == 0), "transposed texture and facing")
+	var transposed := TransposedTexture.variant(tex.source_texture)
+	for outlined in [true, false, true]:
+		GameplaySettings.settings.actor_outline = outlined
+		ui.begin(256, &"BattleHud", scene)
+		ui.draw_layer = "Actor"
+		ui.blit(tex,0,0,16,16,66,44,true,null,true)
+		ui.blit(tex,80,0,16,16,90,44,false,null,true)
+		ui.finish()
+		_ok(scene.used_sprites == 2, "two transposed sprites")
+		for i in 2:
+			var sprite: Sprite2D = scene.get_node("SpriteRoot").get_child(i)
+			var region := Rect2(0, 80 * i, 16, 16)
+			_ok(sprite.region_rect == region and sprite.flip_v == (i == 0) and not sprite.flip_h,
+					"transposed region and facing")
+			if outlined:
+				_ok(not sprite.region_enabled and sprite.offset == Vector2(-9, -9)
+						and _check_ink(sprite.texture, transposed.get_image().get_region(Rect2i(region))),
+						"outlined transposed frame")
+			else:
+				_ok(sprite.region_enabled and sprite.texture == transposed and sprite.offset == Vector2.ZERO
+						and sprite.texture.get_size() == Vector2(16, 96), "original transposed sheet")
 	_ok(not scene.unit(0,0).body.is_visible_in_tree(), "unused actors invisible")
+	_check_unreadable_sheet(scene)
 	scene.set_native_active(false)
 	_ok(not scene.is_visible_in_tree(), "disabled battle")
 	print("SMOKE NATIVE-BATTLE ", "OK" if _fails == 0 else "FAIL", " CHECKS=", _checks, " FAILS=", _fails)
 	quit(0 if _fails == 0 else 1)
+
+
+## 独立按八邻域计算期望颜色，连同四侧新增的透明留白逐点核对。
+func _check_ink(texture: Texture2D, source: Image) -> bool:
+	var image := texture.get_image()
+	var bounds := Rect2i(Vector2i.ZERO, source.get_size())
+	if image.get_size() != bounds.size + Vector2i(2, 2):
+		return false
+	for y in image.get_height():
+		for x in image.get_width():
+			var p := Vector2i(x - 1, y - 1)
+			var expected := source.get_pixelv(p) if bounds.has_point(p) else Color.TRANSPARENT
+			if expected.a8 == 0:
+				expected = Color(0, 0, 0, 0)
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var neighbor := p + Vector2i(dx, dy)
+						if bounds.has_point(neighbor) and source.get_pixelv(neighbor).a8 != 0:
+							expected = Color.BLACK
+			if image.get_pixel(x, y) != expected:
+				return false
+	return true

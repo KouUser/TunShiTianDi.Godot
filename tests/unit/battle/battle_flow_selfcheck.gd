@@ -1,6 +1,27 @@
-extends SceneTree
+# headless 自检。
+# 运行：Godot --headless --path <proj> -s res://tests/unit/battle/battle_flow_selfcheck.gd
+#
+# 设计（rt_core_selfcheck.gd 先例）：
+# - app 不挂场景树：load(GameApplication.gd).new() 后手动 _ready()；树外
+#   add_child 合法，PixelScreenView/GameAudio 子 _ready 不执行（不碰渲染/音频）。
+# - 树外 app.FrameElapsed == get_process_delta_time() == 0 → 全部驱动一律显式
+#   传 deltaTime（决策记录：以显式 dt 取代 FrameElapsed 采样；Update 主循环不跑，
+#   故按 app.Update 的调用序手工驱动 UpdateSpecialBattle→UpdateBattleSurrender）。
+#   取得：本自检用 ResourceLoader.exists 探测，存在 → E 组走真身控制器深跑；
+#   （编译期不引用该文件，故缺席不产生编译错误）。
+#
+# 断言组：
+#   A 进仗参数装配（BuildParty 出敌队 + loadout 字段映射 + BuildAllies 顺序 +
+#     EnemyOpeningFormation 表 + 吕布门 + StartFixedBattle 装配/缺仗兜底）
+#   B 结算字段回写（exp/gold/food 24 位回绕、战果幂等、胜仗 defeatedBattles/
+#     0x630000+(id<<8)+0x90/GeneralAvailable 旗标、speaker 解析）
+#   C 投降门条件 2 例（A451/A45D 候选门 id>=8 且 raw!=0x98；HorseItem=0x2C
+#     付马成功/无马拒绝 + 0x06A 台词上下文 itemId=0x2C + amount=报价）
+#   D 特殊仗表 3 条 id→参数解析（SimaLines/Sides/Waits 行值 + 逐行驱动
+#     speaker/wait 映射 + 0x3D/0x4E 宛城旗标与 defeatedBattles + 复位）
+#   E 真身控制器深跑（进仗 → 3 回合 → 撤退收束 / 胜利判定链 → 战果 → 受降入口）
+extends "res://tests/unit/self_check.gd"
 
-const GameApplicationScript := preload("res://game/main/game_application.gd")
 const BATTLE := preload("res://game/battle/game_battle.gd")
 const SURRENDER := preload("res://game/battle/game_battle_surrender.gd")
 const SPECIAL := preload("res://game/battle/game_special_battles.gd")
@@ -10,16 +31,6 @@ const Contracts := preload("res://game/story/campaign_contracts.gd")
 const CampaignFlags := Contracts.CampaignFlags
 const DialogueWaitRulesScript := preload("res://game/ui/dialogue_wait_rules.gd")
 const DialogueWait := DialogueWaitRulesScript.DialogueWait
-
-var _fails := 0
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 class FakeController extends RefCounted:
@@ -126,6 +137,7 @@ func _delivered_id(fake) -> int:
 	return int(m.id) if m.has("id") else -1
 
 
+## 本次链路里是否出现过该源台词号（参考排版路径才可观测）。
 func _saw_id(fake, wanted: int) -> bool:
 	for m in fake.reference_messages:
 		if m.has("id") and int(m.id) == wanted:
@@ -323,6 +335,33 @@ func _check_cursor_memory(app, enabled: bool) -> void:
 	_ok(next.selection == 0, "新战斗不继承旧指令")
 
 
+func _check_attack_cue(app) -> void:
+	var first = BattleLoadout.from_character(app.database, 169, 35)
+	var second = BattleLoadout.from_character(app.database, 112, 35, true)
+	var battle := BattleEngine.new([first], [second])
+	battle.database = app.database
+	var controller := BattleController.new(app.database, app.art, battle, null, null, null)
+	var strike := BattleTypes.BattleEvent.new()
+	strike.kind = BattleTypes.BattleActionKind.ATTACK
+	strike.target_side = 1
+	controller.state.action = strike
+	var sounds := []
+	controller.action_started = func(event): sounds.append(event)
+	controller.begin_action()
+	controller.tick(7.0 / 60.0, 0, false, false, false)
+	_ok(sounds.is_empty(), "单体攻击前进时不播放挥击声")
+	controller.tick(1.0 / 60.0, 0, false, false, false)
+	_ok(sounds == [strike], "单体攻击出手帧播放音效")
+	controller.tick(1.0 / 60.0, 0, false, false, false)
+	controller.state.hold_attack_position = true
+	controller.begin_action()
+	controller.tick(1.0 / 60.0, 0, false, false, false)
+	_ok(sounds == [strike, strike], "已在前排的连击立即发声，每击只播一次")
+	controller.begin_action()
+	controller.tick(9.0 / 60.0, 0, false, false, false)
+	_ok(sounds.size() == 3, "跳过出手帧也不漏播")
+
+
 func _initialize() -> void:
 	_run_in_tree.call_deferred()
 
@@ -335,6 +374,7 @@ func _run_in_tree() -> void:
 	app.set_process(false)
 	_ok(app.database != null and app.art != null, "app._ready 装配（database/art）")
 	_check_imperial_seal(app.database)
+	_check_attack_cue(app)
 	_check_cursor_memory(app, true)
 	_check_cursor_memory(app, false)
 	var have_controller: bool = ResourceLoader.exists(M_CONTROLLER) and load(M_CONTROLLER) != null
@@ -494,6 +534,7 @@ func _run_in_tree() -> void:
 	var recruit_id: int = int(fixed_target[1])
 	var fake: FakeController = FakeController.new()
 	app.battle_controller = fake
+	# 反证样本：非本仗、recruitEnabled==0 且当前无归属旗标的武将（lead 3:47 指出
 	# +0x90 与 CampaignFlags.GeneralAvailable 同位，故须有反证才算有效断言）。
 	var outsider := -1
 	for entry2 in app.database.data.characters:
@@ -661,6 +702,7 @@ func _run_in_tree() -> void:
 	# 参考排版可用时控制器收 layout.Text（含分页重排），故两侧走同一条比较路径。
 	var want_gold_text: String = expected_gold_text if expected_layout == null \
 			else String(expected_layout.text)
+	# 006A 模板仅显示 amount（lead 实测 itemId 不进模板）：itemId=0x2C 的装配正确性
 	# 由 C2 的 context.itemId 直读断言承担，此处只校台词号 + 渲染文本。
 	_ok(_delivered_id(fake4) == SurrenderRules.GOLD_DIALOGUE
 			and _delivered_text(fake4) == want_gold_text,
@@ -795,6 +837,7 @@ func _run_in_tree() -> void:
 	print("  info E1 EnemySp=%d（C#：先写 255，InitializeBattle 尾部 InitializeEnemyTactics 按武将策点重算；硬断言在 A5）"
 			% app.battle.enemy_sp)
 	# E08B/E711：Id>4 的敌将按物理槽 7+index 装载初始速度；Id<=4 的通用兵由
+	# BattleEngine 构造期自持章节统计（非本批语义，不参与断言）。
 	var slot_checked := 0
 	var slot_ok := true
 	for index in range(deep_enemies.size()):

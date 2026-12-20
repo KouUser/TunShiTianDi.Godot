@@ -198,9 +198,9 @@ func check_large_army() -> void:
 	reference.troop_scale = 1.0
 	for count in [166_877, 139_332, 70_000, 65_536, 30_000]:
 		unit.soldiers = count
-		reference.soldiers = roundi(float(count) * 9906 / 139_332)
+		reference.soldiers = count
 		check(BattleRules.physical_damage(unit, enemy, 7) == BattleRules.physical_damage(reference, enemy, 7),
-				"普攻先折算后取整 %d" % count)
+				"同一实兵数不受扩军倍率影响 %d" % count)
 	check(FieldResourceRules.attrition(166_877, 0x80).damage == 1668, "毒地按实兵百分之一扣兵")
 	GameMarch.recalculate_food_budget(loaded)
 	var total := 0
@@ -681,10 +681,22 @@ func check_garrisons() -> void:
 	var changes := 0
 	var wise := 0
 	var ordinary := 0
+	check(BattleLoadout.GARRISON_SUPPLY.size() == database.data.battles.size(), "守军配装覆盖")
+	check(BattleEngine.castle_factor(-1) == 256 and BattleEngine.castle_factor(80) == 256, "非攻城无城防")
+	check(GameBattle.SITE_LEVELS.size() == database.data.battles.size(), "地点等级覆盖")
 	check(GameBattle.GARRISON_LEVELS.size() == database.data.battles.size(), "关卡等级覆盖")
+	var previous := 256
+	for id in [0, 5, 13, 19, 26, 28, 39, 43, 54, 61, 78, 71]:
+		var defense := BattleEngine.castle_factor(id)
+		check(defense < previous and defense >= 128, "主线城防递进 %d" % id)
+		previous = defense
+	for id in [4, 72, 73, 74, 75, 76, 79]:
+		check(BattleEngine.castle_factor(id) == 256, "特殊事件无城防 %d" % id)
 	for record in database.data.battles:
+		var base_level: int = GameBattle.SITE_LEVELS[record.id]
 		var level: int = GameBattle.GARRISON_LEVELS[record.id]
 		var seed_before := state.random_seed
+		check(level >= base_level, "守军历练下限 %d" % record.id)
 		var enemies := GameBattle.build_garrison(self, record)
 		var replay := GameState.new_game(true)
 		replay.level = 50
@@ -700,11 +712,13 @@ func check_garrisons() -> void:
 			var unit = enemies[i]
 			check(unit.soldiers == unit.max_soldiers and unit.soldiers == other[i].soldiers,
 					"满级不改变守军兵力 %02X" % record.id)
+			var source = database.character(unit.id)
+			var gain := NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, base_level)
 			if unit.id <= 4:
-				check(unit.soldiers in EncounterRules.TROOP_COUNTS[region], "杂兵兵力 %02X" % record.id)
+				check(unit.soldiers - gain in EncounterRules.TROOP_COUNTS[region], "杂兵兵力 %02X" % record.id)
 			else:
-				var original := SoldierCount.enemy(database.character(unit.id).enemy_soldier_code)
-				check(unit.soldiers == original, "一代守将兵力 %02X %s" % [record.id, unit.name])
+				var original := SoldierCount.enemy(source.enemy_soldier_code)
+				check(unit.soldiers == original + gain, "守将训练后兵力 %02X %s" % [record.id, unit.name])
 		var allies := []
 		for id in [0xA9, 0xAA, 0x41, 0xB0, 0xD7]:
 			allies.append(BattleLoadout.from_character(database, id, level))

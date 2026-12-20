@@ -67,8 +67,7 @@ func pose(actor: FieldActor, point: Vector2, origin: Vector2, output_scale: floa
 	var pos := ((ground(base) - foot * factor) * output_scale).round() / output_scale
 	actor.position = origin + pos
 	if actor.field_material != null:
-		actor.set_instance_shader_parameter(&"base_pixel", base)
-		actor.set_instance_shader_parameter(&"projected_pose", Vector3(pos.x, pos.y, factor))
+		actor.set_projection(base, Vector3(pos.x, pos.y, factor))
 
 
 ## 将原图中心投到画布上，供对话窗与头像遮挡判定使用。

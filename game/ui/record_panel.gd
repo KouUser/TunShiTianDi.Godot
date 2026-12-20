@@ -36,6 +36,9 @@ static func local_date(stamp: int) -> String:
 
 static func location(database, state) -> String:
 	if state.rift_stage > 0:
+		if TimeRiftMap.SITE_NAMES.has(state.place):
+			var site: int = state.parent_place if state.place == TimeRiftMap.ROOMS else state.place
+			return "%d·%s" % [state.rift_stage, TimeRiftMap.SITE_NAMES[site]]
 		return "%d·%s" % [state.rift_stage, TimeRiftMap.NAMES[state.rift_stage]]
 	if state.campaign_cleared:
 		return "时空已破" if state.rift_clears > 0 else "通关·洛阳" if state.place == 81 else "已通关"

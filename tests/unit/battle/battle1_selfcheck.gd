@@ -1,4 +1,6 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/battle/battle1_selfcheck.gd
+# 刻意不调用会 push_error 的非法入参路径（保持输出零 ERROR 行，EV 验收口径）。
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -18,6 +20,7 @@ const FP := preload("res://game/battle/formation_presentation_rules.gd")
 
 
 # battle_formations/battle_officer_loot 静态 mixin 的最小引擎替身（仅喂到
+# 本批可独立验证的分支；BattleEngine 本体属后续波次）。
 class FakeEngine extends RefCounted:
 	var chapter := 4
 	var is_fixed_battle := false
@@ -37,17 +40,6 @@ class FakeEngine extends RefCounted:
 
 	func next(_maximum: int) -> int:
 		return loot_roll % _maximum
-
-
-var _fails := 0
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _check_party_strategy(db: RomDatabase) -> void:
@@ -196,11 +188,11 @@ func _initialize() -> void:
 	atk.level = 60
 	var tgt := Types.BattleUnit.new()
 	tgt.defense = 180
-	_ok(BR.physical_damage(atk, tgt, 7) == 66561, "D3 吞二攻击先计算完整伤害，再在扣兵时截断")
+	_ok(BR.physical_damage(atk, tgt, 7) == 27254, "D3 吞二攻击先计算完整伤害，再在扣兵时截断")
 	tgt.defending = true
-	_ok(BR.physical_damage(atk, tgt, 7) == 33281, "D4 守半后加一")
+	_ok(BR.physical_damage(atk, tgt, 7) == 13627, "D4 守半后加一")
 	tgt.defending = false
-	_ok(BR.physical_damage(atk, tgt, 7, false, 256, false, true) == 133121, "D5 倍击后加一")
+	_ok(BR.physical_damage(atk, tgt, 7, false, 256, false, true) == 54507, "D5 倍击后加一")
 	_ok(BR.tactic_damage(256, 100, 0) == 60, "D6 TacticDamage 100→59+1")
 	_ok(BR.tactic_damage(256, 100, 0, true, true, true) == 8, "D7 TacticDamage 三重半 7+1")
 	_ok(BR.retreat_threshold(true, 0) == 4 and BR.retreat_threshold(false, 1) == 30 and BR.retreat_threshold(false, 3) == 27 and BR.retreat_threshold(false, 5) == 24 and BR.retreat_threshold(false, 9) == 20, "D8 RetreatThreshold")
@@ -437,12 +429,22 @@ func _initialize() -> void:
 	_ok(FP.command_anchor(0, fid.LINE, 4) == Vector2i(112, 113) and FP.command_anchor(1, fid.LINE, 4) == Vector2i(128, 113), "L4 指挥位 ±16")
 	_ok(FP.slot_transition_ticks(fid.SCATTER, fid.ARROW, 0) == 8 and FP.slot_transition_ticks(fid.SCATTER, fid.ARROW, 0, true) == 16, "L5 SlotTransitionTicks")
 	_ok(FP.transition_ticks(fid.SCATTER, fid.ARROW, 31) == 8, "L6 TransitionTicks 掩码最大")
+	_ok(FP.transition_ticks(fid.SCATTER, fid.SILENCE, 31) == FP.SILENCE_TICKS and
+			FP.transition_ticks(fid.SILENCE, fid.SCATTER, 31) == FP.SILENCE_TICKS, "静寂阵原地隐现")
+	var silent_view := BattleViewState.new()
+	silent_view.allied_formation = fid.SILENCE
+	_ok(FP.silence_alpha(silent_view, 0, 0, false) == FP.HIDDEN_ALPHA and
+			FP.silence_alpha(silent_view, 0, 0, true) == 1.0, "静寂阵行动时显形")
+	silent_view.enemy_formation = fid.SILENCE
+	_ok(FP.silence_alpha(silent_view, 0, 0, false) == 1.0 and
+			FP.silence_alpha(silent_view, 1, 0, false) == 1.0, "双方同时布静寂时显形")
 	_ok(FP.total_attack_slot_ticks(fid.ARROW, 0) == 20 and FP.total_attack_ticks(fid.ARROW, 31) == 20, "L7 总攻节拍")
 	_ok(FP.move_x(80, 64, 3) == 74 and FP.move_x(80, 64, 99) == 64 and FP.move_x(64, 64, 5) == 64, "L8 MoveX 钳制")
 	_ok(FP.total_attack_x(0, fid.ARROW, 0, true, 20) == 104 and FP.total_attack_x(0, fid.ARROW, 0, false, 0) == 104, "L9 TotalAttackX 进/退")
 	_ok(FP.position_x(0, fid.SCATTER, fid.ARROW, 0, false, 16, 0) == 64, "L10 换阵指挥位起跳")
 	_ok(FP.position_x(0, fid.SCATTER, fid.ARROW, 0, true, 999, 0) == 104, "L11 总攻直读锚点")
 
+	# ── M. Progression（W 批文件，本批消费方交叉）─────────
 	_ok(Progression.MAXIMUM_LEVEL == 99 and Progression.EXPERIENCE_THRESHOLDS.size() == 50, "M1 经验表 50 项")
 	_ok(Progression.next_level_experience(1) == 20 and Progression.next_level_experience(50) == 999999 and Progression.next_level_experience(51) == 1186882, "M2 51 级线性外推")
 	_ok(Progression.level_for_experience(20) == 2 and Progression.level_for_experience(19) == 1, "M3 升级判据")

@@ -43,10 +43,17 @@ var bank_tops := 0
 var wells := 0
 var stone_spans := 0
 var camp_trees := 0
+var camp_tables := 0
+var table_reference: Image
 
 
 func _initialize() -> void:
 	var db: RomDatabase = RomDatabase.load_data()
+	# 从一代原图独立取织纹，检查两端收边和木座，不能只比台面中间的一格。
+	var cloth := image(RomArt.RESOURCE_ROOT + "maps_4.png").get_region(Rect2i(16, 99, 16, 13))
+	table_reference = painter.motif(0x0e, "8384848485/8b8c8c8c8d").duplicate()
+	for x in range(3, 76):
+		table_reference.blit_rect(cloth, Rect2i(x % 16, 0, 1, 13), Vector2i(x, 3))
 	var signs := preload("res://tools/town_signs.gd").new()
 	var blocks := FileAccess.get_file_as_bytes(ROOT + "blocks.bytes")
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
@@ -58,6 +65,7 @@ func _initialize() -> void:
 	for category in 7:
 		atlases.append(image(RomArt.MAP_ROOT + "maps_%d.png" % category))
 	check_world_banks(atlases[0])
+	check_landmarks(atlases[0])
 	check_cave_entrances()
 	var ridge := colors.outdoor_atlas(image(WorldVisualRules.RIDGE_ATLAS))
 	check_export(Palette.OUTPUT + "world_ridges.png", ridge)
@@ -101,10 +109,31 @@ func _initialize() -> void:
 		if catalog.get(str(place), []).size() != 1:
 			printerr("Missing or duplicated tomb ", place)
 			errors += 1
+	var rift := preload("res://tools/fc2_rift_sites.gd").new()
+	if not rift.prepare():
+		printerr("Missing rift site atlas")
+		quit(1)
+		return
+	var site_count := 0
 	for key in catalog:
 		var pages: Array = catalog[key]
 		var category := int(pages[0].image[0])
-		if CaoCaoTomb.contains(int(key)):
+		if TimeRiftMap.SITE_NAMES.has(int(key)):
+			# 二代城市和房间自带完整外墙，按其独立图集逐地块核对材质和像素。
+			for page in pages:
+				var area := bounds(page)
+				var id := TimeRiftMap.page_id(int(key), area.position)
+				var expected := rift.build(id)
+				var offset := int(page.offset)
+				if expected.is_empty() or area != expected.area or expected.cells != blocks.slice(offset, offset + area.get_area()):
+					printerr("Rift site layout mismatch ", page.image)
+					errors += 1
+					continue
+				check_export(ROOT + page.image, expected.image)
+				count += 1
+				site_count += 1
+				cells += area.get_area()
+		elif CaoCaoTomb.contains(int(key)):
 			# 陵墓的格子编号只作碰撞用，像素来自景帝陵的独立图集。
 			var expected := tomb.build(int(key))
 			var page: Dictionary = pages[0]
@@ -179,12 +208,15 @@ func _initialize() -> void:
 					check_clean_river(raw, painted, page.image)
 				check_export(ROOT + page.image, painted)
 				check(page, category, blocks, raw)
+	if site_count != 21:
+		printerr("Expected 7 rift sites and 14 interiors, got ", site_count)
+		errors += 1
 	print("Street roofs: ", roofs, " doors: ", street_doors, " bridge rows: ", wide_decks, " bank tops: ", bank_tops)
 	print("City wells: ", wells, " horizontal stone bridges: ", stone_spans)
 	if wells != 25 or stone_spans != 1 or roofs != 276 or street_doors != 130 or wide_decks != 16 or bank_tops < 20:
 		errors += 1
-	print("Single camp trees: ", camp_trees)
-	if camp_trees == 0:
+	print("Single camp trees: ", camp_trees, ", command tables: ", camp_tables)
+	if camp_trees == 0 or camp_tables != 5:
 		errors += 1
 	print("Outposts: ", main_tents, " open, ", small_tents, " closed, ", watchtowers, " towers. Cave pages: ", cave_pages, ", cliff edges: ", rock_feet, ", reserved town edges: ", reserved_cells)
 	if catalog.has("74") != catalog.has("75"):
@@ -272,6 +304,32 @@ func check_world_banks(source: Image) -> void:
 			errors += 1
 		mixed += int(has_bank)
 	print("World shore patterns: ", mixed)
+
+
+func check_landmarks(source: Image) -> void:
+	var field := image(Palette.OUTPUT + "maps_0.png")
+	var ids := PackedByteArray()
+	for id in 256:
+		ids.append(id)
+	var expected := source.duplicate() as Image
+	colors.paint(expected, -1, 0, ids)
+	check_export(Palette.OUTPUT + "maps_0.png", expected)
+	# 与烘焙器同读原始 PNG，避开导入器对透明像素 RGB 的补边。
+	var snow := Image.new()
+	if snow.load_png_from_buffer(FileAccess.get_file_as_bytes(WorldVisualRules.SHORE_ATLAS)) != OK:
+		printerr("Unreadable world shore atlas")
+		errors += 1
+		return
+	colors.paint(snow, -1, -1, PackedByteArray())
+	check_export(Palette.OUTPUT + "town_banks.png", snow)
+	# 村庄两座屋顶和灰泥墙原来共用麦色，不能都退回野外地面配色。
+	var village := Vector2i(12, 2) * 16
+	var thatch := field.get_pixelv(village + Vector2i(4, 5))
+	var roof := field.get_pixelv(village + Vector2i(12, 3))
+	var plaster := field.get_pixelv(village + Vector2i(4, 14))
+	if thatch.r <= thatch.b or roof.b <= roof.r or plaster in [thatch, roof]:
+		printerr("Missing village detail: ", [thatch, roof, plaster])
+		errors += 1
 
 
 func water_sample(atlas: Image, band: int, phase: int, x: int, y: int) -> Color:
@@ -598,6 +656,14 @@ func check_outpost(actual: Image, path: String, ids: PackedByteArray, width: int
 		for i in ids.size() - 1:
 			if ids[i] == 0x84 and ids[i + 1] == 0x64:
 				check_panel(actual, path, Vector2i(i % width, i / width), 0x0e, "8082/888a")
+			if ids[i] == 0x61 and ids[i - 1] != 0x61:
+				var start := Vector2i(i % width, i / width)
+				var table := actual.get_region(Rect2i(start * 16, table_reference.get_size()))
+				if table.get_data() != table_reference.get_data():
+					printerr("Command table differs from FC tiles ", path)
+					errors += 1
+				check_panel(actual, path, start + Vector2i(5, 0), 0x0e, "78/78")
+				camp_tables += 1
 	# 山寨是一棵一棵的行道树，直接核对完整树冠和树脚之间应露出的土色。
 	for i in ids.size():
 		if ids[i] == 0x51:
@@ -781,6 +847,16 @@ func check_room_colors(path: String, raw: Image, painted: Image, parts: PackedBy
 	var roles := Cutouts.page_roles(Palette.Scene.ROOM, ids, width, path.get_file().left(3).to_int())
 	for i in parts.size():
 		var origin := Vector2i(i % width, i / width) * 16
+		# 房间原画比地块表多一行墙顶。既检查真屏风，也检查空地上是否多出投影。
+		var slot := i - width
+		if slot >= 0 and slot < roles.size():
+			var screen := roles[slot] in [Cutouts.Kind.SCREEN_LEFT, Cutouts.Kind.SCREEN_CENTER, Cutouts.Kind.SCREEN_RIGHT]
+			if screen != (parts[i] == Room.Piece.SCREEN):
+				printerr("Screen and shadow disagree ", path, origin)
+				errors += 1
+			if ids[slot] in [0x57, 0x5a] and parts[i] == Room.Piece.HOME and roles[slot] != Cutouts.Kind.NONE:
+				printerr("Empty carpet casts a shadow ", path, origin)
+				errors += 1
 		var rect := Rect2i(origin, Vector2i(16, 16))
 		var source := raw.get_region(rect)
 		var key := source.get_data()

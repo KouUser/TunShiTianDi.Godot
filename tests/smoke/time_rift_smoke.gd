@@ -6,6 +6,8 @@ const ROSTERS := [
 ]
 const WON := BattleTypes.BattleOutcome.VICTORY
 const SiegeOrders := preload("res://tests/smoke/siege_orders.gd")
+var visited_rooms := {}
+var door_count := 0
 
 
 func _finish_transition() -> void:
@@ -41,10 +43,9 @@ func _passable(p: Vector2i, cheat := false) -> bool:
 	return app.navigation.can_enter(app.state, target.x, target.y, cheat)
 
 
-func _check_sealed_return(stage: int) -> void:
+func _check_sealed_return(stage: int, back := FieldInputRules.DOWN) -> void:
 	var origin := _pos()
 	var facing := app.state.direction
-	var back := FieldInputRules.DOWN if stage in [1, 3] else FieldInputRules.UP
 	var steps := app.state.steps
 	for cheat in [false, true]:
 		GameplaySettings.settings.walk_through_walls = cheat
@@ -55,7 +56,7 @@ func _check_sealed_return(stage: int) -> void:
 		_expect(app.mode == ScreenMode.DIALOGUE and app.dialogue != null
 			and app.dialogue.current == "一股强大的力量阻止你进入", "sealed entry %d" % stage)
 		if not cheat:
-			await _picture("sealed%d" % stage)
+			await _picture("sealed%d_%d" % [stage, back])
 		app.validation_dialogue_buttons = back | app.CONFIRM_BUTTON
 		app.update()
 		app.validation_dialogue_buttons = back
@@ -71,6 +72,136 @@ func _check_sealed_return(stage: int) -> void:
 	app.validation_dialogue_buttons = -1
 	GameplaySettings.settings.walk_through_walls = false
 	app.state.direction = facing
+
+
+func _check_site(place: int, direction: int, advance := false) -> bool:
+	var road := _pos()
+	var stage := app.state.rift_stage
+	var unlocked := app.state.rift_gate_open
+	_step(direction)
+	_expect(app.state.place == place and app.state.rift_stage == stage and app.state.returns.size() == 1,
+			"enter site %d" % place)
+	_expect(app.world_actors.definitions.is_empty() and app.state.validate(), "empty site %d" % place)
+	if failed:
+		return false
+	var arrival := _pos()
+	await _picture("site%d" % place)
+	var doors: Dictionary = TimeRiftMap.sites()[str(place)].doors
+	for key: String in doors:
+		var xy := key.split(",")
+		var door := Vector2i(int(xy[0]), int(xy[1]))
+		var outside := door + Vector2i.DOWN
+		if not _walk(outside):
+			return false
+		if int(doors[key]) == 61 or int(doors[key]) == 73:
+			await _picture("courtyard%d" % place)
+		app.state.direction = 0
+		_expect(app.try_field_interaction(), "A at door %s" % key)
+		_finish_transition()
+		var room := int(doors[key])
+		_expect(app.state.place == TimeRiftMap.ROOMS and app.state.parent_place == place and
+				TimeRiftMap.page_id(app.state.place, _pos()) == room and app.state.validate(), "room %s" % key)
+		_expect(app.world_actors.definitions.is_empty() and app.world_actors.actors.is_empty(), "no NPCs")
+		if failed:
+			return false
+		if not visited_rooms.has(room):
+			visited_rooms[room] = true
+			var entry := _pos()
+			if room == 61 and not _walk(entry + Vector2i.UP * 23):
+				return false
+			var saved := _pos()
+			_expect(app.saves.save(app.state, 3), "room save")
+			_reload(3)
+			_expect(_pos() == saved and app.state.parent_place == place and app.state.rift_gate_open == unlocked,
+					"room save restored")
+			var tampered := GameState.from_dict(app.state.to_dict())
+			tampered.returns[0].place = 0
+			_expect(not tampered.validate(), "reject a return outside the challenge")
+			await _picture("room%d" % room)
+			if not _walk(entry):
+				return false
+		_step(2)
+		_expect(_pos() == outside and app.state.place == place and app.state.rift_stage == stage
+				and app.state.returns.size() == 1 and app.state.rift_gate_open == unlocked, "room exit %s" % key)
+		if failed:
+			return false
+		door_count += 1
+	if not _walk(arrival):
+		return false
+	_expect(app.saves.save(app.state, 3), "save in site")
+	_reload(3)
+	_expect(app.state.place == place and _pos() == arrival and app.world_actors.definitions.is_empty(), "site restored")
+	if advance:
+		var locked := GameState.from_dict(app.state.to_dict())
+		locked.rift_gate_open = false
+		_expect(not locked.validate(), "reject entering a target city before victory")
+	_step(2)
+	_expect(app.state.place == TimeRiftMap.WORLD and app.state.returns.is_empty(), "back on overworld")
+	if advance:
+		_expect(app.state.rift_stage == stage + 1 and _pos() == TimeRiftMap.START[stage + 1]
+				and not app.state.rift_gate_open, "advance on target city exit")
+	else:
+		_expect(app.state.rift_stage == stage and _pos() == road and app.state.rift_gate_open == unlocked,
+				"return to original road")
+	print("Site ", place, " visited ", doors.size(), " doors")
+	return not failed
+
+
+func _check_roads(stage: int) -> bool:
+	if stage == 2:
+		# 金雁桥四格都能走，过桥能抵达雒城。
+		for y in range(148, 144, -1):
+			if not _walk(Vector2i(54, y)):
+				return false
+			if y == 146:
+				await _picture("bridge")
+		if not _walk(Vector2i(71, 122)):
+			return false
+		_expect(not _passable(Vector2i(71, 123), true), "city entrance cannot be walked through")
+		_expect(not _passable(Vector2i(65, 138), true), "no disconnected valley")
+	else:
+		if stage == 4:
+			_check_luoyang_barrier()
+		if not await _check_site(57 if stage == 3 else 59, 2):
+			return false
+		if stage == 3 and not _walk(Vector2i(191, 68)):
+			return false
+		var north := Vector2i(169, 43) if stage == 3 else Vector2i(279, 108)
+		if not _walk(north + Vector2i.DOWN):
+			return false
+		for cell in [north, north + Vector2i.LEFT]:
+			_expect(not _passable(cell, true), "north pass triggers before step %s" % cell)
+	await _picture("north%d" % stage)
+	var position := _pos()
+	_expect(app.saves.save(app.state, 3), "save at north road")
+	_reload(3)
+	_expect(_pos() == position and app.state.rift_stage == stage, "north road save restored")
+	if not await _check_site([0, 0, 54, 58, 60][stage], 2 if stage == 2 else 0):
+		return false
+	# 城楼上排原本可走，不能提前触发本关攻城。
+	return _walk(TimeRiftMap.GATES[stage] + Vector2i.UP)
+
+
+func _check_luoyang_barrier() -> void:
+	var origin := _pos()
+	_expect(origin == Vector2i(274, 122) and app.state.direction == 0, "spawn north of the southwest pass")
+	_expect(not _passable(Vector2i(273, 123), true) and not _passable(Vector2i(274, 123), true), "cannot bypass pass")
+	for row in [120, 121]:
+		for col in range(293 if row == 120 else 292, 296):
+			var rock := Vector2i(col, row)
+			_expect(not _passable(rock) and not _passable(rock, true), "solid rock %s" % rock)
+	# Both readers must rescue older saves east of the bottleneck without moving a party already at the gate.
+	for point in [Vector2i(304, 115), Vector2i(294, 120), Vector2i(292, 121), Vector2i(287, 122)]:
+		var data := app.state.to_dict()
+		var old := TimeRiftMap.encoded(point)
+		data["x"] = old.x
+		data["y"] = old.y
+		data["worldTrail"] = [{"x": 295, "y": old.y, "direction": 3}]
+		for loaded in [GameState.from_dict(data), SaveStore._from_dict(data)]:
+			var expected: Vector2i = point if point.x == 287 else origin
+			_expect(loaded.validate() and TimeRiftMap.cell(loaded.x, loaded.y) == expected
+				and loaded.world_trail.is_empty() and loaded.rift_stage == 4
+				and loaded.rift_clears == app.state.rift_clears, "old Luoyang save %s" % point)
 
 
 func _step(dir: int) -> void:
@@ -139,6 +270,11 @@ func _talk(accept: bool) -> bool:
 		return false
 	await _picture("host" if app.state.rift_clears == 0 else "replay")
 	app.menu.entries[0 if accept else 1].selected.call()
+	if not accept:
+		_expect(app.mode == ScreenMode.DIALOGUE and app.menu == null and app.dialogue.speaker_name == "林克斯"
+				and "回不了头" in app.dialogue.current, "host replies when challenge is declined")
+		_advance_text()
+		_expect(app.mode == ScreenMode.WORLD and app.state.place == TimeRift.LUOYANG, "decline returns to Luoyang")
 	_finish_transition()
 	_expect(app.state.rift_stage == int(accept), "accept/decline")
 	return not failed
@@ -392,8 +528,9 @@ func _run() -> void:
 			if OS.get_cmdline_user_args().has("--auto-battle"):
 				_rest()
 			await _picture("approach%d" % stage)
-			await _check_sealed_return(stage)
-			_expect(not _passable(TimeRiftMap.START[stage] + Vector2i(0, 1 if stage == 3 else -1), true), "no return")
+			if not await _check_roads(stage):
+				quit(1)
+				return
 		if not _walk(target):
 			quit(1)
 			return
@@ -447,7 +584,12 @@ func _run() -> void:
 				quit(1)
 				return
 			await _picture("exit")
-		_step(1 if stage == 1 else 0)
+			_step(1)
+		elif not await _check_site(55 if stage == 2 else 56, 0, true):
+			quit(1)
+			return
+	_expect(door_count == 46 and visited_rooms.size() == 14, "all rooms and entrances")
+	print("Rift: ", door_count, " entrances, ", visited_rooms.size(), " interiors")
 	_expect(app.mode == ScreenMode.MENU and app.state.rift_clears == 1, "return to save prompt")
 	_expect(app.state.place == TimeRift.LUOYANG and app.state.rift_stage == 0 and app.state.campaign_cleared, "home")
 	_expect(main_battles == app.state.defeated_battles, "no campaign battle effects")
@@ -457,6 +599,17 @@ func _run() -> void:
 	app.menu.entries[0].selected.call()
 	_reload(3)
 	_expect(app.state.rift_clears == 1, "saved challenge count")
+	# 再走一次胜利收尾，拒绝存档应留下当前战果，但不能写入先前存档。
+	TimeRift.return_home(app, true)
+	_finish_transition()
+	_advance_text()
+	app.menu.entries[1].selected.call()
+	_expect(app.mode == ScreenMode.DIALOGUE and app.menu == null and app.dialogue.speaker_name == "林克斯"
+			and "先不存" in app.dialogue.current, "host acknowledges skipped save")
+	_advance_text()
+	_expect(app.mode == ScreenMode.WORLD and app.state.rift_clears == 2, "keep unsaved victory")
+	_reload(3)
+	_expect(app.state.rift_clears == 1, "decline did not overwrite save")
 	if await _talk(true):
 		_expect(app.world_actors.definitions.has(TimeRift.SLOT) and not app.state.rift_gate_open, "new boss")
 		TimeRiftBattle.challenge(app)

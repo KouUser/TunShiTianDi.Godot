@@ -1,3 +1,17 @@
+#
+# SuppressEnemyColumn/RetainCaptureMenu/CaptureMenuSelection/SummaryGold/Food/
+# Experience/RetainedPortraitId/RetainedPortraitSide），声明序 = 源声明序。
+#
+#    元组二维数组）。GDScript 无 (int,bool)? → 内部类 FallenAnchorGrid：cells[side]
+#    替换不原地改元素；消费侧 BattleView 同约定，访问器 Get/Set）。
+# 3. TotalAttackAdvanceFrame/Frames 默认值 = BattleAttackAnimation.
+# 4. 枚举字段（Phase/TacticMenuStage/OutcomeAnimation/Formation 系/Backdrop）→ int，
+#    值序=源 enum 声明序）/ BattleOutcomeRules.BattleOutcomeAnimation
+#    / FormationRules.FormationId / BattleBackdrop.BackdropTerrain
+#    （None = -1 逐值）。
+# 5. 值数组：AlliedSoldiers/EnemySoldiers/OutcomeLivingOrder = Array[int]，
+#    构造方 BattleEngine 侧 Counts/Living/Fallen 已按类型化创建）；
+#    Choices: Array[String|null]、FormationChoiceIds: Array[int]、
 extends RefCounted
 class_name BattleViewState
 
@@ -51,6 +65,7 @@ var choice_rows: int = 0
 var tactic_menu_stage: int = 0  # BattleTacticMenuStage（默认 None=0）
 var tactic_choice_points: int = 0
 var tactic_choice_cost = null
+var tactic_choice_effect := ""
 var formation_choice_ids = null  # Array[int] | null
 var formation_choices_enabled = null  # Array[bool] | null
 var allied_formation: int = 0  # FormationRules.FormationId

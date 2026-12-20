@@ -10,6 +10,10 @@ const PANEL_WIDTH := 1680
 const TOP_HEIGHT := 490
 const GAP := 22
 const LESSON_ROW := 66
+# 三个入口都预留五行，能放下 25 个计策和 10 个阵法。换将只更新内容。
+const LESSON_ROWS := 5
+const LESSON_HEIGHT := 106 + LESSON_ROWS * LESSON_ROW
+const SHEET_HEIGHT := TOP_HEIGHT + GAP + LESSON_HEIGHT
 
 
 static func show_officer_sheet(app, id: int, reserve: bool, back: Callable) -> void:
@@ -46,6 +50,8 @@ static func draw_selected_enemy(app, target) -> void:
 
 static func draw_officer_sheet(app, target, enemy = null) -> void:
 	var layout := FieldMenuLayout.new(target)
+	# 超宽屏按高度封顶，上下各留六个逻辑像素。
+	layout.scale = minf(layout.scale, (GameDisplay.LOGICAL_HEIGHT - 12.0) / SHEET_HEIGHT)
 	var id: int = enemy.id if enemy != null else app.statistics_officer
 	var profile = NostalgicOfficer.get_entry(id)
 	var member = app.state.member(id) if enemy == null and not app.statistics_reserve else null
@@ -67,20 +73,17 @@ static func draw_officer_sheet(app, target, enemy = null) -> void:
 		if tactic != null:
 			tactics.append(tactic.name)
 	var forms := _formations(unit, profile, enemy != null)
-	# 前期少留空行，后期按实际习得数展开。五行可容纳 25 计、10 阵。
-	var rows := maxi(3, maxi(ceili(tactics.size() / 5.0), ceili(forms.size() / 2.0)))
-	var lesson_height := 106 + rows * LESSON_ROW
-	var top := (TOP_HEIGHT + GAP + lesson_height) * 0.5
+	var top := SHEET_HEIGHT * 0.5
 	var lower := top - TOP_HEIGHT - GAP
 	var left := -PANEL_WIDTH * 0.5
 	_draw_identity(app, target, layout, layout.rect(left, top, 504, TOP_HEIGHT),
 			unit, profile, caption, fallen, enemy != null)
 	_draw_stats(app, target, layout, layout.rect(-314, top, 570, TOP_HEIGHT), unit, enemy != null)
 	_draw_gear(app, target, layout, layout.rect(278, top, 562, TOP_HEIGHT), unit)
-	_draw_lessons(app, target, layout, layout.rect(left, lower, 1096, lesson_height),
-			"习得计策", tactics, 5, rows)
-	_draw_lessons(app, target, layout, layout.rect(278, lower, 562, lesson_height),
-			"习得阵法", forms, 2, rows)
+	_draw_lessons(app, target, layout, layout.rect(left, lower, 1096, LESSON_HEIGHT),
+			"习得计策", tactics, 5)
+	_draw_lessons(app, target, layout, layout.rect(278, lower, 562, LESSON_HEIGHT),
+			"习得阵法", forms, 2)
 	var roster: Array = app.battle.enemies if enemy != null else (
 			app.state.reserve if app.statistics_reserve else app.state.formation)
 	if roster.size() > 1:
@@ -119,13 +122,12 @@ static func _draw_identity(app, target, layout: FieldMenuLayout, bounds: Rect2i,
 	UiSkin.scaled_portrait(target, app.art, unit.id, portrait, not enemy)
 	var info := Rect2i(portrait.end.x + pad, inner.position.y, inner.size.x - width - pad, width)
 	var style: String = profile.style_name if profile != null else ""
-	var rows := 2 if style.is_empty() else 3
-	GameFieldOverview.draw_reference_text(app, target, layout, caption, FieldMenuLayout.row(info, 0, rows),
+	GameFieldOverview.draw_reference_text(app, target, layout, caption, FieldMenuLayout.row(info, 0, 3),
 			46, HEADING, HORIZONTAL_ALIGNMENT_CENTER)
 	if not style.is_empty():
-		GameFieldOverview.draw_reference_text(app, target, layout, style, FieldMenuLayout.row(info, 1, rows),
+		GameFieldOverview.draw_reference_text(app, target, layout, style, FieldMenuLayout.row(info, 1, 3),
 				40, null, HORIZONTAL_ALIGNMENT_CENTER)
-	_pair(app, target, layout, FieldMenuLayout.row(info, rows - 1, rows), "历练", str(unit.level))
+	_pair(app, target, layout, FieldMenuLayout.row(info, 2, 3), "历练", str(unit.level))
 	var details := inner.grow_individual(0, -width - layout.pixels(12), 0, 0)
 	var troops := "%d/%d" % [0 if fallen else unit.soldiers, unit.max_soldiers]
 	_pair(app, target, layout, FieldMenuLayout.row(details, 0, 3), "兵力", troops)
@@ -185,7 +187,7 @@ static func _draw_gear(app, target, layout: FieldMenuLayout, bounds: Rect2i, uni
 
 
 static func _draw_lessons(app, target, layout: FieldMenuLayout, bounds: Rect2i,
-		title: String, names: Array[String], columns: int, rows: int) -> void:
+		title: String, names: Array[String], columns: int) -> void:
 	UiSkin.frame(target, bounds)
 	var pad := layout.pixels(24)
 	var inner := bounds.grow(-pad)
@@ -197,6 +199,7 @@ static func _draw_lessons(app, target, layout: FieldMenuLayout, bounds: Rect2i,
 		GameFieldOverview.draw_reference_text(app, target, layout, "暂未习得", grid, 38, UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	# 单行时整组居中，多行时共用固定列距。
+	var rows := maxi(LESSON_ROWS, ceili(float(names.size()) / columns))
 	if names.size() <= columns:
 		grid = FieldMenuLayout.row(grid, 0, 1, layout.pixels(LESSON_ROW))
 		var width := mini(grid.size.x, layout.pixels(220) * names.size())

@@ -1,3 +1,21 @@
+# 与 battle_formations.gd 头注完全一致（campaign_key_events.gd 先例）：
+# BattleEngine.gd 声明 formations/FormationLevel 等状态并逐成员转发
+# （RollOfficerLoot 公开为实例方法 `func RollOfficerLoot(): return
+# BattleOfficerLoot.RollOfficerLoot(self)`；UseLootBook 私有可只在内部分发处直调）。
+#
+#    [item:int, owner:BattleUnit|null]（game_state.Recruit 返回
+#    SanguowaiTactics.Rows 数组 → Rows() 函数（data 层已落地签名）；
+#    engine.Database/engine.effects/engine.Next/engine.Log/engine.Units/
+#    engine.ClearDamageDeathStatus/engine.RecordEffect/engine.SelectTarget/
+#    后续波次），按名直调。
+# 3. 同分部方法 Formation(side) 调用 → BattleFormations.Formation(engine, side)
+#    `actor.Inventory.Remove(id)` → .erase(id)（GDScript Array 等价方法，
+#    GDScript erase 静默，一致）。
+# 5. 三目链 `id==StrategyBook?… : id==FireBook?5 : id==WaterBook?10 : 15`
+#    右结合逐字；文案 `"使用了" + Database.Item(id).name + "。"` 与
+#    `"落雷击中" + … + "，损失 " + loss + " 兵。"`（int 隐式转串）→ str()。
+# 6. targets[i].Soldiers -= loss：BattleUnit 引用语义数组元素就地修改，
+
 extends RefCounted
 class_name BattleOfficerLoot
 
@@ -280,7 +298,10 @@ static func roll_officer_loot(engine, reserved: Dictionary = {}) -> Array:
 			pill_owner = enemy
 		var slots: Array = enemy.worn_indices()
 		slots.erase(OfficerInventory.WORN + 4)
-		if enemy.weapon != 0 and enemy.weapon == OfficerLoot.trophy_weapon(enemy.id):
+		if enemy.weapon == OfficerLoot.signature_weapon(0xBC):
+			# 吕布各剧情身份共用方天画戟，普通掉落和发丘印都排除这一个槽位。
+			slots.erase(OfficerInventory.WORN)
+		elif enemy.weapon != 0 and enemy.weapon == OfficerLoot.trophy_weapon(enemy.id):
 			if enemy.weapon == OfficerLoot.CRITICAL_SPEAR:
 				spear_owner = enemy
 			else:

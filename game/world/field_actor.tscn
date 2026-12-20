@@ -1,11 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/world/field_actor.gd" id="1_script"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/walk_01.tres" id="2_walk"]
-[ext_resource type="Material" path="res://game/rendering/actor_outline.tres" id="3_outline"]
 
 [node name="FieldActor" type="Sprite2D"]
-material = ExtResource("3_outline")
 texture_filter = 1
 centered = false
 offset = Vector2(-8, -8)

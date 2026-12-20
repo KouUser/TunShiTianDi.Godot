@@ -75,6 +75,7 @@ func _run() -> void:
 	failures += await _check_pillow(canvas, actor, pose, sheet)
 	canvas.queue_free()
 	failures += await _check_motion(field, figure)
+	failures += await _check_battle_frames()
 	print("Actor outline failures=", failures)
 	quit(0 if failures == 0 else 1)
 
@@ -163,6 +164,86 @@ func _check_motion(field: HdField, figure: FieldActor) -> int:
 					printerr("Outline changed ", ["field", "stance", "attack"][j], " height=", height, " step=", i)
 					failures += 1
 	return failures
+
+
+## 倒地和武器使用运行时拼出的独立贴图，与站姿图集的尺寸、原点不同。
+## 每轮都复用同十个节点，先读无描边的实机帧，再按屏幕位置核对每个像素。
+func _check_battle_frames() -> int:
+	var view := SubViewport.new()
+	view.size = Vector2i(256, 96)
+	view.disable_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var battle: BattleScene = load("res://game/battle/battle.tscn").instantiate()
+	var ui: UiScene = load("res://game/ui/ui_scene.tscn").instantiate()
+	view.add_child(battle)
+	view.add_child(ui)
+	battle.setup()
+	battle.set_native_active(true)
+	var db := RomDatabase.load_game()
+	var art := RomArt.new(db)
+	var attacks := BattleAttackArt.get_shared()
+	var ids := [168, 169, 170, 215, 65, 112, 181, 48, 211, 136]
+	var failures := 0
+	for pose in 4:
+		var bare: Image
+		var first: Image
+		for step in 4:
+			GameplaySettings.settings.actor_outline = step % 2 == 1
+			ui.begin(256, &"BattleHud", battle)
+			battle.begin(Vector2.ZERO, 1.0, 256)
+			for slot in ids.size():
+				var id: int = ids[slot]
+				var side := int(slot >= 5)
+				var point := Vector2i(19 + slot % 5 * 50, 21 + side * 48)
+				if pose == 3:
+					art.fallen_battle_character(ui, id, side, point)
+				else:
+					ui.draw_layer = "Battle Weapon"
+					var unit := BattleTypes.BattleUnit.new()
+					unit.id = id
+					var clip := attacks.weapon_clip(unit)
+					# 部分武器只有两段动作，第三次读最后一帧。
+					var age := mini(pose, clip.poses.size() - 1) * (clip.frames_per_pose + 1)
+					attacks.draw_weapon(ui, unit, side, point, age, art.character_battle_colors(id))
+			ui.finish()
+			await RenderingServer.frame_post_draw
+			var image := view.get_texture().get_image()
+			if step == 0:
+				bare = image
+			elif step == 1:
+				first = image
+				var errors := _battle_pixels(bare, image)
+				print("Battle pose=", pose, " sprites=", battle.used_sprites, " mismatches=", errors)
+				failures += errors
+			elif image.get_data() != (bare if step == 2 else first).get_data():
+				printerr("Battle changed after toggle, pose=", pose, " step=", step)
+				failures += 1
+			if battle.used_sprites != ids.size():
+				failures += 1
+	view.queue_free()
+	return failures
+
+
+func _battle_pixels(bare: Image, outlined: Image) -> int:
+	var errors := 0
+	var visible := PackedInt32Array()
+	visible.resize(10)
+	for y in bare.get_height():
+		for x in bare.get_width():
+			var color := bare.get_pixel(x, y)
+			if color.a8 != 0:
+				if color != Color.BLACK:
+					visible[mini(x / 50, 4) + (y / 48) * 5] += 1
+			else:
+				for row in range(maxi(y - 1, 0), mini(y + 2, bare.get_height())):
+					for col in range(maxi(x - 1, 0), mini(x + 2, bare.get_width())):
+						if bare.get_pixel(col, row).a8 != 0:
+							color = Color.BLACK
+			if outlined.get_pixel(x, y) != color:
+				errors += 1
+	return errors + visible.count(0)
 
 
 func _inside(sheet: Image, p: Vector2i) -> bool:

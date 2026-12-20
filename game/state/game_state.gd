@@ -1,3 +1,18 @@
+#
+# 结构决策：
+#   ICampaignQuestItemContext → GDScript 无接口，GameState 鸭子类型满足
+#   语义）→ GDScript 同为引用语义，无需 clone()。
+#     TrySpokenCityFlag(id)            → [ok, cityFlag]
+#     TryCitySpokenFlag(id)            → [ok, spokenFlag]
+#     DeploymentTables()               → [order, statuses]（校验失败 → null）
+#     StoreMember(id)                  → [ok, refusalDialogue]
+#     DismissReserve(index)            → [ok, refusalDialogue]
+#     TryPaySurrenderHorse()           → [ok, sourceOffset]
+#   Recruit(id, maximumSoldiersOrDatabase)：第二实参为 RomDatabase 时先取
+#   NostalgicOfficer.ArmyCap，为 int 时直接使用；两重载体逐行分立为
+#   _RecruitWithCap / _RecruitCore。
+# - NewGame(true/false) 工厂字段初值逐行照抄（全游戏初始状态）。
+#   保持 ROM 初值 314/100/100（与原生新档一致）。
 extends RefCounted
 class_name GameState
 
@@ -416,9 +431,7 @@ func validate() -> bool:
 	if rift_stage < 0 or rift_stage > 4 or rift_clears < 0:
 		return false
 	if rift_stage > 0:
-		if not campaign_cleared or place != (TimeRiftMap.CAVE if rift_stage == 1 else TimeRiftMap.WORLD):
-			return false
-		if not TimeRiftMap.BOUNDS[rift_stage].has_point(TimeRiftMap.cell(x, y)) or (rift_stage == 4 and rift_gate_open):
+		if not TimeRiftMap.valid_position(self):
 			return false
 	elif TimeRiftMap.contains(place) or rift_gate_open:
 		return false
@@ -456,6 +469,26 @@ func validate() -> bool:
 	validate_search_storage()
 	normalize_map_formation()
 	return true
+
+
+## 旧版第四关从东关口出发。只迁移被巨石隔开的队伍，保留城门侧的有效站位。
+func restore_rift_position() -> void:
+	if rift_stage != 4 or place != TimeRiftMap.WORLD:
+		return
+	var point := TimeRiftMap.cell(x, y)
+	if not TimeRiftMap.OLD_LUOYANG_BOUNDS.has_point(point):
+		return
+	if TimeRiftMap.behind_luoyang_rocks(point):
+		var start := TimeRiftMap.encoded(TimeRiftMap.START[4])
+		x = start.x
+		y = start.y
+		direction = TimeRiftMap.FACING[4]
+		world_trail.clear()
+		return
+	for follower in world_trail:
+		if TimeRiftMap.behind_luoyang_rocks(TimeRiftMap.cell(follower.x, follower.y)):
+			world_trail.clear()
+			break
 
 
 func read_record_info(d: Dictionary) -> void:
@@ -611,6 +644,7 @@ static func from_dict(d: Dictionary) -> GameState:
 		v.shared_item_slots = _as_ints(d["sharedItemSlots"])
 	v.legacy_search_migrated = bool(d.get("legacySearchMigrated", false))
 	v.read_equipment_bag(d)
+	v.restore_rift_position()
 	return v
 
 

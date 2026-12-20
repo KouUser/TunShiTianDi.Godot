@@ -270,6 +270,7 @@ static func _from_dict(d: Dictionary):
 	if d.has("legacySearchMigrated"):
 		state.legacy_search_migrated = JsonFields.saved_flag(d["legacySearchMigrated"])
 	state.read_equipment_bag(d)
+	state.restore_rift_position()
 	return state
 
 

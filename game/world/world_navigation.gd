@@ -1,3 +1,6 @@
+#
+# Dictionary<int,List<...>> → GDScript Dictionary（key int，value Array）；
+# IReadOnlyList<T> 返回 → Array；Array.Empty<T>() → []。
 extends RefCounted
 class_name WorldNavigation
 
@@ -110,8 +113,12 @@ func can_enter(state: GameState, x: int, y: int, walk_through_walls: bool = fals
 		return false
 	if npc_at(state.place, x, y) != null:
 		return false
+	if TimeRiftMap.SITE_NAMES.has(state.place):
+		return state.campaign_cleared and state.rift_stage > 1 and \
+				TimeRiftMap.site_tile(state.place, TimeRiftMap.cell(x, y)) == TimeRiftMap.FLOOR
 	if TimeRiftMap.contains(state.place):
-		return TimeRift.can_enter(database, state, x, y)
+		return state.campaign_cleared and TimeRiftMap.can_stand(
+			state.rift_stage, TimeRiftMap.cell(x, y), state.rift_gate_open)
 	var behavior: int = database.behavior_at(x, y, category(state.place), state.map_variants, state.place,
 			ChestMapRulesScript.opened_mask(state, state.place))
 	# 边界外一格也可能是正常出口。保留门、楼梯和回城触发，穿墙只放宽地形限制。

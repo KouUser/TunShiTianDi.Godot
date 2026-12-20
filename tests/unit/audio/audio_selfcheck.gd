@@ -1,3 +1,9 @@
+# SoundRules/SequelTacticAudio 编号抽核、GameAudio 状态机（Track/Jingle/
+# heldUntil/循环标志/intro 切换 token/Effect 折叠计数）。headless（Dummy 驱动）下
+# play() 允许 no-op、finished 不触发，故只断言与设备无关的状态量。
+# 运行：Godot --headless --path <proj> -s res://tests/unit/audio/audio_selfcheck.gd
+# 注：日志中的两条 "Missing decoded ROM audio resource"/"ArgumentNullException" ERROR
+# 为缺失文件路径与 null state 的刻意负例（各应只出现一次）。
 extends SceneTree
 
 const GameAudioScript := preload("res://game/audio/game_audio.gd")
@@ -97,8 +103,11 @@ func _run() -> void:
 		and m20i != null and abs(m20i.get_length() - 36.74135416666667) < 0.001,
 		"music_20(_intro).ogg 加载 + 时长=catalog(36.208/36.741s)")
 	_check(s07 != null and abs(s07.get_length() - 0.56575) < 0.0001, "sfx_07.wav 0.56575s")
-	_check(skill != null and abs(skill.get_length() - 0.8) < 0.01 and not skill.loop,
-		"Skill.mp3 加载 0.8s、导入默认 loop=false")
+	# 4.8 报告整帧时长。此文件的 Info 标签记录了首尾 576 和 792 个填充采样。
+	const SKILL_PADDING_SECONDS := (576.0 + 792.0) / 22050.0
+	_check(skill != null and not skill.loop
+		and abs(skill.get_length() - SKILL_PADDING_SECONDS - 0.8) < 0.0001,
+		"skill.mp3 扣除编码填充后为 0.8 秒，默认不循环")
 
 	_check(RulesScript.TITLE_MUSIC == 0x22 and RulesScript.RECORD_MENU_MUSIC == 0x20
 		and RulesScript.VICTORY_MUSIC == 0x2F and RulesScript.DEFEAT_MUSIC == 0x30
@@ -218,7 +227,7 @@ func _run() -> void:
 	audio.track(0x20)
 	_check(audio.current_music == 0x20 and audio.introduction.stream != fc_intro
 		and audio.looping.stream != fc_loop and audio._intro_pending == audio._play_token
-		and "/FC/" not in audio.looping_clip.resource_path, "前奏切换后同一曲号使用新版前奏和循环段")
+		and "/FC/" not in audio.looping_clip.resource_path, "前奏切换后同一曲号使用增强版前奏和循环段")
 	audio._on_introduction_finished()
 	GameplaySettings.settings.fc_bgm = true
 	audio.track(0x20)
@@ -236,7 +245,7 @@ func _run() -> void:
 					and absf(fc.get_length() - modern.get_length()) < 0.001, "两版配乐段长一致 " + path.get_file())
 			_check(fc != null and modern != null and fc.packet_sequence.sampling_rate == 48000
 					and modern.packet_sequence.sampling_rate == 48000,
-					"FC 版和新版均为 48 kHz " + path.get_file())
+					"FC 版和增强版均为 48 kHz " + path.get_file())
 			pairs += 1
 	_check(pairs == 34, "两套配乐各 34 段")
 	# 时空错乱的三首曲子在同一个文件里保留前奏和原曲的循环点。
@@ -247,14 +256,20 @@ func _run() -> void:
 		GameplaySettings.settings.fc_bgm = false
 		audio.track(track_id)
 		var rift := audio.looping.stream as AudioStreamOggVorbis
-		_check(rift != null and rift.resource_path.ends_with("/FC2/music_%s.ogg" % row[1])
+		_check(rift != null and rift.resource_path.ends_with("/Rift/music_%s.ogg" % row[1])
 			and rift.packet_sequence.sampling_rate == 48000 and rift.loop
 			and absf(rift.loop_offset - row[2]) < 0.0001 and rift.get_length() > rift.loop_offset
-			and audio._intro_pending == -1, "二代原声和循环点 " + row[1])
+			and audio._intro_pending == -1, "二代增强版和循环点 " + row[1])
 		GameplaySettings.settings.fc_bgm = true
 		audio.track(track_id)
-		_check(audio.music_start_count(track_id) == 1 and audio.looping.stream == rift,
-			"切换设置不重播二代战斗曲 " + row[1])
+		var original := audio.looping.stream as AudioStreamOggVorbis
+		_check(original != null and original != rift and original.resource_path.ends_with("/FC2/music_%s.ogg" % row[1])
+			and original.loop and absf(original.loop_offset - rift.loop_offset) < 0.0001
+			and absf(original.get_length() - rift.get_length()) < 0.0001
+			and audio._intro_pending == -1 and audio.current_music == track_id, "二代原声与增强版时间线一致 " + row[1])
+		audio.track(track_id)
+		_check(audio.music_start_count(track_id) == 2 and audio.looping.stream == original,
+			"配乐切换后只换流一次 " + row[1])
 	audio.track(0x20)
 	_check(audio.introduction.stream == fc_intro and audio.looping.stream == fc_loop,
 		"离开时空错乱恢复主线配乐")

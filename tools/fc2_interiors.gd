@@ -62,6 +62,28 @@ func fit_room(place: int, area: Rect2i, blocks: PackedByteArray) -> void:
 		blocks[desk + 1] = 0x07
 
 
+static func room_bounds(ids: PackedByteArray, width: int) -> Rect2i:
+	var bounds := Rect2i()
+	for i in ids.size():
+		if ids[i] != 0:
+			var cell := Rect2i(i % width, i / width, 1, 1)
+			bounds = bounds.merge(cell) if bounds.has_area() else cell
+	return bounds
+
+
+## 只有靠北墙且四排都放得下的茶桌才带屏风和前后两凳。底图与投影共用此判断。
+static func full_tea_set(ids: PackedByteArray, width: int, center: int, bounds: Rect2i) -> bool:
+	if center / width != bounds.position.y + 3 or center % width < 1 or center % width >= width - 1:
+		return false
+	if center + width + 1 >= ids.size() or ids[center - 1] not in SEATS or ids[center + 1] not in SEATS:
+		return false
+	for row in [-2, -1, 1]:
+		for dx in range(-1, 2):
+			if ids[center + row * width + dx] not in FLOORS:
+				return false
+	return true
+
+
 func rooms(p) -> void:
 	room_parts.clear()
 	prop_floors.clear()
@@ -81,11 +103,7 @@ func rooms(p) -> void:
 					p.stamp(x, y, HOUSE, "11")
 		p.ids = original
 		return
-	var bounds := Rect2i()
-	for i in p.ids.size():
-		if p.ids[i] != 0:
-			var cell := Rect2i(i % p.size.x, i / p.size.x, 1, 1)
-			bounds = bounds.merge(cell) if bounds.has_area() else cell
+	var bounds := room_bounds(p.ids, p.size.x)
 	var bank := HOUSE
 	if p.at(bounds.position.x, bounds.position.y) in SIGNS or p.ids.has(0x22):
 		bank = SHOP
@@ -245,9 +263,7 @@ func furnish(p, bounds: Rect2i, bank: int) -> void:
 				continue
 			if v in SEATS and p.at(x + 1, y) in [0x09, 0x0a, 0x0b] and p.at(x + 2, y) in SEATS:
 				if bank == HOUSE:
-					var full: bool = y == bounds.position.y + 3 and p.span(x, y - 2, FLOORS) >= 3 \
-							and p.span(x, y - 1, FLOORS) >= 3 and p.span(x, y + 1, FLOORS) >= 3
-					if full:
+					if full_tea_set(p.ids, p.size.x, y * p.size.x + x + 1, bounds):
 						_furniture(p, x, y - 2, HOUSE, "1b1c1d/111e11/1e281e/111e11")
 					else:
 						_furniture(p, x, y, HOUSE, panel("home", 11, 4, 3, 1))

@@ -56,12 +56,11 @@ func _compare(picture: Image, stage: GameTransitions.VisualStage, tag: String) -
 	if picture == null:
 		return
 	var width := target.size.x
-	var pad := (width - 256) >> 1
 	var mismatches := 0
 	var first := ""
 	var frame := stage.encounter_frame
 	var enabled := frame < 0 or TransitionRules.encounter_rendering_enabled(frame)
-	var flash := PaletteDisplay.color(0x20)
+	var arc_pixels := 0
 	var backdrop := PaletteDisplay.color(0x16)
 	for y in 240:
 		var mask := TransitionRules.encounter_pattern_row_keep_mask(frame, y + app.transition_camera_y)
@@ -75,13 +74,8 @@ func _compare(picture: Image, stage: GameTransitions.VisualStage, tag: String) -
 					expected = Color.GREEN if keep else Color.RED
 				elif not keep:
 					expected = Color.BLACK
-			elif stage.sima_white_battle_window:
-				var center := x - pad
-				var in_window := center >= 8 and center < 248 and y >= 8 and y < 232
-				if tag == "no-match":
-					expected = Color.BLACK
-				else:
-					expected = flash if in_window else (Color.RED if tag == "reference" else Color.BLACK)
+			elif stage.sima_thunder:
+				expected = Color.BLACK
 			elif stage.field_backdrop_code >= 0:
 				expected = backdrop
 			elif stage.field_redraw_bottom_rows >= 0:
@@ -89,11 +83,20 @@ func _compare(picture: Image, stage: GameTransitions.VisualStage, tag: String) -
 			elif tag == "scroll":
 				expected = Color.BLUE if y >= 3 and y < 11 else Color.RED
 			var actual := picture.get_pixel(x, y)
+			if stage.sima_thunder and tag != "no-match":
+				# 全画幅的底光必须抵达四条边，电弧可以更亮。前景仍按原像素精确比对。
+				if actual.r8 > 245 and actual.g8 > 245 and actual.b8 > 245:
+					arc_pixels += 1
+				if actual.r8 >= 99 and actual.g8 >= 125 and actual.b8 >= 151:
+					continue
+				expected = Color(0.396, 0.498, 0.6)
 			if actual.to_rgba32() != expected.to_rgba32():
 				if mismatches == 0:
 					first = "(%d,%d) %s expected %s" % [x, y, actual, expected]
 				mismatches += 1
 	_ok(mismatches == 0, "%s mismatches=%d %s" % [tag, mismatches, first])
+	if stage.sima_thunder and tag != "no-match":
+		_ok(arc_pixels > 0 and arc_pixels < width * 24, tag + " lightning arcs over visible background")
 
 
 func _verify(width: int) -> void:
@@ -121,7 +124,8 @@ func _verify(width: int) -> void:
 		match tag:
 			"black": stage.black = true
 			"flash", "reference", "no-match":
-				stage.sima_white_battle_window = true
+				stage.sima_thunder = true
+				stage.frames = 40
 				snapshot.frame = red if tag == "reference" else black
 				snapshot.panorama = null if tag == "flash" else red
 			"backdrop":
@@ -187,7 +191,7 @@ func _run() -> void:
 	root.add_child(target)
 	scene = load("res://game/rendering/transition.tscn").instantiate()
 	target.add_child(scene)
-	for width in [256, 428]:
+	for width in [256, 428, 534]:
 		await _verify(width)
 	target.queue_free()
 	app.queue_free()

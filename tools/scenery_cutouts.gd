@@ -1,6 +1,7 @@
 extends RefCounted
 ## 从完整地表提取透明立体件。抠图只在烘焙时进行，地面、动态水层和角色各用自己的纹理。
 const Palette := preload("res://tools/map_colors.gd")
+const Interiors := preload("res://tools/fc2_interiors.gd")
 const Scene := Palette.Scene
 const Town := Palette.Town
 const Hall := Palette.Hall
@@ -17,25 +18,18 @@ const EARTH := [0xb97f51, 0xb2784d, 0x975e40, 0x865539, 0xd29b5e, 0x906041, 0x72
 const YARD := [0xd6a463, 0xcd955e, 0xb07b4e, 0xa56b44, 0x885138, 0x7e5036, 0x6d412f, 0x492c29]
 enum Kind { NONE, TREE, LANDMARK, BUILDING, HUT, TENT, WRECK, STONE, INDOOR, CHEST, BRIDGE, COLUMN,
 	STOOL, SHOP_STOOL, VILLAGE_TREE, PINE, NORTH_RAIL, SOUTH_RAIL, CAMP_EDGE, GROVE_NW, GROVE_NE, GROVE_SW, GROVE_SE,
-	THRONE_BACK, BRAZIER, COUCH, COLUMN_TOP, RAMPART_EDGE, JAR, FIRE, STAND, SMALL_TABLE,
+	THRONE_BACK, BRAZIER, COUCH, COLUMN_TOP, RAMPART_EDGE, JAR, LAMP_TOP, LAMP_BASE, SMALL_TABLE = 31,
 	SCREEN_LEFT, SCREEN_CENTER, SCREEN_RIGHT, LONG_LEFT, LONG_CENTER, LONG_RIGHT, TOWN_ART }
 # 城镇以 TOWN_ART 加部件序号编码，陵墓用品沿用独立的高位阻挡编号，避免与青瓦重号。
 
-# 岩洞 20/28 和土洞 47/4f 只有调色板不同。火星互不相连，盆口内部保留黑色，
-# 铁架下原来的黑块、两腿之间的地纹都由当前地面接替。
-const FIRE := [
-	"................", "................", ".........#..#...", ".........#......",
-	".........#..#...", ".....#.#.###....", ".....##.###.....", "...########.....",
-	"..###########...", ".#############..", ".#############..", ".#############..",
-	"..###########...", "..###########...", "..###########...", "..###########...",
+# 一代墙灯的单盏像素，左右两盏共用灯碗、铁托和火芯。
+const WALL_LAMP := [
+	"....r...", "...rr...", "..rrhr..", ".#rhhrr#", ".wrrrrw#",
+	".#wwww#.", "..#ss#..", "...##...", "..####..",
 ]
-const STAND := [
-	"..###########...", "....#######.....", "......##.#......", ".....##..##.....",
-	"....##....##....", "...##......##...", "..##........##..", ".##..........##.",
-	".#............#.",
-]
+const LAMP_INK := {"#": Color("1b1220"), "s": Color("928280"), "w": Color("fff2d3"),
+	"r": Color("ea3541"), "h": Color("ff9150")}
 
-# 同一笔棕色既是帆布的背光褶皱，也是地面。沿每行的帐沿切分，避免把褶皱挖空。
 # 大帐的 32 行、小帐的 16 行与哨楼的屋顶按原画尺寸取样，右端点包含在内。
 const TENT_LEFT := [25,24,23,21,20,17,14,12,8,6,5,5,4,6,4,3,
 	3,3,3,2,2,2,1,0,0,0,0,0,0,1,1,4]
@@ -117,7 +111,7 @@ static func paint_page(image: Image, painter, colors: Palette, place: int, categ
 	colors.paint(image, place, category, ids, dungeon, art_tiles)
 	if category == Scene.CAVE or place == 17:
 		_trim_steps(image, painter, colors, ids, false, margin)
-		_place_torches(image, painter, ids)
+		_place_wall_lamps(image, ids)
 	elif dungeon:
 		_trim_steps(image, painter, colors, ids, true, margin)
 	if category == Scene.ROOM and place != 17:
@@ -168,20 +162,14 @@ static func _trim_steps(image: Image, painter, colors: Palette, ids: PackedByteA
 			image.blit_rect(floor_tile, Rect2i(x, bottom, 1, T - bottom), pos + Vector2i(x, bottom))
 
 
-## 在地面完成分色后再放火盆，保证透过支架看到的是这一格原有的岩屑和地纹。
-static func _place_torches(image: Image, painter, ids: PackedByteArray) -> void:
-	var cells := HdLighting.torch_positions(ids, image.get_size() / T)
-	if cells.is_empty():
-		return
-	var earth := ids.has(0xd6)
-	var source: Image = painter.motif(0x51, "47/4f") if earth else painter.motif(4, "20/28")
-	var colored := Palette.cave_torch(source)
-	var rect := Rect2i(0, 0, T, T)
-	var flame := extract(colored.get_region(rect), Kind.FIRE)
-	var stand := extract(colored.get_region(Rect2i(0, T, T, T)), Kind.STAND)
-	for cell in cells:
-		image.blit_rect_mask(flame, flame, rect, cell * T)
-		image.blit_rect_mask(stand, stand, rect, (cell + Vector2i.DOWN) * T)
+## 灯直接画进石壁。动态焰尖按相同的 8 像素间距在场景着色器里叠加。
+static func _place_wall_lamps(image: Image, ids: PackedByteArray) -> void:
+	for cell in HdLighting.torch_positions(ids, image.get_size() / T):
+		for y in WALL_LAMP.size():
+			for x in T:
+				var ink: String = WALL_LAMP[y][x % 8]
+				if ink != ".":
+					image.set_pixelv(cell * T + Vector2i(x, 4 + y), LAMP_INK[ink])
 
 
 ## 凳脚、罐沿与地面共用黑色。桌下与屏风边角要露出摆放家具前的木板或地毯。
@@ -253,11 +241,13 @@ static func kind(scene: int, id: int) -> int:
 				return Kind.NONE
 			return Kind.NONE if scene == Scene.VILLAGE else Kind.BUILDING
 		Scene.CAMP:
+			if id in [0x61, 0x60]:
+				return Kind.INDOOR
 			if id == 0x51:
 				return Kind.VILLAGE_TREE
 			if id in [0x08, 0x10, 0x91, 0x92]:
 				return Kind.CAMP_EDGE
-			return Kind.NONE if id in [0, 4, 0x90] else Kind.TENT
+			return Kind.NONE if id in [0, 4, 0x90, 0xa1, 0xa2] else Kind.TENT
 		Scene.RUIN:
 			return Kind.WRECK
 		Scene.CAVE:
@@ -275,43 +265,40 @@ static func page_roles(scene: int, ids: PackedByteArray, width: int, place := -1
 	var roles := PackedByteArray()
 	roles.resize(ids.size())
 	var shop := scene == Scene.ROOM and (ids.has(0x22) or ids.has(0x50) or ids.has(0x51) or ids.has(0x52) or ids.has(0x53))
+	var room := Interiors.room_bounds(ids, width) if scene == Scene.ROOM and not shop else Rect2i()
 	for i in ids.size():
 		roles[i] = kind(scene, ids[i])
 		if scene == Scene.ROOM:
 			if ids[i] in Palette.Room.JAR_IDS:
 				roles[i] = Kind.JAR
-			elif ids[i] in [0x6c, 0x6d, 0x9e]:
+			elif ids[i] in Interiors.SEATS:
 				roles[i] = Kind.SHOP_STOOL if shop else Kind.STOOL
 			elif ids[i] in [0x09, 0x0a, 0x0b]:
 				roles[i] = Kind.SMALL_TABLE
-				# 成组茶桌上方的屏风落在三格普通地毯上。
-				var mid := i - 2 * width
-				if not shop and mid > 0 and ids[mid] == 0x5a and ids[i - width] == 0x57:
-					roles[mid - 1] = Kind.SCREEN_LEFT
-					roles[mid] = Kind.SCREEN_CENTER
-					roles[mid + 1] = Kind.SCREEN_RIGHT
-			elif ids[i] == 0x5a:
+			elif ids[i] in [0x57, 0x5a]:
 				roles[i] = Kind.NONE
 			elif place == Palette.Room.LONG_TABLE_ROOM and ids[i] in [0x06, 0x22, 0x07]:
 				roles[i] = {0x06: Kind.LONG_LEFT, 0x22: Kind.LONG_CENTER, 0x07: Kind.LONG_RIGHT}[ids[i]]
-			elif ids[i] == 0x57:
-				# 成组茶桌上下各有一张圆凳，占用的是通行地砖。
-				var beside_tea := (i >= width and ids[i - width] == 0x0a) or (i + width < ids.size() and ids[i + width] == 0x0a)
-				roles[i] = Kind.STOOL if not shop and beside_tea else Kind.NONE
 		if roles[i] == Kind.CHEST:
 			# 静态图页只含地面。两种箱体轮廓由 add_overlays 从透明图集写入。
 			roles[i] = Kind.NONE
+	# 先铺完地面，再覆盖实际摆放的屏风和圆凳，避免后排地砖清掉凳子。
+	if room.has_area():
+		for i in ids.size():
+			if roles[i] != Kind.SMALL_TABLE or not Interiors.full_tea_set(ids, width, i, room):
+				continue
+			var mid := i - 2 * width
+			roles[mid - 1] = Kind.SCREEN_LEFT
+			roles[mid] = Kind.SCREEN_CENTER
+			roles[mid + 1] = Kind.SCREEN_RIGHT
+			roles[i - width] = Kind.STOOL
+			roles[i + width] = Kind.STOOL
 	if CaoCaoTomb.contains(place):
 		for i in ids.size():
 			if TombColors.PARTS.has(ids[i]):
 				roles[i] = ids[i]
 			elif ids[i] == CaoCaoTomb.FLOOR_INLAY:
 				roles[i] = Kind.NONE
-	elif scene == Scene.CAVE:
-		for cell in HdLighting.torch_positions(ids, Vector2i(width, ids.size() / width)):
-			var i := cell.y * width + cell.x
-			roles[i] = Kind.FIRE
-			roles[i + width] = Kind.STAND
 	if scene == Scene.HALL:
 		for i in range(width, ids.size() - width):
 			# 仅抠椅背上方，椅座整格保留。火盆和殿墙同号，按上下两格区分。
@@ -327,8 +314,11 @@ static func page_roles(scene: int, ids: PackedByteArray, width: int, place := -1
 				roles[i] = Kind.CAMP_EDGE
 	if scene == Scene.TOWN:
 		var pieces := Town.layout(ids, width)
+		var fort := TimeRiftMap.is_pass(place)
 		for i in pieces.size():
-			if pieces[i] == Town.Piece.PALACE + WorldVisualRules.PALACE_BODY.size.x:
+			if fort and ids[i] in [TimeRiftMap.LAMP_TOP, TimeRiftMap.LAMP_BASE]:
+				roles[i] = Kind.LAMP_TOP if ids[i] == TimeRiftMap.LAMP_TOP else Kind.LAMP_BASE
+			elif pieces[i] == Town.Piece.PALACE + WorldVisualRules.PALACE_BODY.size.x:
 				roles[i] = Kind.TREE
 			elif pieces[i] != Town.Piece.NONE:
 				roles[i] = Kind.TOWN_ART + pieces[i]
@@ -383,6 +373,11 @@ static func _belongs(role: int, rgb: int) -> bool:
 static func extract(source: Image, role: int) -> Image:
 	var out := Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
 	if role == Kind.NONE:
+		return out
+	if role in [Kind.LAMP_TOP, Kind.LAMP_BASE]:
+		for y in T:
+			var row := Town.lamp_row(role == Kind.LAMP_TOP, y)
+			out.blit_rect(source, row, row.position)
 		return out
 	if TombColors.PARTS.has(role):
 		for y in T:
@@ -459,7 +454,7 @@ static func extract(source: Image, role: int) -> Image:
 				var row := Rect2i(left, y, T - left * 2, 1)
 				out.blit_rect(source, row, row.position)
 		return out
-	if role in [Kind.FIRE, Kind.STAND, Kind.BRAZIER]:
+	if role == Kind.BRAZIER:
 		# 58 号铜鼎。两耳间露出织锦，鼎口、腹部刻线和三足间隙与地毯共用黑色。
 		const DING := [
 			"................", ".#...######...#.", ".##############.", ".##############.",
@@ -467,10 +462,9 @@ static func extract(source: Image, role: int) -> Image:
 			".##############.", ".##############.", "..############..", ".##############.",
 			".#.##########.#.", ".##....###...##.", ".......##.......", ".......##.......",
 		]
-		var rows := FIRE if role == Kind.FIRE else (STAND if role == Kind.STAND else DING)
-		for y in rows.size():
+		for y in DING.size():
 			for x in T:
-				if rows[y][x] == "#":
+				if DING[y][x] == "#":
 					out.set_pixel(x, y, source.get_pixel(x, y))
 		return out
 	if role == Kind.THRONE_BACK:

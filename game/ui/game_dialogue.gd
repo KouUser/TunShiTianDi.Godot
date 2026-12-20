@@ -371,6 +371,15 @@ static func pump_actions(app) -> void:
 		elif kind == CampaignActionKind.SAVE:
 			GameMenus.show_save_slots(app, pump)
 			return
+		elif kind == CampaignActionKind.BEGIN_SCENE_CHANGE:
+			GameFieldTalk.release_field_talk(app)
+			app.dialogue = null
+			app.menu = null
+			GameTransitions.start_story_transition(app, pump)
+			return
+		elif kind == CampaignActionKind.END_SCENE_CHANGE:
+			# 黑场内只执行同步的场景变更。淡入完成后再继续对白。
+			return
 		elif kind == CampaignActionKind.TELEPORT:
 			# A source scene-changing callback transfers its
 			# remaining actions, not a cancelled old-NPC queue.
@@ -429,6 +438,17 @@ static func show_source_yes_no(app, yes: int, no: int) -> void:
 	show_field_confirmation(app, previous, func() -> void: answer.call(yes), func() -> void: answer.call(no))
 	if kong_ming_question:
 		GameKongMing.configure_original_kong_ming_question(app, previous)
+
+
+## 拒绝和取消都由刚才发问的角色回应。等下一次按键，避免同一次确认跳过答话。
+static func show_story_confirmation(app, accept: Callable, reply: String) -> void:
+	var speaker: int = app.dialogue.speaker
+	var speaker_name = app.dialogue.speaker_name
+	var decline := func() -> void:
+		app.return_to_world()
+		say(app, reply, speaker, app.return_to_world, false, false, DialogueWait.FRESH_AB)
+		app.dialogue.speaker_name = speaker_name
+	show_field_confirmation(app, app.dialogue, accept, decline)
 
 
 static func show_field_confirmation(app, previous, yes: Callable, no: Callable) -> void:

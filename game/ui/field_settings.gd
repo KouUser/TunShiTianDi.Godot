@@ -65,7 +65,7 @@ static func _reward(label: String, value: int, setter: Callable) -> Option:
 
 static func show(app, selection := 0) -> void:
 	var common := "文字、音量、音乐、按键记忆"
-	var display := "字体、描边、CRT、HD-2D"
+	var display := "字体、头像、描边、CRT、HD-2D"
 	var mapping := "键盘、手柄"
 	if GameDisplay.touch_enabled:
 		common = "文字、音量、音乐、按键记忆、虚拟键"
@@ -97,7 +97,7 @@ static func _show_common(app) -> void:
 				func(i: int): GameplaySettings.set_instant_dialogue(i == 1)),
 		Option.new("音量", ["0%", "25%", "50%", "75%", "100%"], volume,
 				func(i: int): _set_master_volume(i * 0.25)),
-		Option.new("背景音乐", ["FC版", "新版"], int(not GameplaySettings.fc_bgm()),
+		Option.new("背景音乐", ["FC版", "增强版"], int(not GameplaySettings.fc_bgm()),
 				func(i: int): GameplaySettings.set_fc_bgm(i == 0)),
 		_toggle("按键记忆", GameplaySettings.input_memory(), GameplaySettings.set_input_memory),
 	]
@@ -114,6 +114,7 @@ static func _show_common(app) -> void:
 static func _show_display(app) -> void:
 	var entries := [
 		_toggle("像素字体", GameplaySettings.pixel_font(), GameplaySettings.set_pixel_font),
+		Option.new("武将头像", ["默认", "一代", "二代"], GameplaySettings.portrait_style(), GameplaySettings.set_portrait_style),
 		_toggle("人物描边", GameplaySettings.actor_outline(), GameplaySettings.set_actor_outline),
 		_toggle("CRT滤镜", GameplaySettings.crt_filter(), GameplaySettings.set_crt_filter),
 		_toggle("HD-2D透视", GameplaySettings.hd2d_perspective(), GameplaySettings.set_hd2d_perspective),

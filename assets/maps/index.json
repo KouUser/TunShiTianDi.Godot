@@ -1233,6 +1233,190 @@
 			"y": 271
 		}
 	],
+	"54": [
+		{
+			"height": 54,
+			"image": "5_towns/054_rift_54.png",
+			"offset": 420797,
+			"width": 81,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"55": [
+		{
+			"height": 69,
+			"image": "5_towns/055_rift_55.png",
+			"offset": 425171,
+			"width": 77,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"56": [
+		{
+			"height": 54,
+			"image": "5_towns/056_rift_56.png",
+			"offset": 430484,
+			"width": 80,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"57": [
+		{
+			"height": 40,
+			"image": "5_towns/057_rift_57.png",
+			"offset": 434804,
+			"width": 76,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"58": [
+		{
+			"height": 55,
+			"image": "5_towns/058_rift_58.png",
+			"offset": 437844,
+			"width": 64,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"59": [
+		{
+			"height": 40,
+			"image": "5_towns/059_rift_59.png",
+			"offset": 441364,
+			"width": 84,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"60": [
+		{
+			"height": 48,
+			"image": "5_towns/060_rift_60.png",
+			"offset": 444724,
+			"width": 64,
+			"x": 24,
+			"y": 20
+		}
+	],
+	"61": [
+		{
+			"height": 30,
+			"image": "1_rooms/061_rift_61.png",
+			"offset": 447796,
+			"width": 15,
+			"x": 40,
+			"y": 40
+		},
+		{
+			"height": 12,
+			"image": "1_rooms/061_rift_62.png",
+			"offset": 448246,
+			"width": 16,
+			"x": 152,
+			"y": 40
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_63.png",
+			"offset": 448438,
+			"width": 16,
+			"x": 264,
+			"y": 40
+		},
+		{
+			"height": 11,
+			"image": "1_rooms/061_rift_64.png",
+			"offset": 448694,
+			"width": 14,
+			"x": 376,
+			"y": 40
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_65.png",
+			"offset": 448848,
+			"width": 16,
+			"x": 40,
+			"y": 152
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_66.png",
+			"offset": 449104,
+			"width": 16,
+			"x": 152,
+			"y": 152
+		},
+		{
+			"height": 11,
+			"image": "1_rooms/061_rift_67.png",
+			"offset": 449360,
+			"width": 10,
+			"x": 264,
+			"y": 152
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_68.png",
+			"offset": 449470,
+			"width": 16,
+			"x": 376,
+			"y": 152
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_69.png",
+			"offset": 449726,
+			"width": 30,
+			"x": 40,
+			"y": 264
+		},
+		{
+			"height": 15,
+			"image": "1_rooms/061_rift_70.png",
+			"offset": 450206,
+			"width": 10,
+			"x": 152,
+			"y": 264
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_71.png",
+			"offset": 450356,
+			"width": 16,
+			"x": 264,
+			"y": 264
+		},
+		{
+			"height": 15,
+			"image": "1_rooms/061_rift_72.png",
+			"offset": 450612,
+			"width": 16,
+			"x": 376,
+			"y": 264
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_73.png",
+			"offset": 450852,
+			"width": 16,
+			"x": 40,
+			"y": 376
+		},
+		{
+			"height": 16,
+			"image": "1_rooms/061_rift_74.png",
+			"offset": 451108,
+			"width": 16,
+			"x": 152,
+			"y": 376
+		}
+	],
 	"7": [
 		{
 			"height": 15,

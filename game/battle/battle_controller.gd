@@ -1,3 +1,35 @@
+#
+#    null = 未订阅/未注入）；`X?.Invoke()` → `if X != null: X.call()`。
+#    （push_back / pop_front / [0]=Peek / clear / size）；LINQ-free。
+#    AdvanceRound 先例）→ 单函数默认参 heldSourceButtons=-1；-1 = 6 参路径按
+#    ((confirmHeld||confirm)?0x80:0)|(cancel?0x40:0) 计算（与源逐字），≥0 = 原样
+#    （7 参 raw 路径，0 合法）。调用点参数个数逐一核对。
+#    （负→false、0..n-1→true、≥n→false；engine 头注 2 先例）。
+#    `(int)(x+0.001f)` → int(x + 0.001)（值域非负，截断=floor）；float `%` → fmod；
+#    `selection ^= 1` → GDScript 无位复合赋值 → 展开 `selection = selection ^ 1`。
+#    state.FallenAnchors（BattleViewState.FallenAnchorGrid，元素
+#    可 null → 无类型标注 var；`new string[n]`（null 元素）→ resize 填 null 一致
+#    Array[int]/Array[bool]（resize 自动 0/false）。
+# 8. 数组引用别名逐字：ShowBattleTactics Main 分支 `choiceIds = mainTacticIds`
+#    （单元素 String），char 码走 character.unicode_at(0)（rom_art.gd 头注先例）。
+#    char.IsWhiteSpace → `character.strip_edges() != ""`（消息文本字符集为
+#    CJK/ASCII/空白，strip_edges 覆盖等价；RevealGlyphs 音效触发点核查）。
+#    负索引回绕 → 以 maxi(previous,0) 钳制，仅防御不可达态。
+#     var 惰性建（BattleAttackArt.Shared 先例）。
+#     ArgumentException / InvalidOperationException → push_error + return，
+# 12. switch→match；`is RomTactic tactic` 模式 → 显式 null 判断；
+#     `?.` 链 → 显式 null 三目；Array.IndexOf → find；string.Join → "\n".join；
+#     Substring(0,n) → substr(0,n)；Math.Max(0,Math.Min(v,len)) → clampi。
+#     MarkFallenAtImpact/静态 GateHandoffFrames/MoveCommandSelection/
+#     设计 Callable ctor 面 + _Fallback* 源值兜底，落地后已全部改直引删除
+#     （stubs_BT3B.md 接线清单已销账）。
+#     开场路径触达。
+# 15. Dictionary/RNG 消费序：本类零 RNG 直调（RNG 全在 engine 侧）；仅按键位掩码
+# 16. state.Message null 语义（BT3C 真类 original_battle_view_state.gd 核查点 6
+#     → `= ""`；`state.Message == null` → `== ""` 或（不可达 null 态）删除。
+#     WaitSourceMessage/TickSourceMessageWait 的 null 守卫按可达态化简
+#     （null 态在 wait 激活期不可达，见各函数内注）。
+
 extends RefCounted
 class_name BattleController
 
@@ -170,17 +202,9 @@ func draw(screen) -> void:
 	state.all_targets_selected = target_group
 	state.total_attack = auto_attack
 	state.choice_selection = choice_selection
-	var choosing_tactic: bool = state.tactic_menu_stage == BattleTacticMenuStage.MAIN \
-		or state.tactic_menu_stage == BattleTacticMenuStage.SPECIAL
-	state.tactic_choice_cost = null
-	if choice_ids != null and choice_selection >= 0 and choice_selection < choice_ids.size() \
-			and choice_ids[choice_selection] >= 0:
-		var id: int = choice_ids[choice_selection]
-		if choosing_tactic:
-			var tactic = database.tactic(id)
-			state.tactic_choice_cost = tactic.sp_cost if tactic != null else null
-		elif state.tactic_menu_stage == BattleTacticMenuStage.FORMATION:
-			state.tactic_choice_cost = FormationRules.cost(id)
+	if is_tactic_choice and state.choices != null and state.phase in [
+			BattlePhase.CHOICE_LIST, BattlePhase.ALLY_TARGET, BattlePhase.ENEMY_TARGET]:
+		_update_tactic_details()
 	view.draw(screen, engine, state)
 	if yes_no or retained_yes_no_menu:
 		var cursor: int = retained_yes_no_cursor
@@ -188,6 +212,29 @@ func draw(screen) -> void:
 			cursor = selection if (yes_no_ticks & 16) == 0 else -1
 			yes_no_last_cursor = cursor
 		BattleView.draw_battle_confirmation(screen, cursor, state.post_victory_summary)
+
+
+func _update_tactic_details() -> void:
+	state.tactic_choice_cost = null
+	state.tactic_choice_effect = ""
+	if choice_ids == null or choice_selection < 0 or choice_selection >= choice_ids.size():
+		return
+	var id: int = choice_ids[choice_selection]
+	if id == SPECIAL_TACTIC_CHOICE:
+		state.tactic_choice_effect = "查看其余计策，制敌或支援友军。"
+	elif id == FORMATION_CHOICE:
+		state.tactic_choice_effect = "选择阵型，改变全军站位和攻防。"
+	elif id >= 0 and state.tactic_menu_stage == BattleTacticMenuStage.FORMATION:
+		state.tactic_choice_cost = FormationRules.cost(id)
+		state.tactic_choice_effect = BattleTacticText.FORMATIONS.get(id, "")
+	elif id >= 0:
+		var tactic = database.tactic(id)
+		if tactic != null:
+			state.tactic_choice_cost = tactic.sp_cost
+			var targeting: bool = state.phase != BattlePhase.CHOICE_LIST
+			var count: int = engine.living_unit_count(0 if target_allied else 1) if targeting and target_group else 0
+			state.tactic_choice_effect = BattleTacticText.description(tactic, engine.allies[actor],
+				targeting, can_target_group, count)
 
 
 func tick(delta_time: float, direction: int, confirm: bool, cancel: bool, confirm_held: bool) -> void:
@@ -389,6 +436,11 @@ func _tick_step(delta_time: float, direction: int, confirm: bool, cancel: bool,
 			else BattleTacticEffects.duration(tactic, tactic == null)
 		var duration: float = frames / 60.0
 		state.action_progress = minf(1.0, action_time / duration)
+		# 用武器首帧作音效触点，跨帧推进时也只触发一次。
+		if physical_attack and not auto_attack and not state.action.physical_gate_blocked \
+				and action_started != null and previous_action_time * 60.0 + 0.001 < BattleAttackAnimation.STEP_FRAMES \
+				and BattleAttackAnimation.frame_at(false, state.action_progress, weapon_frames) >= BattleAttackAnimation.STEP_FRAMES:
+			action_started.call(state.action)
 		if tactic != null and state.action.target_index >= 0:
 			var cue_time: float = SequelTacticAudio.target_frame(tactic.id) / 60.0
 			if previous_action_time < cue_time and action_time >= cue_time:
@@ -1045,7 +1097,12 @@ func next_event() -> void:
 		var units = engine.allies if state.action.side == 0 else engine.enemies
 		var speaker = units[state.action.actor_index] \
 			if state.action.actor_index >= 0 and state.action.actor_index < units.size() else null
-		if state.action.kind == BattleTypes.BattleActionKind.ATTACK:
+		if state.action.forced_attack_tactic != 0:
+			var cause = database.tactic(state.action.forced_attack_tactic)
+			var victim = units[state.action.target_index]
+			show_automatic_message("%s受%s影响，转而攻击%s！" % [speaker.name, cause.name, victim.name],
+				speaker.id, state.action.side, begin_action)
+		elif state.action.kind == BattleTypes.BattleActionKind.ATTACK:
 			var declaration_id: int = state.action.attack_declaration_dialogue_id \
 				if state.action.attack_declaration_dialogue_id >= 0 else 0x32
 			var dialogue = database.dialogue(declaration_id)
@@ -1053,12 +1110,19 @@ func next_event() -> void:
 			show_automatic_message(strip(declaration.replace("<F5>", speaker.name if speaker != null else "")),
 				speaker.id if speaker != null else -1, state.action.side, begin_action)
 		elif state.group_cast != null:
-			var caster := "左慈" if state.action.actor_index < 0 else ""
-			show_automatic_message(caster + "使用了" + database.tactic(state.action.data_id).name,
+			var caster: String = "左慈" if speaker == null else speaker.name
+			var tactic = database.tactic(state.action.data_id)
+			var summary := BattleTacticText.group_result(state.group_cast, tactic.category == 3)
+			show_automatic_message("%s使用%s。\n%s" % [caster, tactic.name, summary],
 				speaker.id if speaker != null else -1, state.action.side, begin_action)
-		elif action_tactic_with_visual() != null:
+		elif state.action.kind == BattleTypes.BattleActionKind.TACTIC:
+			var notice := format_event(state.action)
+			# 有演出的单体计策在命中后再报实际结果，其他计策同框读完。
 			var tactic = action_tactic_with_visual()
-			show_automatic_message("使用了" + tactic.name + "\n成功",
+			if tactic != null:
+				var target_unit = engine.units(state.action.target_side)[state.action.target_index]
+				notice = "%s对%s使用%s。" % [speaker.name, target_unit.name, tactic.name]
+			show_automatic_message(notice,
 				speaker.id if speaker != null else -1, state.action.side, begin_action)
 		elif state.action.source_dialogue_id >= 0:
 			show_known_automatic_message(state.action.source_dialogue_id, format_event(state.action),
@@ -1107,7 +1171,7 @@ func begin_action() -> void:
 		state.action_progress = float(first_frame) / BattleAttackAnimation.duration(false, state.attack_weapon_frames)
 	action_time = first_frame / 60.0
 	impact_applied = false
-	if action_started != null:
+	if action_started != null and (auto_attack or start_in_front or state.action.kind != BattleTypes.BattleActionKind.ATTACK):
 		action_started.call(state.action)
 	if state.action.kind == BattleTypes.BattleActionKind.TACTIC:
 		emit_tactic_sound(SequelTacticAudio.cast(state.action.data_id))
@@ -1164,7 +1228,9 @@ func finish_action() -> void:
 			and not state.action.has_formation_change:
 		state.hold_attack_position = true
 		if action_tactic_with_visual() != null:
-			show_automatic_message(format_event(state.action), -1, state.action.side, finish_target)
+			var report: String = state.action.tactic_result
+			show_automatic_message(format_event(state.action) if report.is_empty() else report,
+				-1, state.action.side, finish_target)
 		else:
 			finish_target()
 	else:
@@ -1232,6 +1298,8 @@ func _apply_target_impact(action: BattleTypes.BattleEvent) -> void:
 			view.show_hit_number(state, action.target_side, action.target_index, action.amount)
 	elif action.failed and state.group_cast != null:
 		view.show_hit_number(state, action.target_side, action.target_index, 0, "无效", Color("f1eee5"))
+	elif state.group_cast != null and action.has_target_life and database.tactic(action.data_id).category == 3:
+		view.show_hit_number(state, action.target_side, action.target_index, 0, "已满", Color("9eeec4"))
 	if action.target_left_battle and action.target_index >= 0 and action.target_index < counts.size():
 		counts[action.target_index] = 0
 	var alive = state.allied_alive if action.target_side == 0 else state.enemy_alive
@@ -1716,6 +1784,12 @@ func format_event(action) -> String:
 		if action.actor_index >= 0 and action.actor_index < acting_units.size() else ""
 	var target_name: String = target_units[action.target_index].name \
 		if action.target_index >= 0 and action.target_index < target_units.size() else ""
+	if action.kind == BattleTypes.BattleActionKind.TACTIC and action.failed:
+		var tactic = database.tactic(action.data_id)
+		if tactic != null and not action.text.begins_with(actor_name + "使用"):
+			var who := actor_name if target_name.is_empty() else actor_name + "对" + target_name
+			var reason: String = action.text.trim_prefix(tactic.name).strip_edges()
+			return "%s使用%s。\n%s" % [who, tactic.name, reason]
 	if action.kind == BattleTypes.BattleActionKind.ATTACK and action.amount > 0:
 		var dialogue = database.dialogue(0x38 if action.critical else 0x37)
 		var source = dialogue.text if dialogue != null else null

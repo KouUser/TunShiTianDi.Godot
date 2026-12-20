@@ -26,7 +26,7 @@ static func build_allies(app) -> Array:
 
 
 ## 每行八场，按战斗编号而非玩家历练确定守军等级。最后一行为剧情战。
-const GARRISON_LEVELS := [
+const SITE_LEVELS := [
 	 3,  5,  7, 10,  3, 10, 11, 12,  # 00 黄巾、华雄
 	13, 14, 15, 16, 16, 17, 18, 19,  # 08 董卓、袁术
 	20, 21, 22, 23, 24, 25, 26, 27,  # 10 冀州
@@ -38,6 +38,30 @@ const GARRISON_LEVELS := [
 	59, 59, 60, 60, 61, 62, 64, 65,  # 40 终战
 	24, 24, 32, 34, 48, 50, 63, 43,  # 48 伏击、支线
 ]
+
+
+## 驻军历练只影响参战单位。城防仍由地点自身等级决定。
+const GARRISON_LEVELS := [
+	 3,  5,  8, 11,  3, 10, 14, 16,
+	13, 14, 19, 19, 16, 18, 22, 19,
+	20, 21, 22, 23, 26, 25, 26, 27,
+	27, 28, 29, 31, 33, 32, 34, 32,
+	40, 38, 37, 39, 40, 41, 42, 47,
+	48, 46, 46, 47, 48, 48, 48, 49,
+	49, 50, 50, 51, 51, 52, 53, 62,
+	54, 55, 55, 56, 56, 57, 58, 58,
+	59, 59, 60, 60, 61, 62, 64, 65,
+	24, 24, 32, 40, 48, 50, 63, 50,
+]
+
+
+static func trained_soldiers(source, base: int, battle_id: int) -> int:
+	var start: int = SITE_LEVELS[battle_id]
+	var level: int = GARRISON_LEVELS[battle_id]
+	if level <= start:
+		return base
+	# 保留原驻军的起兵人数，只补足训练期间按同一武将曲线增长的兵力。
+	return base + maxi(0, NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, start))
 
 
 static func start_fixed_battle(app, id: int) -> void:
@@ -84,10 +108,12 @@ static func build_garrison(app, record) -> Array:
 			continue
 		if int(general) <= 4:
 			enemies.append(EncounterRules.create_troop(app.database, int(general), troop_chapter, seed_box, garrison_level))
+			BattleLoadout.reinforce_garrison(app.database, enemies.back(), id, troop_chapter)
 		else:
 			enemies.append(BattleLoadout.from_character(app.database, int(general), 1, true, garrison_level, id))
-		# 驻军等级决定可用计策，配装仍按所在章节，不提前穿下一章的防具。
-		BattleLoadout.reinforce_garrison(app.database, enemies.back(), id, troop_chapter)
+		var unit = enemies.back()
+		unit.max_soldiers = trained_soldiers(app.database.character(unit.id), unit.max_soldiers, id)
+		unit.soldiers = unit.max_soldiers
 	app.state.random_seed = seed_box[0]
 	return enemies
 
@@ -262,34 +288,10 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 		GameSpecialBattles.hold_sima_opening_music(app)
 
 
-# 固定战场的攻守地利，千分比。兵少的驻地守易攻难，重兵连战给攻方更多突破机会。
-# 表内按战斗编号排列。太史慈、司马师的前后两波分别共用各自的地利。
-const SIEGE_POWER := [
-	1000, 1000, 1050, 1000, 1000, 1150, 1100, 1150,  # 00–07
-	1250, 1250, 1350, 1200, 1350, 1650, 1400, 1450,  # 08–15
-	1500, 1600, 1600, 1180, 1250, 1180, 1550, 1700,  # 16–23
-	1850, 1700, 1080, 2650, 3900, 3150, 2600, 1750,  # 24–31
-	3100, 3200, 3400, 3450, 3600, 4100, 4150, 3750,  # 32–39
-	4980, 5450, 2560, 2420, 4980, 2640, 2085, 3630,  # 40–47
-	1760, 6660, 4530, 3970, 4860, 1400, 1155, 1430,  # 48–55
-	2410, 740, 2605, 1625, 1950, 606, 492, 2975,  # 56–63
-	2760, 1060, 582, 1430, 1050, 1380, 164, 164,  # 64–71
-]
-
-
-static func siege_power(id: int) -> int:
-	if id == 77:
-		return SIEGE_POWER[54]
-	if id == 78:
-		return 482
-	return SIEGE_POWER[id] if id >= 0 and id < SIEGE_POWER.size() else 1000
-
-
 static func configure_enemy_battle(app, fixed_id: int, enemies: Array) -> void:
 	var battle = app.battle
 	battle.initialize_enemy_tactics()
 	battle.use_enhanced_enemy_ai = true
-	battle.siege_power = siege_power(fixed_id)
 	# 奇袭仍由剧情控制先手，之后使用和普通战斗一致的选计、换阵逻辑。
 	if (fixed_id < 0 and fixed_id != CaoCaoTomb.BATTLE_ID and not TimeRiftBattle.is_guard(fixed_id)) \
 			or BattleOpeningRules.forces_enemy_surprise(fixed_id) \
