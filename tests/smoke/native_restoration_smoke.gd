@@ -1100,12 +1100,16 @@ func _check_enemy_levels(done: Array) -> void:
 		for unit in enemies:
 			if unit.id <= 4:
 				random_valid = random_valid and unit.level >= 8 and unit.level <= 11 \
-					and unit.max_soldiers == EncounterRules.TROOP_COUNTS[2][unit.level - 8] \
+					and unit.max_soldiers == [126, 127, 157, 190][unit.level - 8] \
 					and unit.tactic_ids.size() == 0
 			else:
 				found_named = true
-				random_valid = random_valid and unit.level == NostalgicOfficer.get_entry(unit.id).enemy_level \
-					and unit.max_soldiers == NostalgicOfficer.army_cap(db.character(unit.id), unit.level, true)
+				var start: int = NostalgicOfficer.get_entry(unit.id).enemy_level
+				var source = db.character(unit.id)
+				var base := NostalgicOfficer.army_cap(source, unit.level, true)
+				if SoldierCount.enemy(source.enemy_soldier_code) > 0:
+					base += maxi(0, NostalgicOfficer.army_cap(source, unit.level) - NostalgicOfficer.army_cap(source, start))
+				random_valid = random_valid and unit.level >= start and unit.max_soldiers == base + BattleLoadout.reinforcements(unit.level, base, true)
 	check_result(found_named and random_valid,
 		"Random encounters use personal officer levels and local troop levels",
 		"foundNamed " + str(found_named))

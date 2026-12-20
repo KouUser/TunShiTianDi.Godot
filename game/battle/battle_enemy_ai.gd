@@ -468,13 +468,13 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 			return physical * urgency * chance if own.physical_immunity == 0 else 0.0
 		SanguowaiTactics.DISPEL:
 			# 解己方异常必成，只有驱散对方增益的收益受命中率影响。
-			var cleanse: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + own.tactic_immunity * 82
+			var cleanse: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + mini(1, own.tactic_immunity) * 82
 			cleanse += 26 if own.reduced_tactic_damage or own.feigned_retreat else 0
 			cleanse += 12 * own.taunted_officers.size()
 			for unit in engine.enemies:
 				if unit.is_alive and (unit.suspicion_turns > 0 or unit.confusion_turns > 0):
 					cleanse += 42
-			var dispel: int = player.physical_immunity * 65 + player.tactic_reflections.size() * 12
+			var dispel: int = mini(1, player.physical_immunity) * 65 + player.tactic_reflections.size() * 12
 			dispel += 32 if player.smoke_shield or player.guard else 0
 			dispel += player.double_strike.size() * 18
 			return cleanse + dispel * chance
@@ -632,6 +632,9 @@ static func score_damage_tactic(engine, actor_index: int, selected: int, tactic,
 		else:
 			# 厚血目标上固定伤害的占比降低。兼顾绝对削兵、击溃和同伴集火。
 			var weight := 1.0 if source_id == 0x2F else clampf(recipient.max_soldiers / (11500.0 * recipient.troop_scale), 1.0, 2.9)
+			if engine.formation(0) == FormationRules.FormationId.BAGUA and not engine.formation_gate_known(1):
+				# 生门未知，优先用伤害计避开反击。
+				weight *= 1.6
 			if amount >= remaining:
 				weight = 1.0
 			score += value * weight * target_priority(engine, target_index, plan)

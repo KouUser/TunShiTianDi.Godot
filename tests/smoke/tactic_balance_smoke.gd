@@ -223,7 +223,12 @@ func check_stone_and_assassination() -> void:
 	b.battle_terrain = BattleBackdrop.BackdropTerrain.CITY
 	var stone = db.tactic(0x4E)
 	check(stone.power == 1120 and stone.sp_cost == 8 and b.allied_tactic_ids.has(0x4E), "35 级投石计威力与耗点")
-	check(b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power) == stone.power, "投石计无攻城倍率")
+	var siege = b.is_fixed_battle
+	b.is_fixed_battle = false
+	var field_damage := b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power)
+	b.is_fixed_battle = true
+	check(field_damage >= stone.power and b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power) == field_damage, "投石计无攻城倍率")
+	b.is_fixed_battle = siege
 	b.allied_tactic_ids = T.player_tactics(pang.id, 47)
 	check(db.tactic(0x1A).sp_cost == 12 and b.allied_tactic_ids.has(0x1A), "47 级暗杀计耗 12 点")
 	var immune = cast(b, 0, 0x1A, 1)
@@ -586,7 +591,9 @@ func check_planning():
 		check(BattleEnemyAi.score_opponent_tactic(b, 0, 0, db.tactic(id), plan) == 0, "不对天书浪费控制计")
 	check(BattleEnemyAi.score_opponent_tactic(b, 0, 3, db.tactic(0x1A), plan) == 0, "暗杀避开待复归的青囊书")
 	var amount := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
-	var plain := T.elemental_damage(db.tactic(5), b.enemies[0].intelligence, 7, 1, false)
+	jade.accessory = 0
+	var plain := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
+	jade.accessory = L.JADE_GUI
 	check(amount == roundi(plain * 0.90), "AI 按玉圭实际减伤预估")
 	var regen = b.enemies[2]
 	regen.soldiers -= 1

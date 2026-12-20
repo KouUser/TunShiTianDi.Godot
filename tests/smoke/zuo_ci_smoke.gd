@@ -205,6 +205,8 @@ func test_stage(wins: int) -> bool:
 	else:
 		for i in battle.allies.size():
 			battle.queue_command(i, Cmd.defend())
+			# 隔离镜像先手击溃，验证五个存活目标均受天雷。
+			battle.enemies[i].suspicion_turns = 1
 		controller.start_round(false)
 		var storm: Array = controller.current_result.events.filter(func(e): return e.actor_index == -1 and e.kind == BattleTypes.BattleActionKind.TACTIC)
 		check(storm.size() == 5 and storm[0].group_event_count == 5, "一回合一次全体伤害")
@@ -318,6 +320,8 @@ func test_playable_battle(stage: int) -> void:
 			u.helmet = 0x12E
 			u.shield = 0x134
 			check(u.can_equip(u.weapon), "符合武将装备类型")
+		if stage == 2:
+			u.weapon = 0  # 禁普攻时卸武器，降低镜像攻击。
 		for _n in 12:
 			u.add_item(0x35)
 	NativeSmokeDriver.validation_use_fixture_state(app, state)
@@ -353,7 +357,7 @@ func test_playable_battle(stage: int) -> void:
 				elif battle.tactic_cast_error(0, db.tactic(0x67), battle.command_strategy_points).is_empty():
 					cmd = Cmd.tactic(0x67, targets[i % targets.size()])
 			elif stage == 3 and battle.round_number == 0 and i in [0, 4]:
-				cmd = Cmd.tactic(0x1B, 1 if i == 0 else 2)
+				cmd = Cmd.tactic(SanguowaiTactics.GUARD, -1) if i == 0 else Cmd.tactic(0x1B, 2)
 			elif stage == 3 and i == 4 and battle.effects[1].guard \
 					and battle.tactic_cast_error(0, db.tactic(0x19), battle.command_strategy_points).is_empty():
 				cmd = Cmd.tactic(0x19, -1)

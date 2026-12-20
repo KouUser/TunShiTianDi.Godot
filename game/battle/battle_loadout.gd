@@ -80,15 +80,15 @@ const SUPPLY := [
 	[9, 11], [10, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18], [1, 19],
 ]
 const GARRISON_SUPPLY := [
-	 0,  1,  5,  6,  1,  5,  5,  6,
-	 3,  3,  7,  6,  4,  6,  9,  5,
-	 5,  5,  5,  3,  8,  5,  6,  7,
+	 0,  1,  5,  5,  1,  4,  4,  6,
+	 5,  5,  7,  5,  5,  6,  9,  6,
+	 6,  7,  6,  4,  6,  5,  6,  7,
 	 7,  7, 16, 10, 14, 11, 12,  9,
 	14, 10, 11, 10, 13, 12, 13, 14,
 	15, 13, 12, 15, 13, 11, 12, 13,
 	12, 15, 13, 13, 14, 11, 15, 15,
 	13, 12, 13, 13, 13, 13, 10, 13,
-	13, 12, 10, 11, 12, 12,  9,  9,
+	13, 12, 10, 11, 12, 12,  7,  8,
 	 5,  6,  8, 14, 11, 13, 10, 15,
 ]
 
@@ -232,6 +232,20 @@ const FIELD_LEADER := [0, 2, 6, 9, 10, 14, 15, 15, 15]
 const FIELD_ELITE := [0, 2, 7, 9, 10, 13, 15, 15, 15]
 
 
+## 每十级的增援编制，区间内线性增长。用敌方自身等级，避免玩家练级时敌人同步变强。
+const RESERVES := [4, 24, 100, 400, 1600, 7700, 22400, 32500]
+
+
+static func reinforcements(level: int, base: int, field: bool = false) -> int:
+	var lv := clampi(level, 1, 70)
+	var band := mini(lv / 10, RESERVES.size() - 2)
+	var lower: int = RESERVES[band]
+	var extra := lower + (int(RESERVES[band + 1]) - lower) * (lv - band * 10) / 10
+	# 原有大军保留增兵，但优先补足小部队。野战部队只携带部分预备兵。
+	extra = extra * 18000 / (18000 + base)
+	return maxi(1, extra / 3) if field else maxi(1, extra)
+
+
 static func field_officer(database: RomDatabase, id: int, leader: bool):
 	var source = database.character(id)
 	var profile = NostalgicOfficer.get_entry(id)
@@ -262,6 +276,7 @@ static func field_officer(database: RomDatabase, id: int, leader: bool):
 	# 与守军一致，保留原始起兵数，只计入历练带来的个人曲线增量。
 	if SoldierCount.enemy(source.enemy_soldier_code) > 0:
 		unit.max_soldiers += maxi(0, NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, start))
+	unit.max_soldiers += reinforcements(level, unit.max_soldiers, true)
 	unit.soldiers = unit.max_soldiers
 	return unit
 

@@ -193,6 +193,8 @@ func _initialize() -> void:
 	_ok(BR.physical_damage(atk, tgt, 7) == 13627, "D4 守半后加一")
 	tgt.defending = false
 	_ok(BR.physical_damage(atk, tgt, 7, false, 256, false, true) == 54507, "D5 倍击后加一")
+	_ok(BR.temper_burst(10000, 20000) == 10000, "半兵以内保持原值")
+	_ok(BR.temper_burst(15000, 20000) == 12500 and BR.temper_burst(999999, 20000) < 15000, "重击递减且低于四分之三")
 	_ok(BR.tactic_damage(256, 100, 0) == 60, "D6 TacticDamage 100→59+1")
 	_ok(BR.tactic_damage(256, 100, 0, true, true, true) == 8, "D7 TacticDamage 三重半 7+1")
 	_ok(BR.retreat_threshold(true, 0) == 4 and BR.retreat_threshold(false, 1) == 30 and BR.retreat_threshold(false, 3) == 27 and BR.retreat_threshold(false, 5) == 24 and BR.retreat_threshold(false, 9) == 20, "D8 RetreatThreshold")
@@ -277,7 +279,11 @@ func _initialize() -> void:
 	_ok(EN.special_ambush(5, gs98) == 0x4B and EN.special_ambush(5, gs80) == -1 and EN.special_ambush(6, gs80) == 0x4F and EN.special_ambush(6, gs98) == 0x4F and EN.special_ambush(6, gs_zero) == -1, "H14 SpecialAmbush 管亥/黄巾伏兵")
 	var tb := [295]
 	var troop = EN.create_troop(db, 3, 1, tb)
-	_ok(troop != null and troop.id == 3 and troop.level == 1 and troop.strength == 35 and troop.intelligence == 23 and troop.agility == 4 and troop.weapon_index == 3 and troop.defense == 10 and troop.armor_defense == 10 and troop.helmet_defense == 0 and troop.soldiers == 100 and troop.tactic_ids == [] and troop.name != "", "H15 CreateTroop 黄巾 ch1 全字段")
+	_ok(troop != null and troop.id == 3 and troop.level == 1 and troop.strength == 35 and troop.intelligence == 23 and troop.agility == 4 and troop.weapon_index == 3 and troop.defense == 10 and troop.armor_defense == 10 and troop.helmet_defense == 0 and troop.soldiers == 101 and troop.tactic_ids == [] and troop.name != "", "H15 CreateTroop 黄巾 ch1 全字段")
+	_ok(BattleLoadout.reinforcements(10, 0) == 24 and BattleLoadout.reinforcements(10, 0, true) == 8, "预备兵按守军与野战编制分配")
+	for lv in range(1, 100):
+		var extra := BattleLoadout.reinforcements(lv, 20020)
+		_ok(extra > 0 and extra >= BattleLoadout.reinforcements(lv - 1, 20020), "增兵不随历练回退 %d" % lv)
 	_ok(tb[0] == -1596098104, "H16 CreateTroop 种子链 %16,%16,%4")
 	var rbp = db.item(0x3F + 3)
 	_ok(troop.attack == (0 if rbp == null else rbp.attack), "H17 CreateTroop 武器攻击接线")

@@ -480,11 +480,17 @@ func continue_round(result):
 		# is encoded on its opponent, unlike the caster-side blockade.
 		# No absent flag consumes a random value.
 		for side in range(2):
-			if effects[side].tactic_immunity > 0 and next(8) >= 5:
+			if effects[side].tactic_immunity == 0:
+				continue
+			effects[side].tactic_immunity -= 1
+			if effects[side].tactic_immunity == 0 or (effects[side].tactic_immunity < 3 and next(8) >= 5):
 				effects[side].tactic_immunity = 0
 				immunity_expired(result, 0x340 + side)
 		for side in range(1, -1, -1):
-			if effects[side].physical_immunity > 0 and next(8) >= 5:
+			if effects[side].physical_immunity == 0:
+				continue
+			effects[side].physical_immunity -= 1
+			if effects[side].physical_immunity == 0 or (effects[side].physical_immunity < 3 and next(8) >= 5):
 				effects[side].physical_immunity = 0
 				immunity_expired(result, 0x343 - side)
 		finish_formation_round(result)
@@ -1076,7 +1082,12 @@ func wood_stone_blocked(source: int, side: int) -> bool:
 
 func adjusted_tactic_damage(tactic, actor, target, target_side: int, damage: int) -> int:
 	var forest_fire: bool = tactic.category == 0 and battle_terrain == BattleBackdrop.BackdropTerrain.FOREST
-	return BattleLoadout.tactic_damage(damage, actor, target, 130 if forest_fire else 100, formation(target_side))
+	# 火水木石随施计者历练成长，按目标部队规模限制增幅。陷井仍取现有兵力比例。
+	if tactic.category < 3 and tactic.power >= 600:
+		var growth := clampi(actor.level - 30, 0, 69)
+		damage = roundi(damage * (1.0 + minf(growth / 7.0, maxi(0, target.max_soldiers - 4000) / 9500.0)))
+	var amount := BattleLoadout.tactic_damage(damage, actor, target, 130 if forest_fire else 100, formation(target_side))
+	return BattleRules.temper_burst(amount, target.max_soldiers) if tactic.id != SanguowaiTactics.TRAP else amount
 
 
 func apply_tactic_damage(result, turn, tactic, actor,
@@ -1146,10 +1157,10 @@ func side_tactic(result, turn, tactic) -> void:
 			own.water_protection = true
 			effect = army + "布下防水屏障。"
 		0x13:
-			opponent.tactic_immunity = 1
+			opponent.tactic_immunity = 4
 			effect = BattleTacticText.army(turn.side ^ 1) + "暂时无法施计或布阵，可用解策计解除。"
 		0x14:
-			own.physical_immunity = 1
+			own.physical_immunity = 4
 			effect = army + "暂时免受对方普攻。"
 		0x15:
 			own.infiltrate = true

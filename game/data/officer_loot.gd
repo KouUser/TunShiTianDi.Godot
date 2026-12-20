@@ -271,6 +271,12 @@ static func signature_weapon(officer_id: int) -> int:
 	return 0x200 + id if SIGNATURE_WEAPONS.has(id) else 0
 
 
+## 方天画戟只供敌方吕布使用。兵器类型和敌军装备仍按各剧情身份的专武判定。
+static func recruit_weapon(officer_id: int) -> int:
+	var weapon := signature_weapon(officer_id)
+	return 0 if weapon == signature_weapon(0xBC) else weapon
+
+
 static func build() -> void:
 	if not _groups.is_empty():
 		return

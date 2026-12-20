@@ -42,9 +42,9 @@ const SITE_LEVELS := [
 
 ## 驻军历练只影响参战单位。城防仍由地点自身等级决定。
 const GARRISON_LEVELS := [
-	 3,  5,  8, 11,  3, 10, 14, 16,
-	13, 14, 19, 19, 16, 18, 22, 19,
-	20, 21, 22, 23, 26, 25, 26, 27,
+	 3,  5,  7, 10,  3, 10, 12, 13,
+	13, 14, 17, 17, 16, 17, 21, 19,
+	20, 21, 22, 23, 24, 25, 26, 27,
 	27, 28, 29, 31, 33, 32, 34, 32,
 	40, 38, 37, 39, 40, 41, 42, 47,
 	48, 46, 46, 47, 48, 48, 48, 49,
@@ -55,13 +55,39 @@ const GARRISON_LEVELS := [
 ]
 
 
-static func trained_soldiers(source, base: int, battle_id: int) -> int:
+## 各据点每支部队的常备增援人数。与驻军等级同序，缺编的城池补足守军，
+## 不随玩家等级、出招方式或重试次数变化。连战沿用原有编制。
+const SITE_REINFORCEMENTS := [
+	    0,     0,     0,     0,     0,     0,   114,    15,
+	  565,   395,     0,     0,   780,     0,     0,   905,
+	  805,   920,  1050,    65,   145,     0,     0,   700,
+	  690,   450,     0,  3040,  5000,  4550,     0,     0,
+	    0,  3800,  7200,  4100,  6200,  5100, 11200,  8400,
+	    0, 10200,  2200,  3100, 18400,  1300,     0, 19600,
+	 8800, 29500, 19000, 24000, 21800, 13500,     0,     0,
+	20100,   600, 12000, 15200, 26200,  6600,     0, 37200,
+	30500,     0,     0,     0,     0, 17200,     0,     0,
+	    0,     0,     0,     0,     0,     0,     0,     0,
+]
+
+
+static func trained_soldiers(source, base: int, battle_id: int, reserve_percent: int = 100) -> int:
 	var start: int = SITE_LEVELS[battle_id]
 	var level: int = GARRISON_LEVELS[battle_id]
-	if level <= start:
-		return base
-	# 保留原驻军的起兵人数，只补足训练期间按同一武将曲线增长的兵力。
-	return base + maxi(0, NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, start))
+	var gain := maxi(0, NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, start))
+	var trained := base + gain
+	var reserves := BattleLoadout.reinforcements(level, trained)
+	return trained + maxi(1, reserves * reserve_percent / 100) + SITE_REINFORCEMENTS[battle_id]
+
+
+## 依照原始守军表分配预备兵。缺少武将的队伍优先补员，招降不会改变其他守将兵力。
+static func reserve_share(record) -> int:
+	var militia := 0
+	for id in record.general_ids:
+		if id >= 1 and id <= 4:
+			militia += 1
+	# 两队兵士领满编制。更多兵士既要平分预备兵，又缺少带兵的武将。
+	return 400 / (militia * militia) if militia >= 2 else 10 + 45 * militia
 
 
 static func start_fixed_battle(app, id: int) -> void:
@@ -87,6 +113,7 @@ static func build_garrison(app, record) -> Array:
 	var id: int = record.id
 	var enemies: Array = []
 	var garrison_level: int = GARRISON_LEVELS[id]
+	var reserve_percent := reserve_share(record)
 	var troop_chapter: int = 7 if id == 0x4C else 1
 	for id_in_army in record.general_ids:
 		var source = app.database.character(int(id_in_army))
@@ -112,7 +139,7 @@ static func build_garrison(app, record) -> Array:
 		else:
 			enemies.append(BattleLoadout.from_character(app.database, int(general), 1, true, garrison_level, id))
 		var unit = enemies.back()
-		unit.max_soldiers = trained_soldiers(app.database.character(unit.id), unit.max_soldiers, id)
+		unit.max_soldiers = trained_soldiers(app.database.character(unit.id), unit.max_soldiers, id, reserve_percent)
 		unit.soldiers = unit.max_soldiers
 	app.state.random_seed = seed_box[0]
 	return enemies
@@ -222,6 +249,10 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 	# 幻影和我军分别从同一套出战栏建兵，不套用驻军配装或敌方速度表。
 	if id == ZuoCiTrial.BATTLE_ID:
 		enemies = build_allies(app)
+		# 幻影保留常规战损。故意只带残兵时，不能把整支镜像压到一次群攻就能清场。
+		for mirror in enemies:
+			if mirror.is_alive:
+				mirror.soldiers = maxi(mirror.soldiers, ceili(mirror.max_soldiers * 0.6))
 	var battle := BattleEngine.new(build_allies(app), enemies, seed)
 	battle.previous_wave_loot = BattleOfficerLoot.previous_wave_reward(app.battle, id)
 	app.battle = battle

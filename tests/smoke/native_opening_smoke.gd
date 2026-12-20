@@ -112,7 +112,7 @@ class OpeningDriver extends Node:
 		var title := "Native opening application is ready"
 		report = {
 			"passed": false, "graphicalPlayer": false, "recordsUnchanged": false,
-			"scope": "The graphical Windows Player advances the title cycle and new-game sequence in real time. Later START branches use production API ticks. The 080/081/082 display captures read back the presented screen. Reference captures use the software renderer. This check leaves Records untouched. [Godot port: Player=headless/windowed Godot 4.8]",
+			"scope": "The graphical Windows Player advances the title cycle and new-game sequence in real time. Later START branches use production API ticks. The 080/081/082 display captures read back the presented screen. Reference captures use the software renderer. This check leaves Records untouched. [Godot port: Player=headless/windowed Godot 4.7.2]",
 			"godotVersion": OS.get_executable_path().get_file(),
 			"godotBuild": str(Engine.get_version_info()),
 			"graphicsDevice": RenderingServer.get_video_adapter_name(),

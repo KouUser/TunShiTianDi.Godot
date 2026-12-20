@@ -299,6 +299,7 @@ func _check_starting_soldiers(unit: BattleTypes.BattleUnit, percent := 100) -> v
 	if unit.id > 4:
 		var base := NostalgicOfficer.army_cap(app.database.character(unit.id), 99)
 		expected = floori(base * percent / 100.0)
+	expected += BattleLoadout.reinforcements(99, expected) / 10
 	_expect(is_equal_approx(unit.troop_scale, scale), "%s 战损与恢复倍率" % unit.name)
 	_expect(unit.level == 99 and unit.soldiers == expected and unit.max_soldiers == expected,
 		"%s expected %d soldiers, got %d/%d at level %d" % [

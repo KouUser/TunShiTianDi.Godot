@@ -945,7 +945,7 @@ func _recruit_core(id: int, maximum_soldiers: int) -> Array:
 
 ## 首次入队及旧档补发共用。换下的武器进备用装备，不占道具格。
 func equip_signature_weapon(member: PartyMember, keep_equipped: bool = false) -> void:
-	var weapon := OfficerLoot.signature_weapon(member.id)
+	var weapon := OfficerLoot.recruit_weapon(member.id)
 	if weapon == 0 or issued_weapons.has(weapon) or not member.can_equip(weapon):
 		return
 	issued_weapons.append(weapon)
@@ -1000,7 +1000,7 @@ func detach_physical_slot(slot: int, unequip: bool) -> bool:
 	storage.join_equipment_bag(equipment_bag)
 	storage.copy_from(member)
 	# 剧情离队时收起随身名器，归队装回。编成所已提前卸下全套，保留在共享背包。
-	if storage.weapon != 0 and storage.weapon == OfficerLoot.signature_weapon(member.id):
+	if storage.weapon != 0 and storage.weapon == OfficerLoot.recruit_weapon(member.id):
 		issued_weapons.erase(storage.weapon)
 		storage.weapon = 0
 	storage.march_soldiers = member.soldiers

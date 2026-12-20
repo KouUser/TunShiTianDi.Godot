@@ -505,10 +505,13 @@ func simulate_battle(id: int, rush := false) -> bool:
 	apply_site(id)
 	battle.formation_level = state.level
 	battle.allied_sp = state.sp
-	battle.allied_strategist_id = state.strategist_id
+	var adviser = GameFieldTactics.field_strategist(self)
+	battle.allied_strategist_id = -1 if adviser == null else adviser.id
+	if adviser == null:
+		battle.allied_sp = 0
 	battle.allied_strategy_capacity = state.strategy_capacity
 	battle.allied_starting_sp_spent = state.spent_sp
-	battle.allied_tactic_ids = SanguowaiTactics.player_tactics(state.strategist_id, state.level)
+	battle.allied_tactic_ids = [] if adviser == null else SanguowaiTactics.player_tactics(adviser.id, state.level)
 	battle.set_initial_formation(0, state.map_formation_id)
 	GameBattle.configure_enemy_battle(self, id, enemies)
 	if detail and fixed:
@@ -529,7 +532,11 @@ func simulate_battle(id: int, rush := false) -> bool:
 		else:
 			for i in battle.allies.size():
 				if battle.can_command_officer(0, i):
-					battle.queue_command(i, choose(i))
+					var command = choose(i)
+					if command.kind == BattleTypes.BattleActionKind.TACTIC and not SiegeOrders.castable(
+							battle, i, command.data_id, command.target_index):
+						command = C.defend()
+					battle.queue_command(i, command)
 		battle.advance_round()
 
 	return battle.outcome == BattleTypes.BattleOutcome.VICTORY

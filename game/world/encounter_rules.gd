@@ -222,6 +222,8 @@ static func create_troop(database: RomDatabase, id: int, chapter: int, seed_box:
 	var roll := next(seed_box, 4)
 	var level: int = garrison_level if garrison_level > 0 else TROOP_STARTING_LEVELS[chapter] + roll
 	var soldiers: int = TROOP_COUNTS[chapter][roll]
+	if garrison_level == 0:
+		soldiers += BattleLoadout.reinforcements(level, soldiers, true)
 	var unit = BattleTypes.BattleUnit.new()
 	unit.id = id
 	unit.level = level

@@ -152,7 +152,19 @@ static func physical_damage(attacker, target, variance_index: int,
 	# 每次命中按攻击者的擅长地形增加本次物理伤害的 1/8，零头舍去。
 	if has_terrain_advantage(attacker.id, battle_terrain):
 		damage += damage >> 3
-	return mini(0xFFFFFF, damage)
+	return temper_burst(damage, target.max_soldiers)
+
+
+## 大部队有纵深。超过半数兵力的单次重击收益递减，仍可追击、集火收尾。
+static func temper_burst(damage: int, capacity: int) -> int:
+	if capacity <= 0:
+		return damage
+	var threshold := maxi(5000, capacity / 2)
+	if damage <= threshold:
+		return damage
+	var excess := damage - threshold
+	var depth := maxi(1, threshold / 2)
+	return threshold + int(float(excess) * depth / (depth + excess))
 
 
 static func tactic_damage(power: int, actor_ability: int, variance_index: int,

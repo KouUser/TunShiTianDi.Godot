@@ -168,13 +168,16 @@ static func army(database: RomDatabase, party_level: int) -> Array:
 	var enemies := []
 	for id: int in GUARDS:
 		var unit = BattleLoadout.from_character(database, id, 1, true, party_level + 10)
+		var source = database.character(id)
+		unit.max_soldiers = maxi(unit.max_soldiers, NostalgicOfficer.army_cap(source, maxi(1, party_level - 3)))
+		unit.max_soldiers += BattleLoadout.reinforcements(unit.level, unit.max_soldiers) / 10
+		unit.soldiers = unit.max_soldiers
+		unit.troop_scale = NostalgicOfficer.party_scale(party_level)
+		if id == 151:  # 郭嘉以伤害计应对八卦阵。
+			unit.accessory = OfficerLoot.WHITE_FEATHER_FAN
+		BattleLoadout.equip_enemy(database, unit, 17, 18 if id in [CAO, 151, 211] else 15)
 		if id == CAO:
-			# 一代曹操只有剧情身份，原装备攻防均为 10。只给墓中的英魂配倚天剑和魏军守将防具。
-			var armor: Array = BattleLoadout.GUARD_ARMOR[BattleLoadout.GUARD_DEFENSE[8]]
 			unit.weapon = YITIAN_SWORD
-			unit.armor = armor[0]
-			unit.helmet = armor[1]
-			unit.shield = armor[2]
 			BattleLoadout.apply_equipment(database, unit)
 		unit.can_reappear_in_field = false
 		unit.is_spirit = true
