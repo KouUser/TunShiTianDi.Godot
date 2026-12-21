@@ -10,6 +10,7 @@ render_mode unshaded;
 uniform vec3 sunlight;
 uniform float shadow_opacity;
 uniform int lamp_count;
+uniform bool cave_torches;
 uniform vec4 lamps[16];
 uniform vec3 lamp_colors[16];
 
@@ -142,8 +143,29 @@ void fragment() {
 		vec2 delta = (p - lamps[i].xy) * vec2(1.0, 1.3333);
 		float r2 = dot(delta, delta) + 1.69;
 		float fade = max(0.0, 1.0 - r2 / (lamps[i].w * lamps[i].w));
+		if (fade <= 0.0) continue;
 		float power = lamps[i].z;
-		if (mood == COURT && fade > 0.0) {
+		if (cave_torches) {
+			float phase = dot(lamps[i].xy, vec2(3.43, 1.19));
+			float pulse = sin(seconds * 6.0 + phase) * 0.11 + sin(seconds * 11.0 - phase) * 0.06;
+			power *= 1.0 + pulse;
+			// 两盏火苗错开摆动，保持灯碗和岩壁的像素不动。
+			vec2 px = floor((p - lamps[i].xy + vec2(0.5, 0.44)) * 16.0);
+			if (px.x >= 0.0 && px.x < 16.0 && px.y >= 2.0 && px.y <= 8.0) {
+				float tick = floor(seconds * 8.0 + phase + floor(px.x / 8.0) * 2.4);
+				float x = mod(px.x, 8.0);
+				float lean = round(sin(tick * 1.73));
+				if ((px.y == 4.0 && x == 3.0 + lean) ||
+						(px.y == 3.0 && x == 4.0 + lean && mod(tick, 3.0) != 0.0) ||
+						(px.y == 2.0 && x == 4.0 + lean && mod(tick, 5.0) == 1.0)) {
+					color = vec3(0.86, 0.032, 0.044);
+				}
+				if (px.y >= 5.0 && px.y <= 8.0 && x >= 2.0 && x <= 5.0 && color.r > 0.48) {
+					glow += vec3(0.55, 0.115, 0.018) * (0.75 + pulse + 0.3 * lean);
+				}
+			}
+		}
+		if (mood == COURT) {
 			// 只让鼎口的火光和附近的地面微微明灭，保留铜器原色。
 			float phase = dot(lamps[i].xy, vec2(3.43, 1.19));
 			float pulse = 1.0 + 0.08 * sin(seconds * 4.0 + phase) + 0.05 * sin(seconds * 9.0 - phase);

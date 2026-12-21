@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://game/ui/touch_controls.gd" id="touch"]
 [ext_resource type="PackedScene" path="res://game/ui/touch_direction.tscn" id="direction"]
 [ext_resource type="Script" path="res://game/ui/touch_ornament.gd" id="ornament"]
-[ext_resource type="FontFile" path="res://assets/resources/Presentation/NostalgicUi/SourceHanSerifSC-Heavy.otf" id="serif"]
+[ext_resource type="FontFile" path="res://assets/ui/tstd_serif.otf" id="serif"]
 
 [sub_resource type="LabelSettings" id="legend"]
 font = ExtResource("serif")

@@ -79,7 +79,9 @@ static func _visit_guan_yu(app, state: GameState) -> void:
 				state.set_flag(F.GUAN_YU_SEEKS_DOCTOR, true)
 				app.say(CLUE, GUAN_YU, app.return_to_world)
 		app.say("守城时右臂中了毒箭。\n箭虽拔了，这几日竟连刀也提不稳了。\n长沙一日不可无守将。可愿替关某寻访神医华佗？",
-			GUAN_YU, func() -> void: app.show_field_confirmation(app.dialogue, accept, app.return_to_world))
+			GUAN_YU, func() -> void:
+				GameDialogue.show_story_confirmation(app, accept,
+					"军务要紧，先去忙吧。\n这点箭伤，关某还撑得住。"))
 	elif state.flag(F.HUA_TUO_INVITED):
 		_treat(app, state)
 	elif state.flag(F.HUA_TUO_BAG_FOUND):

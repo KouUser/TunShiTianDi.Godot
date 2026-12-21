@@ -1,3 +1,7 @@
+## 用法: Godot --headless --path <proj> -s res://tests/unit/rendering/art2_selfcheck.gd
+## 断言来源：shared_graphics.json / sanguowai_attacks.json / sanguowai_death_poses.json /
+## 外加角色/招式图集 region 尺寸抽样断言（PNG 96×16/48×48/96×96 与动作图块原始边界）。
+## 失败退出码 1；全过打印 SMOKE D2 OK。禁止 --import（本脚本纯 FileAccess 读取）。
 extends SceneTree
 
 const CharacterArtScript := preload("res://game/battle/battle_character_art.gd")
@@ -74,6 +78,16 @@ func _check_costumes(catalog: CharacterCatalog, art: BattleCharacterArt) -> void
 				"夏侯惇眼罩两步同侧")
 		_check(wang[6 * 96 + offset + 5].r8 > 200 and wang[6 * 96 + offset + 10].r8 > 200,
 				"王双双眼分明")
+		var kong_ming := art.field_walk(0xD5).pixels
+		var skin = kong_ming[4 * 96 + offset + 7]
+		var eyes: int = 7 * 96 + offset
+		_check(kong_ming[eyes + 6].r8 < 40 and kong_ming[eyes + 9].r8 < 40
+				and kong_ming[eyes + 7] == skin, "诸葛亮正面两步保留原图眉眼")
+		_check(kong_ming[8 * 96 + offset + 6] == skin and kong_ming[8 * 96 + offset + 9] == skin
+				and kong_ming[9 * 96 + offset + 7] == skin and kong_ming[9 * 96 + offset + 8] == skin,
+				"诸葛亮正面两步脸颊和下巴保持肤色")
+		_check(kong_ming[8 * 96 + offset + 64 + 5] == skin and kong_ming[9 * 96 + offset + 64 + 4] == skin,
+				"诸葛亮侧面两步和正面使用相同肤色")
 	# 沮授、荀攸共用造型。切换角色时不能沿用上一个人的配色。
 	_check(art.walk(48).pixels != art.walk(211).pixels, "shared body retains individual colors")
 	actor.free()
@@ -353,7 +367,6 @@ func _run() -> void:
 	print("characters: entries=", catalog.entries.size(), " walk=96x16 portrait=%d(48x48) full=%d(96x96)"
 		% [portrait_id, full_id])
 
-	# ---- 帧表/全景抽样（行为级 smoke，防桩退化） ----
 	_check(AttackAnimScript.duration(false) == 10 + 14 + 7 + 1, "BattleAttackAnimation.Duration plain=32")
 	_check(AttackAnimScript.duration(true, 20) == mini(12, 20) + 14 + 7 + 1, "Duration total=34")
 	_check(AttackAnimScript.recoil(14) == -2 and AttackAnimScript.recoil(15) == 2 and AttackAnimScript.recoil(21) == 0,

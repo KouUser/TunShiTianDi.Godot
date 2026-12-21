@@ -69,5 +69,5 @@ static func from_sprite_pixels(w: int, h: int, values: PackedColorArray, indices
 	for y in h:
 		for x in w:
 			image.set_pixel(x, y, values[y * w + x])
-	sprite.source_texture = ImageTexture.create_from_image(image)
+	sprite.source_texture = ActorOutline.from_image(image)
 	return sprite

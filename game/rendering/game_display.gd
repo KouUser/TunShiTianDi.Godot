@@ -36,7 +36,18 @@ static func can_toggle_fullscreen() -> bool:
 static func toggle_fullscreen() -> void:
 	if not can_toggle_fullscreen():
 		return
-	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+	var fullscreen := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
+	_set_mode(fullscreen)
+	GameplaySettings.set_fullscreen(fullscreen)
+
+
+static func restore_mode() -> void:
+	if can_toggle_fullscreen() and not GameplaySettings.fullscreen():
+		_set_mode(false)
+
+
+static func _set_mode(fullscreen: bool) -> void:
+	if not fullscreen:
 		var area := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		# 从全屏恢复时系统沿用启动窗口的左上角，放大后底部可能越过任务栏。

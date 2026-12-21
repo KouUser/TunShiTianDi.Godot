@@ -1,3 +1,11 @@
+# 成员全量；internal static class → class_name，GDScript 无 internal）。
+#
+# 2. int[,] AlliedX → 嵌套 const Array（行=FormationId 0..9，列=slot 0..4），
+#    行尾注释（Scatter…Bagua）逐行保留；[row, col] → [row][col]。
+#    @warning_ignore("integer_division")（distance 取绝对值后非负，截断一致）。
+# 5. FormationId 参数 → int 形参，FormationId.Scatter 走
+# 6. 默认参数（commandOfficerSlot=-1、commandOfficerAdvanced=false）直译。
+
 extends RefCounted
 class_name FormationPresentationRules
 
@@ -5,6 +13,9 @@ const INITIAL_Y: int = 17
 const ROW_SPACING: int = 24
 const PIXELS_PER_TICK: int = 2
 const COMMAND_ADVANCE_PIXELS: int = 16
+# FC 二代布阵从 20 数到 2，解阵从 1 数到 19。每段持续帧数等于当时的计数。
+const SILENCE_ENTER_TICKS := 209
+const SILENCE_EXIT_TICKS := 190
 
 # Bank $28:$97A2. Each normal row is followed by the command actor's forward row.
 # Enemy positions mirror these 16-pixel sprites on the 256-pixel screen.
@@ -56,7 +67,39 @@ static func transition_ticks(from, to, living_mask: int, command_officer_slot: i
 	for slot in range(FormationRules.SLOT_COUNT):
 		if (living_mask & (1 << slot)) != 0:
 			ticks = maxi(ticks, slot_transition_ticks(from, to, slot, slot == command_officer_slot))
+	if living_mask != 0 and from != to:
+		if to == FormationRules.FormationId.SILENCE:
+			return ticks + SILENCE_ENTER_TICKS
+		if from == FormationRules.FormationId.SILENCE:
+			return ticks + SILENCE_EXIT_TICKS
 	return ticks
+
+
+## 全队共用同一个显隐位。FC 二代 $3C:BAC3 和 $28:AF23 的偶数段隐藏精灵。
+static func army_hidden(state: BattleViewState, side: int) -> bool:
+	if state.outcome_animation != BattleOutcomeRules.BattleOutcomeAnimation.NONE:
+		return false
+	var own := state.allied_formation if side == 0 else state.enemy_formation
+	var hidden := own == FormationRules.FormationId.SILENCE
+	var change = state.action
+	if state.phase != BattlePhase.ACTION or change == null or not change.has_formation_change \
+			or change.formation_side != side or state.formation_move_frames <= 0:
+		return hidden
+	var was_hidden := state.formation_from == FormationRules.FormationId.SILENCE
+	if was_hidden == hidden:
+		return hidden
+	var frame := state.formation_move_frame
+	if hidden:
+		# 先走到阵位，再集体闪隐。解阵时先恢复可见，再走向新阵位。
+		frame -= state.formation_move_frames - SILENCE_ENTER_TICKS
+		if frame < 0:
+			return false
+	for step in 19:
+		var count := 20 - step if hidden else step + 1
+		if frame < count:
+			return (count & 1) == 0
+		frame -= count
+	return hidden
 
 
 static func total_attack_x(side: int, formation, slot: int, advancing: bool, tick: int) -> int:

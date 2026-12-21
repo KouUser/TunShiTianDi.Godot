@@ -40,13 +40,15 @@ func _initialize() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ROOT + group))
 	var rift_only := OS.get_cmdline_user_args().has("--rift")
 	var tomb_only := OS.get_cmdline_user_args().has("--tomb")
-	var incremental := rift_only or tomb_only
+	var sites_only := OS.get_cmdline_user_args().has("--sites")
+	var incremental := rift_only or tomb_only or sites_only
 	if incremental:
 		# 只重烘焙末尾的附加图页，保留已编辑的主线地图和偏移。
 		index = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "index.json"))
 		var end := 0
 		for key in index.keys():
-			if CaoCaoTomb.contains(int(key)) or (rift_only and TimeRiftMap.contains(int(key))):
+			if TimeRiftMap.SITE_NAMES.has(int(key)) or (not sites_only and CaoCaoTomb.contains(int(key))) \
+					or (rift_only and TimeRiftMap.contains(int(key))):
 				index.erase(key)
 				continue
 			for page in index[key]:
@@ -63,13 +65,16 @@ func _initialize() -> void:
 	var places := [] if incremental else range(128)
 	places.erase(TimeRiftMap.CAVE)
 	places.erase(TimeRiftMap.WORLD)
+	for place in TimeRiftMap.SITE_NAMES:
+		places.erase(place)
 	for place in CaoCaoTomb.NAMES:
 		places.erase(place)
-	if not tomb_only:
+	if not tomb_only and not sites_only:
 		places.append_array([TimeRiftMap.CAVE, TimeRiftMap.WORLD])
-	places.append_array(CaoCaoTomb.NAMES.keys())
+	if not sites_only:
+		places.append_array(CaoCaoTomb.NAMES.keys())
 	var tomb_art := preload("res://tools/fc2_tomb.gd").new()
-	if not tomb_art.prepare() or tomb_art.painted_atlas.save_png(tomb_art.COLORED) != OK:
+	if not sites_only and (not tomb_art.prepare() or tomb_art.painted_atlas.save_png(tomb_art.COLORED) != OK):
 		printerr("无法生成曹操陵彩色图集，请检查 bake_fc2_tiles.gd --tomb 的输出。")
 		quit(1)
 		return
@@ -124,6 +129,9 @@ func _initialize() -> void:
 	if not incremental and not failed and not colors.overlays():
 		printerr("写入补景色板失败")
 		failed = true
+	if not _append_rift_sites():
+		printerr("请先用 bake_fc2_tiles.gd --rift 生成沿途城镇和房间。")
+		failed = true
 	if not failed:
 		var refs := FileAccess.open(ROOT + "blocks.bytes", FileAccess.WRITE)
 		refs.store_buffer(blocks)
@@ -133,6 +141,28 @@ func _initialize() -> void:
 		file.close()
 	print("Stitched %d maps for %d places, %d cells" % [count, index.size(), blocks.size()])
 	quit(1 if failed else 0)
+
+
+## 与美术图一同生成的材质号，始终追加到末尾，允许单独刷新而不动主线和曹操陵。
+func _append_rift_sites() -> bool:
+	var art := preload("res://tools/fc2_rift_sites.gd").new()
+	if not art.prepare():
+		return false
+	var sites := TimeRiftMap.sites()
+	for id in range(54, 54 + sites.size()):
+		var page: Dictionary = sites[str(id)]
+		var key := str(int(page.place))
+		if not index.has(key):
+			index[key] = []
+		var result := art.build(id)
+		if result.is_empty() or result.image.save_png(ROOT + page.image) != OK:
+			return false
+		var box: Rect2i = result.area
+		index[key].append({"image": page.image, "x": box.position.x, "y": box.position.y,
+				"width": box.size.x, "height": box.size.y, "offset": blocks.size()})
+		blocks.append_array(result.cells)
+		count += 1
+	return not sites.is_empty()
 
 
 ## 同一个地点号可能指向相隔很远的多间屋子，按相邻区分组，避免中间铺满空白。

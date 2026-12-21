@@ -1,6 +1,6 @@
 class_name HdLighting
 extends Node
-## 只在切换区域时选择环境光。灯的位置固定在实际的烛台、火把和窗洞上。
+## 只在切换区域时选择环境光。灯的位置固定在实际的烛台、壁灯和窗洞上。
 
 enum Mood { DAY, HOME, CAVERN, COURT, CELL, TENT, RUIN }
 const FIRE := Color(1.0, 0.54, 0.17)
@@ -30,9 +30,12 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 				_lamp(tile, Color(0.25, 0.92, 1.0), 2.8, 4.3)
 	elif layout.place_id == 17 or layout.category == 2:
 		mood = Mood.CAVERN
-		for tile in torch_cells(page):
-			if blocks.get(tile, 0) in HdTerrain.CAVE_FLOOR:
-				_lamp(tile, FIRE, 3.9, 4.6)
+		for region in layout.pages:
+			if not region.bounds.intersects(area):
+				continue
+			for tile in torch_cells(region):
+				if blocks.get(tile, 0) in HdTerrain.CAVE_STONE:
+					_lamp(tile, FIRE, 3.4, 4.1)
 	elif layout.category == 1:
 		mood = Mood.HOME
 		# 桌案旁保留局部暖光。
@@ -60,6 +63,7 @@ func configure(layout: PlaceTerrain, base: Vector2, area: Rect2i, blocks: Dictio
 	elif layout.category == 6:
 		mood = Mood.RUIN
 	material.set_shader_parameter("mood", mood)
+	material.set_shader_parameter("cave_torches", mood == Mood.CAVERN and not CaoCaoTomb.contains(layout.place_id))
 	if mood in [Mood.COURT, Mood.HOME]:
 		# 光照跟随房间。皇宫侧室的宽度不同，用王座格定位中轴。
 		var bounds := _interior_bounds(page)
@@ -124,7 +128,7 @@ func _lamp(tile: Vector2i, tint: Color, energy: float, radius: float) -> void:
 	_used += 1
 
 
-## 和地图烘焙共用同一套火把定位规则，避开窄道、箱子和梯口。
+## 和地图烘焙共用同一套壁灯定位规则。灯挂在通道上方的石壁，不占地面。
 static func torch_cells(page: TerrainPage) -> Array[Vector2i]:
 	if page.has_meta(&"torch_cells"):
 		return page.get_meta(&"torch_cells")
@@ -154,5 +158,5 @@ static func torch_positions(ids: PackedByteArray, size: Vector2i) -> Array[Vecto
 					clear = clear and ids[i - w + dx] in HdTerrain.CAVE_STONE \
 						and ids[i + w + dx] in HdTerrain.CAVE_FLOOR
 				if clear:
-					result.append(Vector2i(col, y))
+					result.append(Vector2i(col, y - 1))
 	return result

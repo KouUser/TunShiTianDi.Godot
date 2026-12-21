@@ -672,6 +672,8 @@ func _initialize() -> void:
 	check(b.soldiers == 9055, "tactic damage")
 	var hits := []
 	for item in [0, OfficerLoot.BROCADE_BRACER]:
+		# 两次都强制会心，清除上次攻击留下的连击档位。
+		a.critical_streak = 0
 		b.accessory = item
 		b.soldiers = 10000
 		fight = BattleEngine.new([a], [b], 123)

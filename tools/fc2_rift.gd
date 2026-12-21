@@ -29,6 +29,54 @@ static func _is_padding(rom: PackedByteArray, rx: int, ry: int) -> bool:
 		_: return false
 
 
+# FC2 $D76C 取属性字节右移两位，$F67C 步行允许小于 $0A 的地形。
+# 08/09 是换场格。关口左半扇和右半扇共用入口提示，洞内 08 号图块是空白。
+static func _route_tile(source, bank: int, tile: int, point: Vector2i) -> String:
+	if bank == 4:
+		if tile == 8:
+			return TimeRiftMap.BLOCKED
+		if point in [TimeRiftMap.ENTRANCE, TimeRiftMap.ENTRANCE + Vector2i.LEFT, TimeRiftMap.EXIT]:
+			return TimeRiftMap.TRANSFER
+	var kind: int = source.rom[source.table(bank) + 0xc00 + tile] >> 2
+	if kind in [8, 9] or (bank != 4 and tile == 0x35):
+		return TimeRiftMap.TRANSFER
+	return TimeRiftMap.FLOOR if kind < 0x0a else TimeRiftMap.BLOCKED
+
+
+# 从出生点走到山、水、城门或关隘为止。入口只记位置，不穿过它继续搜索。
+static func _connected_area(stage: int, cells: PackedByteArray, area: Rect2i) -> Dictionary:
+	var start: Vector2i = TimeRiftMap.START[stage]
+	var queue: Array[Vector2i] = [start]
+	var seen := {start: TimeRiftMap.FLOOR}
+	var bounds := Rect2i(start, Vector2i.ONE)
+	var cursor := 0
+	while cursor < queue.size():
+		var current := queue[cursor]
+		cursor += 1
+		for dir: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			var pos := current + dir
+			if not area.has_point(pos) or seen.has(pos):
+				continue
+			var offset := pos - area.position
+			var kind := String.chr(cells[offset.y * area.size.x + offset.x])
+			if kind == TimeRiftMap.BLOCKED:
+				continue
+			seen[pos] = kind
+			bounds = bounds.merge(Rect2i(pos, Vector2i.ONE))
+			if kind == TimeRiftMap.FLOOR:
+				queue.append(pos)
+	if seen.get(TimeRiftMap.GATES[stage]) != TimeRiftMap.TRANSFER:
+		printerr("无法从起点抵达第 %d 关出口" % stage)
+		return {}
+	var rows := PackedStringArray()
+	for y in range(bounds.position.y, bounds.end.y):
+		var row := ""
+		for x in range(bounds.position.x, bounds.end.x):
+			row += seen.get(Vector2i(x, y), TimeRiftMap.BLOCKED)
+		rows.append(row)
+	return {"x": bounds.position.x, "y": bounds.position.y, "rows": rows}
+
+
 static func write(source) -> bool:
 	var lookup := PackedByteArray()
 	lookup.resize(256)
@@ -36,16 +84,20 @@ static func write(source) -> bool:
 		for tile in TILES[key].hex_decode():
 			lookup[tile] = key
 	var blocks := PackedByteArray()
+	var routes := {}
 	for area: Rect2i in [TimeRiftMap.CAVE_RECT, TimeRiftMap.WORLD_RECT]:
 		var cave := area == TimeRiftMap.CAVE_RECT
+		var cells := PackedByteArray()
 		for y in range(area.position.y, area.end.y):
 			var row: int = y / 15 if cave else 0x44 + y / 15
 			var bank := 4 if cave else int(row >= 0x50)
 			for x in range(area.position.x, area.end.x):
 				if not cave and _is_padding(source.rom, x / 16, row):
 					blocks.append(0x04)
+					cells.append(TimeRiftMap.BLOCKED.unicode_at(0))
 					continue
 				var tile: int = source.map_block(bank, x / 16, row, x % 16, y % 15)
+				cells.append(_route_tile(source, bank, tile, Vector2i(x, y)).unicode_at(0))
 				if cave:
 					# 原图南口和东北横向通道都是普通地面，传送只按洞口坐标触发。
 					if tile == 0:
@@ -59,7 +111,19 @@ static func write(source) -> bool:
 				else:
 					printerr("Unmapped tile %02x at %d,%d" % [tile, x, y])
 					return false
-	var file := FileAccess.open(PARTS, FileAccess.WRITE)
+		for stage: int in ([1] if cave else [2, 3, 4]):
+			var route := _connected_area(stage, cells, area)
+			if route.is_empty():
+				return false
+			routes[str(stage)] = route
+	var file := FileAccess.open(TimeRiftMap.ROUTES, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_line(JSON.stringify(routes, "\t"))
+	if file.get_error() != OK:
+		return false
+	file.close()
+	file = FileAccess.open(PARTS, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_buffer(blocks)
@@ -78,4 +142,4 @@ static func write(source) -> bool:
 		return false
 	file.store_line(JSON.stringify(armies, "\t"))
 	print("Time rift: ", blocks.size(), " cells / ", armies.size(), " armies")
-	return file.get_error() == OK
+	return file.get_error() == OK and preload("res://tools/fc2_rift_sites.gd").new().write(source)

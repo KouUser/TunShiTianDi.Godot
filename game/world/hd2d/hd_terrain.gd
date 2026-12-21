@@ -162,7 +162,12 @@ func _camp(p: Vector2, id: int) -> void:
 			strip(Surface.RAMPART, r, 0.64, 0.06)
 		0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d:
 			strip(Surface.CANVAS, r, 1.0, 0.38)
-		0x84, 0x64, 0x61, 0x88, 0x1e:
+		# 连续台面和前沿共用一条落地线，不能按单件家具逐格留缝。
+		0x61:
+			strip(Surface.FURNITURE, r, 0.55, 0.55, p.y + 2.0)
+		0x60:
+			strip(Surface.FURNITURE, r, 0.55, 0.05, p.y + 1.0)
+		0x84, 0x64, 0x88, 0x1e:
 			_prop(p)
 
 

@@ -243,9 +243,13 @@ func draw(screen, art: RomArt, clock: float) -> void:
 	var font_size := _body_size(scale)
 	# 预留三行，短对白同样从首行开始。
 	var top := UiSkin.centered_rows_top(frame, 3, line_height)
+	if screen is UiScene:
+		screen.section.dialogue_page = current
 	for i in range(first, lines.size()):
 		UiSkin.text(screen, lines[i], left, top + (i - first) * line_height,
 			width, line_height, font_size, null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
+	if screen is UiScene:
+		screen.section.dialogue_page = ""
 
 	var show_prompt: bool = (source_held_confirmation and (source_confirmation_ticks & 16) == 0) if source_record_window \
 		else (not is_typing and (int(clock * 2.0) & 1) == 0)

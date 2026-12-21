@@ -3,8 +3,9 @@ extends RefCounted
 ## 每个源色的三档颜色依次是受光边、固有色和背光边。角色与界面的色板独立。
 
 enum Scene { FIELD, ROOM, CAVE, HALL, CAMP, TOWN, RUIN, VILLAGE, CELL }
-enum Part { BASE, ROOF, TILE, FACADE, RAMPART, GATE, PEAK, PINES, SNOW, PLANK, LOOT, LADDER, TORCH, SOIL,
-	ROOF_LEFT, ROOF_RIGHT, GABLE, HUT_DOOR, HUT_END, BOULDER, RED_FLOOR, ART }
+enum Part { BASE, ROOF, TILE, FACADE, RAMPART, GATE, PEAK, PINES, SNOW, PLANK, LOOT, LADDER, SOIL = 13,
+	ROOF_LEFT, ROOF_RIGHT, GABLE, HUT_DOOR, HUT_END, BOULDER, RED_FLOOR, HAMLET_L, HAMLET_R,
+	TOWER_L, TOWER_M, TOWER_R, WALL_L, WALL_R, ART }
 const Town := preload("res://tools/town_art.gd")
 const Hall := preload("res://tools/palace_colors.gd")
 const Room := preload("res://tools/room_colors.gd")
@@ -133,10 +134,6 @@ const VILLAGE := {
 const THATCH := {
 	STRAW: [0xffe492, 0xf9be46, 0xd38b25], EARTH: [0xb5681e, 0x95431d, 0x692421],
 }
-const HEARTH := {
-	LEAF: [0xffed9c, 0xffcf52, 0xffa730], EARTH: [0xff922d, 0xf45f26, 0xd13a1d],
-	GOLD: [0xffc167, 0xe78337, 0x8a4331],
-}
 const ASH := 0x5b6a00
 const RUIN_GROUND := [0x887567, 0x695955, 0xaa8e72]
 const RUIN := {
@@ -224,18 +221,6 @@ func paint(image: Image, place: int, category: int, ids: PackedByteArray, cell :
 		_trim_chests(image)
 
 
-## 上格的火星和下格的支架共用源色，分开着色。保留两格之间的邻色，隔开周围地砖。
-static func cave_torch(source: Image) -> Image:
-	var padded := Image.create_empty(STRIDE, SIZE * 2 + 2, false, Image.FORMAT_RGBA8)
-	padded.blit_rect(source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ONE)
-	var result := Image.create_empty(SIZE, SIZE * 2, false, Image.FORMAT_RGBA8)
-	for y in [0, SIZE]:
-		var part := Part.TORCH if y == 0 else Part.BASE
-		var piece := _tile(padded.get_region(Rect2i(0, y, STRIDE, STRIDE)), Scene.CAVE, part)
-		result.blit_rect(piece, Rect2i(0, 0, SIZE, SIZE), Vector2i(0, y))
-	return result
-
-
 ## 独立图块不能读到图集里的其他物件。补景用地表会平铺，按自身首尾取邻色。
 static func _isolate(source: Image, category: int, id: int, wrap := false) -> void:
 	var repeat := wrap or (category == Scene.TOWN and id in [0x3a, 0x82, 0x83, 0xb9, 0xba]) \
@@ -281,13 +266,23 @@ static func _part(scene: int, id: int, overlay := false) -> int:
 		Scene.FIELD:
 			if id in WorldVisualRules.WORLD_PEAKS or id == TimeRiftMap.RUBBLE:
 				return Part.PEAK
-			if id in [0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x56, 0x57, 0x58, 0x5c]:
-				return Part.GATE
+			match id:
+				0x0c, 0x56: return Part.TOWER_L
+				0x0d: return Part.TOWER_M
+				0x11, 0x58: return Part.TOWER_R
+				0x0e, 0x57: return Part.WALL_L
+				0x0f, 0x5c: return Part.GATE
+				0x10: return Part.WALL_R
+			if id in [0x2c, 0x2d]:
+				return Part.HAMLET_L if id == 0x2c else Part.HAMLET_R
 			if id in [0x06, 0x39, 0x53]:
 				return Part.PINES
 			if id == 0x54:
 				return Part.SNOW
-			if id in [0x0a, 0x0b]:
+			if id in [0x0a, 0x0b, 0x5a]:
+				return Part.PLANK
+		Scene.CAMP:
+			if id == 0x60 and not overlay:
 				return Part.PLANK
 		Scene.TOWN:
 			if id in WALL:
@@ -383,7 +378,81 @@ static func pixel_tone(c: int, n: int, w: int, s: int, e: int) -> int:
 	return 0 if lit else (2 if shade else 1)
 
 
+## 大地图的村庄小图由两格拼成。按完整 32×16 的坐标分开茅顶、青瓦、灰泥和门框。
+static func _hamlet(c: int, x: int, y: int) -> int:
+	const TILES := [0xa0e3ea, 0x4e9ebe, 0x2c6b94, 0x1c385d, 0x14203d]
+	if c == LIME:
+		return 0x99c661
+	if (y < 4 and x < 10) or (y == 4 and x < 3):
+		return 0x779e51
+	if y >= 4 and y <= 9 and x < 11:
+		if c == STRAW:
+			return THATCH[STRAW][0]
+		if c == EARTH:
+			return 0xd88826 if x < 7 else 0xa75321
+		return Room.TIMBER[2] if y != 9 else Room.LACQUER[1]
+	if y <= 8:
+		if c == STRAW:
+			return TILES[0 if y < 5 else 1]
+		if c == EARTH:
+			return TILES[2 if y < 7 else 3]
+		return TILES[4]
+	if y == 9 or (y == 10 and x < 11) or y == 15:
+		return Room.LACQUER[0] if c == EARTH else Room.TIMBER[2]
+	if x >= 24:
+		if c == EARTH:
+			return Room.LACQUER[0] if y <= 10 else Room.LACQUER[1]
+		return Room.TIMBER[1 if y < 13 else 2]
+	if c == STRAW:
+		return Room.IVORY[0 if x < 10 else 1]
+	if c == EARTH:
+		return Room.HONEY[0] if x in [4, 6] else Room.LACQUER[0]
+	return 0x17182a if x >= 19 and x <= 21 else Room.TIMBER[1]
+
+
+# 大地图城池为三列两行。草地和雪地共用楼身，窗孔的绿色来自原图草底色。
+static func _world_city(part: int, c: int, x: int, y: int) -> int:
+	if part in [Part.TOWER_L, Part.TOWER_M, Part.TOWER_R]:
+		var column := x + (part - Part.TOWER_L) * SIZE
+		if y == 12 and column >= 19 and column <= 26 and c == LIME:
+			return 0xf4dcab
+		if y < 9:
+			if c == WHITE:
+				return 0xb9ada0 if y < 2 else 0x998980
+			if c == INK:
+				return 0x382a31 if y < 7 else 0x261e29
+			return 0x68534b if y < 5 else 0x50403e
+		if y < 15:
+			if c == WHITE:
+				return 0xe3d4bc
+			if c == INK:
+				return 0x382330 if y in [9, 14] or column >= 33 else 0x693827
+			return 0x995731 if column < 33 else 0x503633
+	# 浅灰石墙沿右侧转暗，门券与两边的砖面连续。
+	var side := part == Part.WALL_R and x >= 9
+	if c == WHITE:
+		return 0x99959c if side else 0xe3ded9
+	if c == INK:
+		if part == Part.GATE and x >= 4 and x <= 10 and y >= 6:
+			return 0x1e1823
+		return 0x504853 if side else 0x736e79
+	return 0x736b70 if side else 0xa29c9c
+
+
 static func _shade(scene: int, part: int, c: int, n: int, w: int, s: int, e: int, x: int, y: int) -> int:
+	if scene == Scene.FIELD and (part == Part.GATE or (part >= Part.TOWER_L and part <= Part.WALL_R)):
+		# 图块外沿的地表点与屋瓦共用灰色。按轮廓分开，避免雪地上出现棕色碎点。
+		if c == 0x525252:
+			const LEFT := [15,15,14,8,8,8,9,10,10,11,13,13,11,10,9,8]
+			const RIGHT := [2,8,8,8,8,7,7,7,7,7,11,11,12,12,12,13]
+			if (part == Part.TOWER_L and x < LEFT[y]) or (part == Part.TOWER_R and x >= RIGHT[y]) \
+					or (part == Part.WALL_L and x < 6 - y / 5) \
+					or (part == Part.WALL_R and x >= 13 and y < 3):
+				return 0xafc6d6 if 0xffffff in [n, w, s, e] else 0x779e51
+		if c in [WHITE, INK, 0x525252] or (part == Part.TOWER_M and c == LIME):
+			return _world_city(part, c, x, y)
+	if part == Part.HAMLET_L or part == Part.HAMLET_R:
+		return _hamlet(c, x + (16 if part == Part.HAMLET_R else 0), y)
 	var tone := pixel_tone(c, n, w, s, e)
 	var table: Dictionary = PALETTES[scene]
 	if part == Part.BOULDER:
@@ -405,8 +474,6 @@ static func _shade(scene: int, part: int, c: int, n: int, w: int, s: int, e: int
 			return 0x181b29
 		table = ROOF if part == Part.ROOF else WOOD
 		return table[c][tone] if table.has(c) else c
-	if part == Part.TORCH and HEARTH.has(c):
-		return HEARTH[c][tone]
 	if scene in [Scene.FIELD, Scene.VILLAGE, Scene.TOWN, Scene.CAMP]:
 		if c == LIME or c == LEAF:
 			# 细草点和树梢共用绿色。只有相连的暗色、轮廓和高光参与树叶分色。
@@ -427,14 +494,9 @@ static func _shade(scene: int, part: int, c: int, n: int, w: int, s: int, e: int
 			if c == 0xffc3ff:
 				return [0xffe5dd, 0xffc7c6, 0xf397a7][tone]
 			return [0xf2849a, 0xdf5e80, 0xae405e][tone]
-	if scene == Scene.FIELD:
+	if scene in [Scene.FIELD, Scene.CAMP]:
 		if part == Part.PEAK:
 			table = ROCK
-		elif part == Part.GATE:
-			if c == WHITE:
-				return [0xe5cea7, 0xc3ae90, 0x988779][tone]
-			if c == 0x525252:
-				return [0x527583, 0x3c576a, 0x2a3e53][tone]
 		elif part == Part.PLANK:
 			table = WOOD
 	if scene == Scene.TOWN:
@@ -520,6 +582,7 @@ func overlays() -> bool:
 		if image.save_png(OUTPUT + path.get_file()) != OK:
 			return false
 	return true
+
 
 # 图外的山和树与整图使用同一套原画、调色和邻接方法。只在烘焙时组合，运行时查表。
 func outdoor_atlas(raw: Image) -> Image:

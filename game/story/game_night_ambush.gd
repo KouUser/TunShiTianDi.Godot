@@ -17,14 +17,11 @@ static func start_night_rest(app) -> void:
 		if row0.is_valid():
 			row0.call()
 	GameTransitions.add_screen_fade(app, stages, true, true, NightAmbushRulesScript.FADE_STEP_FRAMES)
-	var stage1 = GameTransitions.VisualStage.new()
-	stage1.frames = NightAmbushRulesScript.FIRST_BLACK_WAIT
-	stage1.black = true
-	stages.append(stage1)
-	var stage2 = GameTransitions.VisualStage.new()
-	stage2.frames = NightAmbushRulesScript.SECOND_BLACK_WAIT
-	stage2.black = true
-	stages.append(stage2)
+	# 合并原版两段静默等待，三次警报仍按原节奏播放。
+	var pause := GameTransitions.VisualStage.new()
+	pause.frames = TransitionRules.STORY_BLACK_FRAMES
+	pause.black = true
+	stages.append(pause)
 	for i in range(NightAmbushRulesScript.EFFECT_REPEATS):
 		var effect_stage = GameTransitions.VisualStage.new()
 		effect_stage.frames = NightAmbushRulesScript.EFFECT_WAIT

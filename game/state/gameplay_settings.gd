@@ -4,6 +4,7 @@ extends RefCounted
 
 
 const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
+enum PortraitStyle { DEFAULT, FIRST, SECOND }
 
 
 class SettingsData extends RefCounted:
@@ -13,12 +14,15 @@ class SettingsData extends RefCounted:
 	var no_food_consumption: bool = false
 	var walk_through_walls: bool = false
 	var pixel_font: bool = true
+	var portrait_style := PortraitStyle.DEFAULT
 	var crt_filter: bool = false
 	var hd2d_perspective: bool = true
 	var actor_outline: bool = true
 	var virtual_buttons: bool = true
 	var swap_touch_ab: bool = false
 	var input_bindings: Dictionary = {}
+	var master_volume := 4
+	var fullscreen := true
 	var fc_bgm: bool = true
 	var experience_multiplier: int = 1
 	var gold_multiplier: int = 1
@@ -30,12 +34,15 @@ class SettingsData extends RefCounted:
 			"noFoodConsumption": no_food_consumption,
 			"walkThroughWalls": walk_through_walls,
 			"pixelFont": pixel_font,
+			"portraitStyle": portrait_style,
 			"crtFilter": crt_filter,
 			"hd2dPerspective": hd2d_perspective,
 			"actorOutline": actor_outline,
 			"virtualButtons": virtual_buttons,
 			"swapTouchAB": swap_touch_ab,
 			"inputBindings": input_bindings,
+			"masterVolumeStep": master_volume,
+			"fullscreen": fullscreen,
 			"fcBgm": fc_bgm,
 			"experienceMultiplier": experience_multiplier,
 			"goldMultiplier": gold_multiplier}
@@ -53,24 +60,32 @@ class SettingsData extends RefCounted:
 		if d.has("walkThroughWalls"):
 			walk_through_walls = JsonFields.saved_flag(d["walkThroughWalls"])
 		if d.has("pixelFont"):
-			pixel_font = JsonFields.saved_flag(d["pixelFont"])
+			pixel_font = JsonFields.saved_flag(d["pixelFont"], pixel_font)
+		var style = d.get("portraitStyle")
+		if (style is int or style is float) and int(style) in PortraitStyle.values():
+			portrait_style = int(style) as PortraitStyle
 		if d.has("crtFilter"):
 			crt_filter = JsonFields.saved_flag(d["crtFilter"])
 		if d.has("hd2dPerspective"):
-			hd2d_perspective = JsonFields.saved_flag(d["hd2dPerspective"])
+			hd2d_perspective = JsonFields.saved_flag(d["hd2dPerspective"], hd2d_perspective)
 		if d.has("actorOutline"):
-			actor_outline = JsonFields.saved_flag(d["actorOutline"])
+			actor_outline = JsonFields.saved_flag(d["actorOutline"], actor_outline)
 		if d.has("virtualButtons"):
-			virtual_buttons = JsonFields.saved_flag(d["virtualButtons"])
+			virtual_buttons = JsonFields.saved_flag(d["virtualButtons"], virtual_buttons)
 		if d.has("swapTouchAB"):
 			swap_touch_ab = JsonFields.saved_flag(d["swapTouchAB"])
 		if d.get("inputBindings") is Dictionary:
 			input_bindings = d["inputBindings"]
+		var step = d.get("masterVolumeStep")
+		if step is int or step is float:
+			master_volume = clampi(int(step), 0, 4)
+		if d.has("fullscreen"):
+			fullscreen = JsonFields.saved_flag(d["fullscreen"], fullscreen)
 		if d.has("fcBgm"):
-			fc_bgm = JsonFields.saved_flag(d["fcBgm"])
-		if d.has("experienceMultiplier"):
+			fc_bgm = JsonFields.saved_flag(d["fcBgm"], fc_bgm)
+		if JsonFields.is_integer(d.get("experienceMultiplier")):
 			experience_multiplier = int(d["experienceMultiplier"])
-		if d.has("goldMultiplier"):
+		if JsonFields.is_integer(d.get("goldMultiplier")):
 			gold_multiplier = int(d["goldMultiplier"])
 
 
@@ -78,7 +93,11 @@ static var settings = null
 
 
 ## 测试用独立文件，避免切换开关时覆盖玩家设置。
-static var settings_path := "user://GameplaySettings.json"
+static var settings_path := "user://GameplaySettings.json":
+	set(value):
+		if value != settings_path:
+			settings = null
+			settings_path = value
 
 
 static func _current():
@@ -111,6 +130,14 @@ static func remembered_selection(previous: int) -> int:
 	return previous if input_memory() else 0
 
 
+static func portrait_style() -> PortraitStyle:
+	return _current().portrait_style
+
+
+static func set_portrait_style(value: int) -> void:
+	_update_settings(func(data): data.portrait_style = value as PortraitStyle)
+
+
 static func pixel_font() -> bool:
 	return _current().pixel_font
 
@@ -137,6 +164,29 @@ static func swap_touch_ab() -> bool:
 
 static func input_bindings() -> Dictionary:
 	return _current().input_bindings
+
+
+static func master_volume() -> int:
+	return _current().master_volume
+
+
+static func set_master_volume(step: int) -> void:
+	_update_settings(func(data): data.master_volume = clampi(step, 0, 4))
+	apply_volume()
+
+
+static func apply_volume() -> void:
+	var step := master_volume()
+	AudioServer.set_bus_volume_db(0, linear_to_db(step * 0.25) if step > 0 else -80.0)
+	AudioServer.set_bus_mute(0, step == 0)
+
+
+static func fullscreen() -> bool:
+	return _current().fullscreen
+
+
+static func set_fullscreen(enabled: bool) -> void:
+	_update_settings(func(data): data.fullscreen = enabled)
 
 
 static func fc_bgm() -> bool:
@@ -230,9 +280,9 @@ static func _load():
 
 
 static func _update_settings(update: Callable) -> void:
-	var data = _load()
+	# 连续修改沿用当前生效的整份配置，避免一次读取失败重置其他选项。
+	var data = _current()
 	update.call(data)
-	settings = data
 	var path := settings_path
 	var temporary := path + "." + SaveFiles.new_id() + ".tmp"
 	if not SaveFiles.ensure_directory(path.get_base_dir()):

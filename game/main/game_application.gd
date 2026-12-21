@@ -42,6 +42,7 @@ var move_from_x: float = 0.0
 var move_from_y: float = 0.0
 var movement: float = 0.0
 var walk_frame_accumulator: float = 0.0
+var _previous_field_delta := 0.0
 var _last_walk_delta := 0.0
 var _field_refresh_active := false
 var _menu_on_landing := false
@@ -104,7 +105,59 @@ func _has_command_line_arg(argument: String) -> bool:
 	return argument in OS.get_cmdline_user_args() or argument in OS.get_cmdline_args()
 
 
+## 在启动层下分帧提交真实视口，复用地点图页、建筑高度、镜头和着色器。
+## 使用独立状态和临时演员，不读写存档或玩家的剧情标志。
+const WARMUP_CELLS := [
+	Vector3i(311, 121, 0), Vector3i(28, 130, 126), Vector3i(66, 54, 4),
+	Vector3i(380, 377, PlaceMap.LOU_SANG_PLACE), Vector3i(454, 18, 5),
+]
+
+
+func warmup_count() -> int:
+	return WARMUP_CELLS.size() + 1
+
+
+func warm_scene(stage: int) -> void:
+	if world_scene.hd_field == null:
+		return
+	var width := GameTransitions.window_canvas_width()
+	if stage == WARMUP_CELLS.size():
+		var kind := BattleBackdrop.BackdropTerrain.PLAINS
+		var panorama := BattleBackdrop._panorama_texture(kind)
+		if panorama != null:
+			battle_scene.show_panorama(kind, panorama, width, Vector2i.ZERO, 0)
+			battle_scene.battlefield.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
+	var cell: Vector3i = WARMUP_CELLS[stage]
+	var preview := GameState.new_game(true)
+	preview.x = cell.x
+	preview.y = cell.y
+	preview.place = cell.z
+	var x := cell.x * 16
+	var y := ViewportRules.tile_y_to_pixel_y(cell.y)
+	var poses := []
+	if cell.z == PlaceMap.LOU_SANG_PLACE:
+		var trail := PartyTrail.new()
+		trail.reset(preview, true)
+		var actors := WorldActors.new(database, trail)
+		actors.enter_scene(preview, CampaignRuntime.new(database))
+		var view := WorldView.new(database, navigation, art, actors, trail)
+		view.collect_actors(width, preview, x, y, 1.0, poses, world_scene.scale.x)
+	world_scene.render(preview, x, y, 0.0, 1.0, false, width, false, poses)
+	world_scene.freeze_frame()
+
+
+func finish_warmup() -> void:
+	world_scene.set_native_active(false)
+	battle_scene.set_native_active(false)
+
+
 func _ready() -> void:
+	if _has_command_line_arg("--hd2d-tour"):
+		GameplaySettings.settings_path = "user://HD2DPreview/GameplaySettings.json"
+		GameplaySettings.settings = null
+	GameplaySettings.apply_volume()
+	GameDisplay.restore_mode()
 	Engine.max_fps = 60
 	get_viewport().disable_3d = true
 	if DisplayServer.get_name() != "headless":
@@ -145,8 +198,6 @@ func _ready() -> void:
 func start_village_preview() -> void:
 	field_command_cursor = 0
 	saves = SaveStore.new("user://HD2DPreview/Records")
-	GameplaySettings.settings_path = "user://HD2DPreview/GameplaySettings.json"
-	GameplaySettings.settings = null
 	state = GameState.new_game(true)
 	# 跳过家中开场，保留村庄通往大地图的返回点。
 	state.returns.pop_back()
@@ -179,13 +230,28 @@ func _input(event: InputEvent) -> void:
 ## 只有自由行走需要额外的显示帧。切换场景时丢弃上一格的插值。
 func _sync_field_refresh() -> void:
 	_field_refresh_active = mode == ScreenMode.WORLD
+	_reset_walk_clock()
 	var limit := 60
 	if _field_refresh_active and not GameDisplay.touch_enabled and DisplayServer.get_name() != "headless":
 		limit = maxi(limit, roundi(DisplayServer.screen_get_refresh_rate(get_window().current_screen)))
-	else:
-		_last_walk_delta = 0.0
-		_menu_on_landing = false
 	Engine.max_fps = limit
+
+
+func _reset_walk_clock() -> void:
+	walk_frame_accumulator = 0.0
+	_previous_field_delta = 0.0
+	_last_walk_delta = 0.0
+	_menu_on_landing = false
+
+
+func _field_motion_delta(delta: float) -> float:
+	# 切回地图的耗时可能在下一帧才上报。丢弃突发卡顿，持续低帧率仍按实际时间走。
+	var previous := _previous_field_delta
+	_previous_field_delta = minf(delta, 1.0 / 15.0)
+	if previous == 0.0:
+		return minf(delta, 1.0 / 60.0)
+	var normal := maxf(previous, 1.0 / 60.0)
+	return normal if delta > normal * 2.0 else _previous_field_delta
 
 
 func update() -> void:
@@ -204,7 +270,7 @@ func update() -> void:
 	if GameSearch.update_search_delay(self, frame_elapsed):
 		return
 	if mode == ScreenMode.ENDING:
-		GameEnding.update_ending(self, frame_elapsed)
+		GameEnding.update_ending(self, frame_elapsed, TransitionRules.STORY_BLACK_FRAMES)
 		return
 	if mode == ScreenMode.OPENING:
 		GameOpening.update_original_new_game_opening(self, frame_elapsed)
@@ -275,8 +341,9 @@ func update() -> void:
 	if mode == ScreenMode.BATTLE:
 		GameBattle.update_battle(self, confirm, cancel)
 		return
-	world_actors.tick(frame_elapsed, state, campaign)
-	walk_frame_accumulator += minf(frame_elapsed, 0.25) * 60.0
+	var field_delta := _field_motion_delta(frame_elapsed)
+	world_actors.tick(field_delta, state, campaign)
+	walk_frame_accumulator += field_delta * 60.0
 	var walk_ticks: int = floori(walk_frame_accumulator)
 	walk_frame_accumulator -= walk_ticks
 	if moving:
@@ -434,7 +501,9 @@ func move_direction(direction: int) -> bool:
 
 func try_begin_world_step(x: int, y: int, behavior: int) -> bool:
 	# 先判定换场，再检查地形。长按方向关掉对话后，松开或换方向才再次触发。
-	if state.rift_stage > 0 and TimeRift.blocks_transfer(state, x, y, behavior):
+	if state.rift_stage > 0 and TimeRift.is_transfer(state, x, y):
+		if TimeRift.transfer(self, x, y):
+			return true
 		if _rift_blocked_direction != state.direction:
 			if read_walking_direction() == state.direction:
 				_rift_blocked_direction = state.direction
@@ -510,9 +579,7 @@ func begin_new_game() -> void:
 	world_actors.enter_scene(state, campaign)
 	mode = ScreenMode.WORLD
 	moving = false
-	walk_frame_accumulator = 0
-	_last_walk_delta = 0.0
-	_menu_on_landing = false
+	_reset_walk_clock()
 	GameOpening.begin_original_new_game_opening(self)
 
 
@@ -541,7 +608,7 @@ func try_field_interaction() -> bool:
 		var front = facing_tile()
 		if TimeRift.approach(self, front[0], front[1]):
 			return true
-		if state.rift_gate_open and TimeRiftMap.cell(front[0], front[1]) == TimeRiftMap.GATES[state.rift_stage]:
+		if state.place == TimeRiftMap.CAVE and state.rift_gate_open and TimeRiftMap.cell(front[0], front[1]) == TimeRiftMap.EXIT:
 			return move_direction(state.direction)
 	elif CaoCaoTomb.try_enter(self) or CaoCaoTomb.read_altar(self) or GameSearch.try_interact_with_quest_item(self):
 		return true
@@ -583,10 +650,10 @@ func resolve_field_interaction() -> Array:
 		return [FieldInteraction.SEARCH, x, y, null]
 	if not front_exists:
 		return [FieldInteraction.NONE, x, y, null]
-	var behavior: int = database.behavior_at(front_x, front_y, category, state.map_variants, state.place, opened)
 	if state.rift_stage > 0:
-		var sealed := TimeRift.blocks_transfer(state, front_x, front_y, behavior)
-		return [FieldInteraction.ENTER if sealed else FieldInteraction.NONE, x, y, null]
+		var transfer := TimeRift.is_transfer(state, front_x, front_y)
+		return [FieldInteraction.ENTER if transfer else FieldInteraction.NONE, x, y, null]
+	var behavior: int = database.behavior_at(front_x, front_y, category, state.map_variants, state.place, opened)
 	var entrance: bool = behavior == 0x0E and WorldTransitionRules.entry_for_step(state, database, front_x, front_y) != null
 	var stairs: bool = behavior == 0x0F and (WorldTransitionRules.find_stair(database, front_x, front_y, state.place) != null or state.returns.size() > 0)
 	return [FieldInteraction.ENTER if entrance or stairs else FieldInteraction.NONE, x, y, null]
@@ -646,9 +713,7 @@ func reset_world_visuals(initial_formation: bool = false) -> void:
 	state.migrate_legacy_search_progress(database)
 	if is_instance_valid(database.terrain) and navigation.category(state.place) == 3:
 		database.terrain.restore_palace_position(state)
-	walk_frame_accumulator = 0
-	_last_walk_delta = 0.0
-	_menu_on_landing = false
+	_reset_walk_clock()
 	visual_x = state.x * 16
 	visual_y = ViewportRules.tile_y_to_pixel_y(state.y)
 	moving = false
@@ -1153,6 +1218,7 @@ var source_npc_motion_completed = Callable()
 var source_npc_motion_generation: int = 0
 var source_npc_motion_redraw_completed = Callable()
 
+# visualCompleted 已由 RTF1 批前向声明段落地（本文件后部），此处不再重复。
 var visual_before = null                              # VisualSnapshot
 var visual_background = null
 var redraw_before_background = null
@@ -1226,6 +1292,7 @@ var source_aftermath_page_accumulator: float = 0.0
 var source_aftermath_message: bool = false
 var surrender_generation: int = 0
 
+# ─── RT 波实例方法 shim（tools/rta_method_scan.ps1 全量扫描 34 项；已落地属主
 
 func add_screen_fade(stages: Array, fading_out: bool, after: bool,
 		stage_frames: int = 5, enter: Callable = Callable(), update_every_frame: bool = false) -> void:
@@ -1338,6 +1405,7 @@ func show_field_skill_confirmation(question: String, confirm: Callable, back: Ca
 	GameFieldTactics.show_field_skill_confirmation(self, question, confirm, back)
 
 
+## 属主批落地/lead 装配后自动接通）。
 func present_field_popup(command) -> void:
 	GameFieldOverview.present_field_popup(self, command)
 
@@ -1439,6 +1507,7 @@ var roster_main_menu = null
 var statistics_officer: int = 0
 var statistics_reserve: bool = false
 
+#       game_field_talk.gd 已按 app.* 引用这些字段而本体此前未声明，本批补齐，
 var field_talk_generation: int = 0
 var field_talk_actor = null
 var field_talk_last_menu = null
@@ -1686,6 +1755,7 @@ func update_officer_sheet(buttons: int) -> void:
 	GameOfficerSheetScript.update_officer_sheet(self, buttons)
 
 
+##  本批让位，消费侧用调用形」——本批落真身转发。）
 func viewing_battle_officer() -> bool:
 	return GameOfficerSheetScript.viewing_battle_officer(self)
 

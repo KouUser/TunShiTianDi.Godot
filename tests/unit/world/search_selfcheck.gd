@@ -1,16 +1,19 @@
-extends SceneTree
-
-const GameApplicationScript := preload("res://game/main/game_application.gd")
-
-var _fails := 0
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
+# headless 自检。运行：
+#   Godot --headless --path <proj> -s res://tests/unit/world/search_selfcheck.gd
+#
+# 设计（lead 指令）：
+# - 不挂场景树：真实 GameApplication 仅 new()+_ready()（同 rt_core_selfcheck），
+#   只取 database（ROM 真表）；被测分部静态函数用鸭子 FakeApp（记录 Say/菜单/
+#   过渡调用），配合真 GameState（NewGame false）与真 rules 模块，断言：
+#   1) 搜索槽空/满边界：sharedItemSlots 200 槽 + 7×8 武将槽规则（真
+#      GameState.TryGiveSharedItem）。
+#   2) 宝箱开启掩码判定 2 例（明宝箱 + 隐藏搜索点，HasSearchTile/FlagKey）。
+#   3) march foodMarchCounter 推进与粮食扣除（interval/cost 取
+#      GameMarch.RecalculateFoodBudget 后的 state 真值）。
+#   4) 地震/计策 gating 条件抽样（FreshAB 新按 A/B 位门 + Redraw→Quake 链、
+#      所有权作废；计策军师/未学/地理/策略点门）。
+#   5) 额外：完整明箱搜索流（002→004→结算/满包 008→拒绝 01D→旗标回滚）。
+extends "res://tests/unit/self_check.gd"
 
 
 # ─── 鸭子替身 ───

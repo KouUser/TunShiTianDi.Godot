@@ -146,24 +146,23 @@ func _check_torches(tiles: TileSet, body: Image, catalog: Dictionary, blocks: Pa
 			var positions := HdLighting.torch_positions(ids, size)
 			if int(place) == 74:
 				# 扩展洞窟单独校验，原有洞窟少一处也必须报错。
-				_expect(positions == [Vector2i(23, 17), Vector2i(26, 38), Vector2i(18, 42),
-						Vector2i(10, 43), Vector2i(18, 69)], "torch positions " + page.image)
+				_expect(positions == [Vector2i(23, 16), Vector2i(26, 37), Vector2i(18, 41),
+						Vector2i(10, 42), Vector2i(18, 68)], "torch positions " + page.image)
 			else:
 				totals[int(ids.has(0xd6))] += positions.size()
 			for cell in positions:
-				var flame := pattern.get_cell_atlas_coords(cell) * T
-				var stand := pattern.get_cell_atlas_coords(cell + Vector2i.DOWN) * T
-				var floor_pos := pattern.get_cell_atlas_coords(cell + Vector2i.LEFT) * T
+				var wall := pattern.get_cell_atlas_coords(cell) * T
 				var tag := "%s %s" % [page.image, cell]
-				# 支架正中的 (8, 7) 本来就有一个黑色地纹点，须与同一走廊的空地对照。
-				for p in [flame, flame + Vector2i(15, 8), stand + Vector2i(8, 7), stand + Vector2i(10, 10)]:
-					var ground := body.get_pixelv(floor_pos + p % T)
-					_expect(atlas.get_pixelv(p + shift).a8 == 0 and body.get_pixelv(p) == ground,
-							"torch backdrop or shadow " + tag)
-				for p in [flame + Vector2i(9, 2), flame + Vector2i(12, 4), flame + Vector2i(1, 10),
-						stand + Vector2i(2, 7), stand + Vector2i(13, 7)]:
-					_expect(atlas.get_pixelv(p + shift).a8 == 255 and body.get_pixelv(p) != Color.BLACK,
-							"torch spark, rim or stand missing " + tag)
+				_expect(ids[cell.y * size.x + cell.x] in HdTerrain.CAVE_STONE, "lamp off wall " + tag)
+				for offset in [0, 8]:
+					var flame := body.get_pixelv(wall + Vector2i(offset + 3, 5))
+					var rim := body.get_pixelv(wall + Vector2i(offset + 3, 9))
+					_expect(flame.r8 > 200 and flame.g8 < 100 and rim.g8 > 200, "missing lamp " + tag)
+				for step in [1, 2]:
+					var below: Vector2i = cell + Vector2i(0, step)
+					var tile := pattern.get_cell_atlas_coords(below) * T
+					_expect(ids[below.y * size.x + below.x] in HdTerrain.CAVE_FLOOR and
+							atlas.get_pixelv(tile + shift + Vector2i(2, 7)).a8 == 0, "blocked floor " + tag)
 	print("Base cave torches: ", totals.x, " rock, ", totals.y, " earth")
 	_expect(totals == Vector2i(85, 20), "missing cave torches")
 
@@ -385,6 +384,7 @@ func _check_signs(catalog: Dictionary, blocks: PackedByteArray) -> void:
 
 func _check_blue_roofs(body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
 	var count := 0
+	var rift_count := 0
 	for key in catalog:
 		var page: Dictionary = catalog[key][0]
 		if not str(page.image).begins_with("5_towns/"):
@@ -402,15 +402,21 @@ func _check_blue_roofs(body: Image, catalog: Dictionary, blocks: PackedByteArray
 			cell += Vector2i(1, -1) if village else Vector2i(0, TerrainPage.wall_margin(place, 5))
 			var pos := pattern.get_cell_atlas_coords(cell) * T
 			var tag := "%s %s" % [page.image, cell]
-			_expect(body.get_pixelv(pos + Vector2i(4, 2)).to_rgba32() >> 8 in Cutouts.Palette.ROOF[Cutouts.Palette.WHITE],
+			var pass_roof := place >= TimeRiftMap.FIRST_PASS and place < TimeRiftMap.ROOMS
+			var ridge := Vector2i(9, 2) if pass_roof else Vector2i(4, 2)
+			_expect(body.get_pixelv(pos + ridge).to_rgba32() >> 8 in Cutouts.Palette.ROOF[Cutouts.Palette.WHITE],
 					"missing roof ridge " + tag)
 			for p in [Vector2i(10, 4), Vector2i(9, 8), Vector2i(8, 11), Vector2i(12, 15)]:
 				var rgb := body.get_pixelv(pos + p).to_rgba32() >> 8
 				_expect(rgb in Cutouts.Palette.WOOD[Cutouts.Palette.EARTH], "blue gable " + tag)
 			_expect(_alpha(place, cell.x * T + 14, cell.y * T + 12) == 0, "raised yard " + tag)
-			count += 1
+			if TimeRiftMap.SITE_NAMES.has(place):
+				rift_count += 1
+			else:
+				count += 1
 	print("Blue roofs checked: ", count)
 	_expect(count == 203, "street and village roof coverage")
+	_expect(rift_count == 22, "rift blue roof coverage")
 
 
 func _check_town_parts(body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
@@ -419,11 +425,14 @@ func _check_town_parts(body: Image, catalog: Dictionary, blocks: PackedByteArray
 	var palaces := 0
 	var wells := 0
 	var shared := {}
+	var rift_parts := Vector3i.ZERO
 	for key in catalog:
 		var page: Dictionary = catalog[key][0]
 		if not str(page.image).begins_with("5_towns/") or int(key) == PlaceMap.LOU_SANG_PLACE:
 			continue
 		var place := int(key)
+		var rift := TimeRiftMap.SITE_NAMES.has(place)
+		var fort := rift and place >= TimeRiftMap.FIRST_PASS
 		var w := int(page.width)
 		var pattern: TileMapPattern = patterns[place]
 		var ids := blocks.slice(int(page.offset), int(page.offset + page.width * page.height))
@@ -433,14 +442,24 @@ func _check_town_parts(body: Image, catalog: Dictionary, blocks: PackedByteArray
 			var at := cell * T
 			var tag := "%d %s" % [place, cell]
 			if ids[i] in WorldVisualRules.HOUSE_START:
-				homes += 1
+				if rift:
+					rift_parts.x += 1
+				else:
+					homes += 1
 				var left := pattern.get_cell_atlas_coords(cell + Vector2i.DOWN)
 				_expect(_alpha(place, at.x + 1, at.y + 27) == 0, "yard below eave " + tag)
 				_expect(_alpha(place, at.x + 4, at.y + 27) == 255, "missing left pillar " + tag)
-				_expect(left == shared.get("front", left), "house left wall duplicated " + tag)
-				shared["front"] = left
+				# 关内的民居、庙门与城内民居使用不同的原版墙面。
+				var art := "front"
+				if fort:
+					art = "pass%d" % ids[i] if place != 59 or ids[i] != 0x4f else "temple"
+				_expect(left == shared.get(art, left), "house left wall duplicated " + tag)
+				shared[art] = left
 				if ids[i] == 0x4f:
-					red += 1
+					if rift:
+						rift_parts.y += 1
+					else:
+						red += 1
 					var px := body.get_pixelv(uv * T + Vector2i(9, 2))
 					_expect(px.to_rgba32() >> 8 in Cutouts.Palette.TILE[Cutouts.Palette.WHITE], "red ridge " + tag)
 					_expect(_alpha(place, at.x + 7, at.y + 2) == 0, "red spill " + tag)
@@ -449,7 +468,10 @@ func _check_town_parts(body: Image, catalog: Dictionary, blocks: PackedByteArray
 				_expect(_alpha(place, at.x + 7, at.y + 31) == 255 and _alpha(place, at.x + 8, at.y + 31) == 0,
 						"side wall foot " + tag)
 			elif ids[i] == 0x31:
-				palaces += 1
+				if rift:
+					rift_parts.z += 1
+				else:
+					palaces += 1
 				var roof := pattern.get_cell_atlas_coords(cell + Vector2i(0, -3)) * T
 				var wall := pattern.get_cell_atlas_coords(cell + Vector2i(0, -2)) * T
 				var yellow := body.get_pixelv(roof + Vector2i(3, 7))
@@ -472,6 +494,56 @@ func _check_town_parts(body: Image, catalog: Dictionary, blocks: PackedByteArray
 						_alpha(place, at.x + 6, y + 15) == 255, "well frame cut " + tag)
 	print("Town art houses=", homes, " red=", red, " wells=", wells, " palace exteriors=", palaces)
 	_expect(homes == 276 and red == 74 and wells == 25 and palaces == 13, "town parts coverage")
+	_expect(rift_parts == Vector3i(43, 20, 3), "rift house, red roof and palace coverage " + str(rift_parts))
+
+
+func _check_rift_yards(body: Image, catalog: Dictionary, blocks: PackedByteArray) -> void:
+	var trees := 0
+	var lamps := 0
+	for place in range(54, TimeRiftMap.ROOMS):
+		var page: Dictionary = catalog[str(place)][0]
+		var w := int(page.width)
+		var pattern: TileMapPattern = patterns[place]
+		for i in range(w * int(page.height)):
+			var id := blocks[int(page.offset) + i]
+			if id not in [0x2f, TimeRiftMap.LAMP_TOP, TimeRiftMap.LAMP_BASE]:
+				continue
+			var cell := Vector2i(i % w, i / w)
+			var tag := "%s %s" % [place, cell]
+			var origin := pattern.get_cell_atlas_coords(cell) * T
+			_expect(WorldVisualRules.water_mask(5, id) == 0, "water covering prop " + tag)
+			_expect(_alpha(place, cell.x * T + 7, cell.y * T + 7) == 255, "missing prop " + tag)
+			if id != 0x2f:
+				var top := id == TimeRiftMap.LAMP_TOP
+				if top:
+					lamps += 1
+					_expect(blocks[int(page.offset) + i + w] == TimeRiftMap.LAMP_BASE, "missing lamp base " + tag)
+				_expect(_alpha(place, cell.x * T + 15, cell.y * T + 15) == 0, "square lamp shadow " + tag)
+				continue
+			trees += 1
+			# 树冠即使被错误换成浅色也仍然不透明，另查暗部和枝叶像素。
+			var ink := 0
+			var leaves := 0
+			for y in T:
+				for x in T:
+					var rgb := body.get_pixelv(origin + Vector2i(x, y)).to_rgba32() >> 8
+					ink += int(rgb == Cutouts.INK)
+					leaves += int(rgb in Cutouts.LEAVES)
+			_expect(ink >= 12 and leaves >= 50, "faded tree " + tag)
+	_expect(trees == 438 and lamps == 5, "rift tree and lamp coverage %d/%d" % [trees, lamps])
+	# 鲁城南关的两处转角、灯边及桥头应与未遮挡的土面共用一组颜色。
+	var gate: TileMapPattern = patterns[57]
+	var soil := {}
+	var ground := gate.get_cell_atlas_coords(Vector2i(24 + 5, 12 + 9)) * T
+	for y in T:
+		for x in T:
+			soil[body.get_pixelv(ground + Vector2i(x, y)).to_rgba32()] = true
+	for cell: Vector2i in [Vector2i(3, 10), Vector2i(22, 10), Vector2i(9, 9), Vector2i(19, 9), Vector2i(12, 14)]:
+		var origin := gate.get_cell_atlas_coords(cell + Vector2i(24, 12)) * T
+		for y in T:
+			for x in T:
+				var c := body.get_pixelv(origin + Vector2i(x, y))
+				_expect(c.a8 == 0 or soil.has(c.to_rgba32()), "different soil " + str(cell))
 
 
 func _initialize() -> void:
@@ -505,6 +577,12 @@ func _initialize() -> void:
 			if pixels[i] != colors[k] or pixels[i + 1] != colors[k + 1] or pixels[i + 2] != colors[k + 2]:
 				changed += 1
 	_expect(partial == 0 and changed == 0, "semi-transparent or discolored foreground")
+	# 25 号民居右上方只有两组柜子。桌子贴着隔墙，柜前的三格地毯不能投出屏风影子。
+	for x in range(9, 12):
+		var uv: Vector2i = patterns[25].get_cell_atlas_coords(Vector2i(x, 3))
+		var carpet := atlas.get_region(Rect2i(uv * T + offset, Vector2i(T, T)))
+		_expect(not carpet.get_used_rect().has_area(), "phantom screen on carpet " + str(x))
+	_expect(_alpha(25, 10 * T + 8, 2 * T + 8) == 255, "shelf above carpet must still cast a shadow")
 	_expect(_alpha(127, 22 * T, 15 * T) == 0 and _alpha(127, 22 * T + 8, 15 * T + 6) == 255,
 			"thatch roof must extend into the neighboring cell without carrying soil")
 	_expect(_alpha(127, 24 * T + 8, 16 * T + 9) == 255, "dark doorway lost")
@@ -518,6 +596,7 @@ func _initialize() -> void:
 	_check_torches(tiles, body, catalog, blocks)
 	_check_blue_roofs(body, catalog, blocks)
 	_check_town_parts(body, catalog, blocks)
+	_check_rift_yards(body, catalog, blocks)
 	_check_signs(catalog, blocks)
 	_check_halls(tiles, body, catalog, blocks)
 	_check_ruins(catalog["113"][0], blocks)

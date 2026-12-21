@@ -3,12 +3,14 @@ class_name GameModules
 ## Script lookup by module name, so callers do not hard-code folder paths.
 
 const PATHS: Dictionary = {
+	"boot": "res://game/main/boot.gd",
 	"input_bindings": "res://game/state/input_bindings.gd",
 	"input_mapping_menu": "res://game/ui/input_mapping_menu.gd",
 	"field_settings": "res://game/ui/field_settings.gd",
 	"touch_controls": "res://game/ui/touch_controls.gd",
 	"touch_ornament": "res://game/ui/touch_ornament.gd",
 	"actor_colors": "res://game/rendering/actor_colors.gd",
+	"actor_outline": "res://game/rendering/actor_outline.gd",
 	"json_fields": "res://game/data/json_fields.gd",
 	"item_details": "res://game/data/item_details.gd",
 	"item_bag": "res://game/state/item_bag.gd",
@@ -28,6 +30,7 @@ const PATHS: Dictionary = {
 	"battle_officer_loot": "res://game/battle/battle_officer_loot.gd",
 	"battle_tactic_effects": "res://game/battle/battle_tactic_effects.gd",
 	"battle_tactic_menu_stage": "res://game/battle/battle_tactic_menu_stage.gd",
+	"battle_tactic_text": "res://game/battle/battle_tactic_text.gd",
 	"battle_types": "res://game/battle/battle_types.gd",
 	"campaign_contracts": "res://game/story/campaign_contracts.gd",
 	"campaign_key_events": "res://game/story/campaign_key_events.gd",

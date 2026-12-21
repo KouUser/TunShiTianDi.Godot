@@ -1,4 +1,22 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/ui/shop_selfcheck.gd
+#
+# partyTrail/textFormatter/RomArt=真件；兄弟批已落地模块（game_dialogue/
+# game_menus/game_field_talk/game_field_tactics/game_transitions/game_officer_
+# sheet(本批)）经 FakeApp._RtCall 的 load 路径命中真身；game_field_overview
+# GameApplication.gd RTB2 区块。
+#
+# 断言面（任务书强制项）：
+# 1. 商店列表条目数 == json（Data.shops itemIds）数；买一件后 gold 与背包槽
+#    位变化精确到 int（(gold-(price&0xFFFF))&0xFFFFFF / inventory[empty]=id）。
+# 2. 粮店：FoodCost/FoodAmount 精确差值（&0xFFFFFF 环绕）。
+# 3. 编队：NewGame formation==[0xA8,0xA9,0xAA]、MapFormationId==Scatter、
+#    显示序=MenuOrder∩(deployed|KnowsFormation)、Selection=当前阵槽位、
+#    强制多阵场景验证槽位偏移；geometry 17/17/78/(n+1)/2。
+# 4. 名册：主菜单 4 条目与 RosterKey/Label 对位；240 人 reserve 全 30 页
+#    逐行标签=OfficerName(name,dead)（dead=GeneralState==0xE0）；翻页回绕。
+# 5. 武将表：ShowOfficerSheet→Statistics 态；Confirm/Down/Up/Cancel 位行为；
+#    左右循环切换精确到 reserve 环序；back 回调回名册页+Selection。
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -12,7 +30,6 @@ const FormationMod := preload("res://game/battle/game_formation.gd")
 const RosterMod := preload("res://game/ui/game_roster.gd")
 const SheetMod := preload("res://game/ui/game_officer_sheet.gd")
 
-var _fails := 0
 var _finished := false
 
 
@@ -20,14 +37,6 @@ func _guard_quit() -> void:
 	if not _finished:
 		printerr("SMOKE RTB2 ABORTED (mid-script runtime error)")
 		quit(1)
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 class FakeAudio extends RefCounted:
@@ -98,6 +107,7 @@ class FakeApp extends Node:
 	var held_dialogue_buttons: int = 0
 	var fresh_dialogue_buttons: int = 0
 	var frame_elapsed: float = 1.0 / 60.0
+	# ── RTB2 分部字段（GameApplication.gd RTB2 区块同表）──
 	var shop_session = null
 	var shop_actor_bounds: Array = []
 	var roster_completed = null
@@ -106,7 +116,6 @@ class FakeApp extends Node:
 	var statistics_officer: int = 0
 	var statistics_reserve: bool = false
 	var statistics_back: Callable = Callable()
-	# ── 本体方法桩/转发 ──
 	var return_to_world_calls: int = 0
 	func return_to_world() -> void:
 		return_to_world_calls += 1

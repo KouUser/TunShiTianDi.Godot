@@ -41,8 +41,7 @@ static func draw_overview_commands(app, target, layout: FieldMenuLayout,
 			draw_field_cursor(app, target, layout, content.position.x, _rect_center_y(row))
 
 
-static func draw_overview_party(app, target, painter: RomArt, layout: FieldMenuLayout,
-		roster_selection: int, roster) -> void:
+static func _draw_party_header(app, target, painter: RomArt, layout: FieldMenuLayout) -> void:
 	UiSkin.frame(target, layout.overview)
 	var leader: int = -1 if app.state.formation.size() == 0 else app.state.formation[0]
 	UiSkin.scaled_portrait(target, painter, leader, layout.rect(-690.0, 376.0, 200.0, 200.0), true)
@@ -51,6 +50,10 @@ static func draw_overview_party(app, target, painter: RomArt, layout: FieldMenuL
 		"无" if leader < 0 else GameMenus.menu_member_name(app, app.state.member(leader)),
 		layout.rect(-462.0, 276.0, 250.0, 100.0), 44)
 
+
+static func draw_overview_party(app, target, painter: RomArt, layout: FieldMenuLayout,
+		roster_selection: int, roster) -> void:
+	_draw_party_header(app, target, painter, layout)
 	if not roster.is_empty():
 		UiSkin.frame(target, layout.roster)
 	var count := mini(roster.size(), 7)
@@ -209,14 +212,39 @@ static func draw_skill_effect(app, target, layout: FieldMenuLayout, skill: Array
 					UiSkin.white if i == 0 else UiSkin.muted)
 
 
-static func present_field_list(app, command, team_page: int = -1, ordered_names = null, empty = null) -> void:
+## 两栏都按实际槽位读取武将。撤销和重新排序时，兵力始终跟着本人。
+static func _draw_order_column(app, target, layout: FieldMenuLayout, frame: Rect2i,
+		title: String, slots: Array, cursor: int = -1) -> void:
+	UiSkin.frame(target, frame)
+	var content := frame.grow(-layout.pixels(20))
+	var inset := layout.pixels(34)
+	var split := content.position.x + roundi(content.size.x * 0.42)
+	for i in range(-1, slots.size()):
+		var row := FieldMenuLayout.row(content, i + 1, 8)
+		var name := Rect2i(row.position.x + inset, row.position.y, split - row.position.x - inset, row.size.y)
+		var troops := Rect2i(split, row.position.y, row.end.x - split - layout.pixels(10), row.size.y)
+		if i == -1:
+			draw_reference_text(app, target, layout, title, name, 38, UiSkin.muted)
+			draw_reference_text(app, target, layout, "兵力", troops, 38, UiSkin.muted, HORIZONTAL_ALIGNMENT_RIGHT)
+			continue
+		var member = app.state.member_at_physical_slot(slots[i])
+		if member == null:
+			continue
+		var count := "%d/%d" % [member.soldiers, member.maximum_soldiers]
+		draw_reference_text(app, target, layout, GameMenus.menu_member_name(app, member), name, 42)
+		draw_reference_text(app, target, layout, count, troops, 42, null, HORIZONTAL_ALIGNMENT_RIGHT)
+		if cursor == i:
+			draw_field_cursor(app, target, layout, row.position.x, _rect_center_y(row))
+
+
+static func present_field_list(app, command, team_page: int = -1, order: FieldOrderState = null, empty = null) -> void:
 	app.field_overview_menu = app.menu
 	var panel = app.field_overview_menu
 	panel.content_draw = func(target, painter, current: MenuPanel) -> void:
-		var layout := FieldMenuLayout.new(target)
-		var replace_overview: bool = command == FieldCommand.SAVE or command == FieldCommand.SETTINGS
-		draw_field_overview(app, target, painter, int(command), null, not replace_overview,
-				-1, [] if ordered_names != null else null)
+		var replace_overview: bool = order != null or command in [FieldCommand.SAVE, FieldCommand.SETTINGS]
+		var layout := draw_field_overview(app, target, painter, int(command), null, not replace_overview)
+		if order != null:
+			_draw_party_header(app, target, painter, layout)
 		if command == FieldCommand.SETTINGS:
 			draw_settings(app, target, layout, current)
 			return
@@ -225,16 +253,12 @@ static func present_field_list(app, command, team_page: int = -1, ordered_names 
 			return
 		if team_page >= 0:
 			draw_overview_commands(app, target, layout, layout.submenu, TEAM_LABELS, team_page)
-		if ordered_names != null:
-			# 调整队列时用原名单区域显示两列，右侧指令和资源仍然可见。
-			var left := layout.roster
-			left.size.x = floori((left.size.x - layout.pixels(FieldMenuLayout.COLUMN_GAP)) * 0.5)
-			var right := Rect2i(layout.roster.end.x - left.size.x, left.position.y, left.size.x, left.size.y)
-			var names: Array = []
-			for entry in current.entries:
-				names.append(entry.menu_label)
-			draw_overview_commands(app, target, layout, left, names, current.selection if current.show_cursor else -1, 7)
-			draw_overview_commands(app, target, layout, right, ordered_names, -1, 7)
+		if order != null:
+			var left := layout.rect(-765, 145, 593, 550)
+			var right := layout.rect(-148, 145, 593, 550)
+			_draw_order_column(app, target, layout, left, "待选", order.remaining,
+					current.selection if current.show_cursor else -1)
+			_draw_order_column(app, target, layout, right, "已排", order.selected)
 			return
 
 		var title_height: int = 0 if String(current.title) == "" else 74

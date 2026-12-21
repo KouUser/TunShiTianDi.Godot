@@ -59,6 +59,10 @@ func _compare(app: GameApplication, layout: PlaceTerrain, scenery: PlaceMap, ope
 			if scenery != null:
 				var old := reference.cell(scenery, x, encoded, state, opened)
 				expected = Vector2i(old[0], old[1])
+			elif TimeRiftMap.contains(state.place) or CaoCaoTomb.contains(state.place):
+				# 附加场景没有原版地点模型。独立读图页索引和地块表，核对重烘焙后的运行时 TileSet。
+				var block := StitchedMap.extra_block(null, state.place, x, encoded)
+				expected.x = RomDatabase.resolve_chest(block, state.place, x, encoded, opened)
 			if expected.x < 0:
 				expected.x = app.database.block_at(x, encoded, category, state.map_variants, state.place, opened)
 			var value := world._resolve_tile(state, tile, encoded, category, rules, opened, false, layout)

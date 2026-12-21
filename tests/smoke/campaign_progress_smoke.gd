@@ -644,15 +644,48 @@ func test_story_followups() -> void:
 	check(not state.flag(0x639D98), "零陵回访不再触发庞统伏兵")
 
 
-func test_events() -> void:
+func test_xuzhou_succession() -> void:
 	fresh()
 	for id in [0, 1, 2, 3]:
 		fixed_win(id)
-	enter(3)
-	talk(2)
+	enter(3, 0, 0, 0x7E)
+	check(face(2), "找到陶谦")
+	var answers := 0
+	var phases: Array[String] = []
+	var old_scene := true
+	var new_scene := true
+	tick(false)
+	for i in 1200:
+		if app.mode == ScreenMode.MENU and answers < 2:
+			check(phases.is_empty() and not state.flag(F.TAO_QIAN_SUCCESSION), "拒绝后重新询问，不提前换场")
+			app.menu.entries[1 - answers].selected.call()
+			answers += 1
+		elif app.mode == ScreenMode.TRANSITION:
+			var stage = app.visual_stages[app.visual_stage_index]
+			var phase := "黑屏" if stage.black else ("淡入" if stage.after else "淡出")
+			if phases.is_empty() or phases.back() != phase:
+				phases.append(phase)
+			if stage.black or stage.after:
+				new_scene = new_scene and state.flag(F.TAO_QIAN_SUCCESSION) and not state.owns_character(0xA8) \
+					and state.place == 3 and state.x == 24 and state.y == 59 and app.dialogue == null
+			else:
+				old_scene = old_scene and not state.flag(F.TAO_QIAN_SUCCESSION) and state.owns_character(0xA8)
+		elif app.mode == ScreenMode.DIALOGUE and state.flag(F.TAO_QIAN_SUCCESSION):
+			break
+		tick(i % 6 < 3)
+	check(answers == 2 and phases == ["淡出", "黑屏", "淡入"] and old_scene and new_scene, "只在接受徐州后的黑场换队并转到朝堂")
+	check(app.mode == ScreenMode.DIALOGUE and app.dialogue != null and app.dialogue.speaker == 0xA8, "朝堂淡入后刘备开口")
+	var lord = app.world_actors.get_actor(3, 0)
+	var envoy = app.world_actors.get_actor(3, 8)
+	check(lord != null and lord.visible and envoy != null and envoy.visible, "徐州朝堂保留刘备和使者")
+	settle()
 	check(state.flag(F.TAO_QIAN_SUCCESSION) and not state.owns_character(0xA8), "黄巾后陶谦让位，刘备离队")
 	press_a()
 	check(state.flag(F.TAO_QIAN_SUCCESSION) and not state.owns_character(0xA8), "让位不重复")
+
+
+func test_events() -> void:
+	test_xuzhou_succession()
 	fresh()
 	state.detach_story_member(0xA8)
 	enter(0x17)

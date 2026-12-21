@@ -1,3 +1,19 @@
+#
+#    class_name BattleTypes + 顶层 enum ×3 + inner class ×5（RomData 先例：
+#    [Serializable] class → inner class extends RefCounted）。
+#    外部引用形态：BattleTypes.BattleUnit / BattleTypes.BattleActionKind.Attack。
+#    BattleActionKind Attack=0..Formation=6；BattleOutcome Ongoing=0..Escaped=3；
+#    BattleInteractionStage SevenStarGift=0/SevenStarJoin=1。
+#    （成员名保留 PascalCase；调用侧按属性访问，不加括号）。
+#    StrikesTwice 三目优先级照抄：LootWeaponId==0 时看 WeaponIndex==8/12，
+#    否则看 LootWeaponStrikesTwice。
+#    静态工厂 Attack/Defend/Tactic/Item/Retreat/ChangeFormation 保留原名；
+#    ChangeFormation 的 (int)formation 强转在 GDScript 为恒等（enum=int）。
+#    readonly List → var Array（GDScript 无 readonly，消费侧只读约定）。
+# 6. List<int> Inventory / int[] TacticIds → 无类型标注 Array：跨文件消费方
+#    （battle_loadout.gd 的 duplicate()/赋值）传普通 Array，Array[int] 会在运行时
+# 7. 字段初始值逐字节：Level=1；AttackDeclarationDialogueId/SourceDialogueId=-1；
+
 extends RefCounted
 class_name BattleTypes
 
@@ -100,6 +116,9 @@ class BattleEvent extends RefCounted:
 	# A28C uses033E for the6230 follow-up, replacing the normal32/33
 	# declaration. Negative keeps every existing attack caller unchanged.
 	var attack_declaration_dialogue_id: int = -1
+	var forced_attack_tactic: int = 0
+	# 有单体演出的计策分两段播放，结果按出手时的目标和兵力保存。
+	var tactic_result: String = ""
 	var source_dialogue_id: int = -1
 	var source_hold_frames: int = 0
 	var failed: bool = false

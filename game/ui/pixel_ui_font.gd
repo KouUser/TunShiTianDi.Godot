@@ -34,19 +34,25 @@ static func font_for(grid: int) -> FontFile:
 	return SMALL
 
 
+static func _text_width(font: Font, grid: int, caption: String, page: String) -> float:
+	if page.is_empty():
+		return font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x
+	return font.get_multiline_string_size(page, HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x
+
+
 ## bounds 是逻辑坐标。正常 UI 与战斗读数的父节点均以窗口像素为单位。
 static func layout(node: Label, caption: String, bounds: Rect2, ratio: float,
-		requested_px: float, align: Vector2) -> void:
+		requested_px: float, align: Vector2, page := "") -> void:
 	var dot := dot_size(ratio)
 	var box := Rect2(bounds.position * ratio, bounds.size * ratio)
 	var grid := grid_size(requested_px / dot)
 	var font := font_for(grid)
-	var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x
+	var width := _text_width(font, grid, caption, page)
 	while grid > 8 and (width * dot > box.size.x + 0.01 or
 			(GameDisplay.touch_enabled and grid * dot > box.size.y + 0.01)):
 		grid -= 2
 		font = font_for(grid)
-		width = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x
+		width = _text_width(font, grid, caption, page)
 	if GameDisplay.touch_enabled:
 		# 高密度小窗先换点阵，再降低整数倍率。窄栏里的长物品名也不能越界。
 		var fit := minf((box.size.x + 0.01) / maxf(width, 1.0), (box.size.y + 0.01) / grid)
@@ -54,6 +60,8 @@ static func layout(node: Label, caption: String, bounds: Rect2, ratio: float,
 
 	# 以场景中心为原点对齐整格，避免居中、右对齐或窗口变宽时产生半格偏移。
 	var center: Vector2 = Vector2(GameDisplay.render_size()) * 0.5 - node.get_parent().global_position
+	if not page.is_empty():
+		width = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, grid).x
 	var extent := Vector2(width, grid)
 	var origin := box.position + (box.size - extent * dot) * align
 	UiSkin.apply_label_font(node, font, grid)

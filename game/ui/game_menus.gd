@@ -70,19 +70,23 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 		var horizontal := (held & 12) == 0 and (held & 3) != 0
 		var adjust: bool = horizontal and current.selection >= 0 and current.selection < current.entries.size() \
 				and current.entries[current.selection] is FieldSettings.Option
-		var usable: bool = adjust or (held & 12) != 0 or horizontal and (current.columns > 1 or current.move_target.is_valid())
+		var custom_move: bool = current.move_target.is_valid() or current.horizontal_action.is_valid()
+		var usable: bool = adjust or (held & 12) != 0 or horizontal and (current.columns > 1 or custom_move)
 		if not usable:
 			app.menu_repeat_byte = 0xF0
 		else:
 			# 换装后立即换方向也要响应第一下，跨页面一直按住的方向仍按原节拍连发。
-			if current.move_target.is_valid() and (fresh & held) != 0:
+			if custom_move and (fresh & held) != 0:
 				app.menu_repeat_byte = 0xF0
 			app.menu_repeat_byte = (app.menu_repeat_byte + 0x10) & 255
 			if app.menu_repeat_byte == 0:
 				direction = -current.columns if (held & 8) != 0 else current.columns if (held & 4) != 0 else -1 if (held & 2) != 0 else 1
-		if current.show_cursor and direction != 0:
+		var change_page: bool = horizontal and current.horizontal_action.is_valid()
+		if (current.show_cursor or change_page) and direction != 0:
 			var moved := true
-			if adjust:
+			if change_page:
+				moved = current.horizontal_action.call(direction)
+			elif adjust:
 				moved = current.entries[current.selection].adjust(direction)
 			else:
 				var previous: int = current.selection
@@ -247,7 +251,6 @@ static func show_formation(app) -> void:
 static func show_formation_editor(app) -> void:
 	var entries: Array = []
 	var remaining_names: Array = field_slot_names(app, app.field_order.remaining)
-	var selected_names: Array = field_slot_names(app, app.field_order.selected)
 	var rows: int = app.field_order.remaining.size() + app.field_order.selected.size()
 	if app.field_order.phase == FieldOrderState.FieldOrderPhase.AWAITING_ACKNOWLEDGEMENT:
 		for i in app.field_order.selected.size():
@@ -279,7 +282,7 @@ static func show_formation_editor(app) -> void:
 	show_menu(app, "", entries, go_back)
 	configure_menu(app, 17, 17, 78, rows)
 	app.menu.show_cursor = app.field_order.phase == FieldOrderState.FieldOrderPhase.CHOOSING
-	GameFieldOverview.present_field_list(app, FieldCommand.TEAM, 0, selected_names)
+	GameFieldOverview.present_field_list(app, FieldCommand.TEAM, 0, app.field_order)
 
 static func finish_formation(app) -> void:
 	if app.field_order.phase == FieldOrderState.FieldOrderPhase.AWAITING_ACKNOWLEDGEMENT:
@@ -410,7 +413,28 @@ static func show_member_equipment(app, row: int = 0) -> void:
 	configure_menu(app, 97, 17, 94, entries.size())
 	app.menu.selection = clampi(GameplaySettings.remembered_selection(row), 0, entries.size() - 1)
 	app.menu.move_target = equipment_move_target
+	app.menu.horizontal_action = _switch_equipment_member.bind(app, -1)
 	GameFieldOverview.present_equipment(app, owner, indices)
+
+
+## 按行军队列轮换。重建试穿预览、物品索引和确认回调，不沿用上一名武将的背包位置。
+static func _switch_equipment_member(direction: int, app, opened_slot: int) -> bool:
+	var row: int = app.menu.selection
+	if opened_slot < 0 and row >= OfficerInventory.SLOTS.size():
+		app.menu.move(direction, true)
+		return app.menu.selection != row
+	var members := field_members(app)
+	var index := members.find(_selected_item_owner(app))
+	if index < 0 or members.size() < 2:
+		return false
+	app.selected_member = app.state.party.find(members[posmod(index + direction, members.size())])
+	if opened_slot < 0:
+		show_member_equipment(app, row)
+		# 直接换人保持部位，重新进入菜单才按光标记忆设定处理。
+		app.menu.selection = row
+	else:
+		show_equipment_actions(app, opened_slot)
+	return true
 
 
 ## 保留五个部位的固定索引。顶部两项同占一行，纵向进入时先落在最强装备。
@@ -473,6 +497,7 @@ static func show_equipment_actions(app, group: int) -> void:
 	app.field_item_list = show_member_equipment.bind(app, group)
 	show_menu(app, "", entries, app.field_item_list)
 	configure_menu(app, 97, 17, 94, OfficerInventory.SLOTS.size() + FieldEquipmentView.BULK_LABELS.size())
+	app.menu.horizontal_action = _switch_equipment_member.bind(app, group)
 	app.menu.show_cursor = not entries.is_empty()
 	GameFieldOverview.present_equipment(app, owner, indices, group)
 

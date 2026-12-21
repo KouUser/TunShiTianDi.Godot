@@ -102,39 +102,33 @@ static func has_terrain_advantage(officer_id: int, terrain: int) -> bool:
 	return profile != null and profile.terrain == TERRAIN_AFFINITIES[terrain]
 
 
-## castleMultiplier: Original battle table Q8 multiplier;
-## use 256 for no castle reduction/random encounters.
+## 双方均以实际余兵、武力和武器对抗目标防具。基础防御保证空装时分母非零。
+static func _physical_base(attacker, target) -> int:
+	var strength := clampi(attacker.strength, 0, 255)
+	var attack := clampi(attacker.attack, 1, 255)
+	var defense := clampi(target.defense, 0, 255)
+	var power: int = (strength + 50) * (attack + 25 + attacker.level)
+	var resistance: int = 100 * (defense + 12 + target.level / 2)
+	# 兵多时前排接战空间有限，避免优势一方首击直接全灭小队。
+	var troops := float(attacker.soldiers)
+	if target.max_soldiers > 0 and troops > target.max_soldiers:
+		troops = sqrt(troops * target.max_soldiers)
+	# 对低防目标仍保留装备收益，避免高攻名器造成数倍溢出。
+	return roundi(troops * 1.15 * power / (resistance + 0.05 * power))
+
+
 static func physical_damage(attacker, target, variance_index: int,
 		critical: bool = false, castle_multiplier: int = 256,
 		guard: bool = false, doubled: bool = false, ambush: bool = false, infiltrate: bool = false,
 		formation_attack: int = 256, formation_defense: int = 256,
 		formation_attack_terrain: int = 256, formation_defense_terrain: int = 256,
-		enemy_attack: bool = false, battle_terrain: int = BattleBackdrop.BackdropTerrain.NONE,
-		party_level: int = 0, siege_power: int = 1000) -> int:
+		battle_terrain: int = BattleBackdrop.BackdropTerrain.NONE) -> int:
 	if attacker == null or target == null or not attacker.is_alive:
 		return 0
-	# 吞二 $A51C。两边都用我方历练，敌军在防御分母里结算，我军在会心后结算。
-	if party_level <= 0:
-		party_level = target.level if enemy_attack else attacker.level
-	party_level = clampi(party_level, 1, 255)
-	var defense := clampi(target.defense, 0, 255)
-	if defense == 0:
-		defense = 4
-	if enemy_attack:
-		defense += party_level
-	var power := clampi(attacker.strength, 0, 255) * clampi(attacker.attack, 1, 255)
-	var damage := physical_q8(power, 2560 / defense)
-	# 按实际剩余兵力折算参战人数，先折算再做吞二的 16 位乘法。虎符仍增加攻击贡献。
-	var fighting := roundi(attacker.soldiers / attacker.troop_scale)
-	damage = physical_q8(damage, mini(fighting, 65535))
-	damage = physical_q8(damage, 65)
-	if not enemy_attack:
-		damage = physical_q8(damage, castle_multiplier)
-	damage = physical_q8(damage, PHYSICAL_VARIANCE[variance_index & 15])
+	var damage := (_physical_base(attacker, target) * castle_multiplier) >> 8
+	damage = (damage * PHYSICAL_VARIANCE[variance_index & 15]) >> 8
 	if critical:
-		damage = physical_q8(damage, CRITICAL_POWER[mini(attacker.critical_streak, CRITICAL_POWER.size() - 1)])
-	if not enemy_attack:
-		damage = physical_q8(damage, 512 + physical_q8(party_level - 1, 1638))
+		damage = (damage * CRITICAL_POWER[mini(attacker.critical_streak, CRITICAL_POWER.size() - 1)]) >> 8
 	if infiltrate:
 		damage = multiply_q8(damage, 281)
 	if formation_attack_terrain != 256:
@@ -145,12 +139,9 @@ static func physical_damage(attacker, target, variance_index: int,
 		damage = damage * formation_defense_terrain / 256
 	if formation_defense != 256:
 		damage = damage * formation_defense / 256
-	# 固定攻城地利与阵法独立叠加。1000 为中立，野战与通关挑战保留基础公式。
-	if siege_power != 1000:
-		damage = damage * siege_power / 1000 if enemy_attack else damage * 1000 / siege_power
 	if target.defending:
 		damage >>= 1
-	# 会心已在历练修正前结算，击柔和倍击仍在末尾加一前依次生效。
+	# 击柔和倍击仍在末尾加一前依次生效。
 	if guard:
 		damage >>= 1
 	if doubled:
@@ -161,8 +152,19 @@ static func physical_damage(attacker, target, variance_index: int,
 	# 每次命中按攻击者的擅长地形增加本次物理伤害的 1/8，零头舍去。
 	if has_terrain_advantage(attacker.id, battle_terrain):
 		damage += damage >> 3
-	# 结算后按受击者的兵力规模换回实际损兵，避免扩军也把耐久放大十多倍。
-	return mini(0xFFFFFF, roundi(damage * target.troop_scale))
+	return temper_burst(damage, target.max_soldiers)
+
+
+## 大部队有纵深。超过半数兵力的单次重击收益递减，仍可追击、集火收尾。
+static func temper_burst(damage: int, capacity: int) -> int:
+	if capacity <= 0:
+		return damage
+	var threshold := maxi(5000, capacity / 2)
+	if damage <= threshold:
+		return damage
+	var excess := damage - threshold
+	var depth := maxi(1, threshold / 2)
+	return threshold + int(float(excess) * depth / (depth + excess))
 
 
 static func tactic_damage(power: int, actor_ability: int, variance_index: int,

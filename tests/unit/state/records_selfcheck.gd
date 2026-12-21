@@ -174,6 +174,17 @@ func _run() -> void:
 	old_data.erase("playSeconds")
 	old_data.erase("encounterSteps")
 	var old_state = SaveStore._from_dict(old_data)
+	_check(SaveStore._deserialize(JSON.stringify(old_data)) != null, "缺少可选字段的旧记录仍可读")
+	for key in ["experience", "flags", "party", "inventory", "id", "itemCounts"]:
+		var damaged := old_data.duplicate(true)
+		match key:
+			"experience": damaged[key] = null
+			"flags": damaged[key] = "bad"
+			"party": damaged[key].append(19)
+			"inventory": damaged["party"][0][key] = [{}]
+			"id": damaged["party"][0][key] = []
+			"itemCounts": damaged["party"][0][key] = {"1": {}}
+		_check(SaveStore._deserialize(JSON.stringify(damaged)) == null, "拒绝部分解码的记录 " + key)
 	_eq(old_state.encounter_steps, 0, "旧档从保护期开始")
 	_check(old_state.has_saved_position and old_state.play_seconds < 0, "旧档缺少时长时保留原有地点")
 	old_data.erase("place")
@@ -240,6 +251,15 @@ func _run() -> void:
 	# 把已提交事务改成"进行中"，模拟崩溃留下的未完成事务。
 	var tampered: Variant = JSON.parse_string(journal_text)
 	tampered["status"] = "Mutating"
+	var incomplete: Dictionary = tampered.duplicate(true)
+	var live_hash := _sha256_file(legacy.path_for(1))
+	for entry in incomplete["snapshots"]:
+		if entry["fileName"] == "journey-1.json":
+			entry.erase("existed")
+	_write_text(journal_path, JSON.stringify(incomplete))
+	_check(not counter.try_recover()[0], "缺失文件存在标志时拒绝回滚")
+	_eq(_sha256_file(legacy.path_for(1)), live_hash, "损坏日志不能移走现有存档")
+	_eq(_sha256_file(snapshot_path), snapshot_hash, "拒绝回滚时保留原快照")
 	_write_text(journal_path, JSON.stringify(tampered, "    "))
 	var pending := counter.list_slots()
 	_eq(pending.valid_mask, 0, "下一次刷新发现未提交事务")
@@ -337,12 +357,23 @@ func _run() -> void:
 	_eq(GameplaySettings.boosted_reward(30, 4, 90, 100), 10, "BoostedReward 受上限截断")
 	_eq(GameplaySettings.boosted_reward(30, 4, 0, 1000), 120, "BoostedReward 满额")
 	GameplaySettings.settings_path = ROOT + "/GameplaySettings.json"
-	_write_text(GameplaySettings.settings_path, '{"skipRandomEncounters":false,"goldMultiplier":4}')
+	_write_text(GameplaySettings.settings_path, '{"skipRandomEncounters":false,"goldMultiplier":4,"experienceMultiplier":null,"pixelFont":{}}')
 	GameplaySettings.settings = null
+	_eq(GameplaySettings.experience_multiplier(), 1, "无效经验倍率使用默认值")
+	_check(GameplaySettings.pixel_font(), "异常开关沿用默认值")
 	_eq(GameplaySettings.gold_multiplier(), 4, "旧设置保留倍率")
 	_check(not GameplaySettings.SettingsData.new().input_memory, "新配置默认关闭按键记忆")
 	_check(not GameplaySettings.input_memory(), "旧配置没有按键记忆字段时默认关闭")
 	GameplaySettings.set_input_memory(true)
+	_eq(GameplaySettings.master_volume(), 4, "旧配置默认满音量")
+	_check(GameplaySettings.fullscreen(), "旧配置默认全屏")
+	GameplaySettings.set_master_volume(0)
+	GameplaySettings.set_fullscreen(false)
+	GameplaySettings.settings = null
+	GameplaySettings.apply_volume()
+	_check(AudioServer.is_bus_mute(0), "重启后保持静音")
+	GameplaySettings.set_master_volume(2)
+	_check(not AudioServer.is_bus_mute(0), "提高音量解除静音")
 	_eq(GameplaySettings.no_food_consumption(), false, "旧设置默认消耗兵粮")
 	_eq(GameplaySettings.walk_through_walls(), false, "旧设置默认不可穿墙")
 	_check(GameplaySettings.pixel_font(), "缺少字体选项时默认使用像素字体")
@@ -368,6 +399,8 @@ func _run() -> void:
 	GameplaySettings.set_pixel_font(true)
 	GameplaySettings.set_walk_through_walls(true)
 	GameplaySettings.settings = null
+	_eq(GameplaySettings.master_volume(), 2, "调整其他选项后音量保留")
+	_check(not GameplaySettings.fullscreen(), "窗口模式保留")
 	_check(GameplaySettings.pixel_font(), "修改其他设置后仍保留像素字体")
 	_check(GameplaySettings.input_memory(), "修改其他设置并重新加载后仍开启按键记忆")
 	_check(GameplaySettings.no_food_consumption() and GameplaySettings.walk_through_walls(), "读取行军开关")
@@ -387,7 +420,7 @@ func _run() -> void:
 	GameplaySettings.set_crt_filter(false)
 	_check(not GameplaySettings.actor_outline(), "关闭人物描边后重新加载")
 	GameplaySettings.set_actor_outline(true)
-	_check(not GameplaySettings.fc_bgm(), "新版配乐设置保留")
+	_check(not GameplaySettings.fc_bgm(), "增强版配乐设置保留")
 	GameplaySettings.set_fc_bgm(true)
 	GameplaySettings.set_pixel_font(false)
 	GameplaySettings.set_input_memory(false)
@@ -402,6 +435,17 @@ func _run() -> void:
 	GameplaySettings.set_skip_random_encounters(false)
 	GameplaySettings.set_gold_multiplier(1)
 	GameplaySettings.set_experience_multiplier(1)
+	for xp in GameplaySettings.REWARD_MULTIPLIERS:
+		for gold in GameplaySettings.REWARD_MULTIPLIERS:
+			GameplaySettings.set_experience_multiplier(xp)
+			GameplaySettings.set_gold_multiplier(gold)
+			GameplaySettings.set_actor_outline(false)
+			GameplaySettings.settings = null
+			_eq(GameplaySettings.experience_multiplier(), xp, "重载经验倍率")
+			_eq(GameplaySettings.gold_multiplier(), gold, "重载金钱倍率")
+	GameplaySettings.set_actor_outline(true)
+	GameplaySettings.set_experience_multiplier(1)
+	GameplaySettings.set_gold_multiplier(1)
 	_eq(GameplaySettings.experience_multiplier(), 1, "恢复默认倍率")
 
 	_eq(GameDisplay.frame_rect(1024, 960), Rect2(0, 0, 1024, 960), "FrameRect 整数倍放大")

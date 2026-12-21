@@ -1,3 +1,12 @@
+#
+# 决策清单：
+# 1. static class → 全局 class_name WorldVisualRules（extends RefCounted，全部 static func）。
+# 2. WorldVisualData / WorldVisualCategory 两个 [Serializable] 类 → 本文件内 inner class
+# 3. Resources.Load<TextAsset>("Rom/world_visual_data") →
+#    Rom/ 目录下，非 World/ 目录）。JsonUtility.FromJson → JSON.parse_string + 手写
+#    Data() 返回 null；WaterMask/WaterPalette 在 null 时安全返回 0（仅资源损坏时可达，
+#    正常构建 json 必定存在，selfcheck 有断言）。
+#    排列，json 实测 id=0..6 顺序一致）→ 原样按下标取，不重排。
 extends RefCounted
 class_name WorldVisualRules
 
@@ -323,7 +332,7 @@ static func shore_mask(cells: PackedByteArray, i: int, width: int, town: int = -
 		bits |= 4
 	if cells[i - 1] not in TOWN_CHANNEL:
 		bits |= 8
-	if town == 127:
+	if town == PlaceMap.LOU_SANG_PLACE or TimeRiftMap.is_pass(town):
 		# 二代土岸只向右下投影。凸角外侧只接 81，西岸起点只接 8F。
 		var nw := cells[i - width - 1] not in TOWN_CHANNEL
 		var shade := village_shadow(bool(bits & 1), bool(bits & 8), nw)

@@ -1,3 +1,42 @@
+## ROM 解码数据库：索引、汉化覆盖层（ApplyTranslation）、$D83E/$D733 地图查询。
+##
+##   GDScript 用鸭子类型：MapOverride 为无类型字段，约定实现
+##     TryBlock(globalX, encodedY, category, mapVariantFlags, place) -> [ok, block, behavior]
+##   Resources.Load<TextAsset>("Rom/game_data")            → res://assets/resources/Rom/game_data.json
+##   Resources.Load<TextAsset>("Localization/reference_zh") → res://assets/resources/Localization/reference_zh.json
+##   Resources.Load<TextAsset>("Localization/sanguowai_tactic_glyphs")
+##       → res://assets/resources/Localization/sanguowai_tactic_glyphs.json
+##   * Load() 缺资源/解析失败/chest 不匹配/schema 错误 → push_error + null，
+##     调用方必须判空（原代码 throw InvalidOperationException/ArgumentException）。
+##   * RomDatabase 构造函数校验失败 → push_error 后 Data 保持 null，Load() 检查
+##     database.Data == null 即中止。
+## - Regex（SourceDialogueMarks）：GDScript RegEx = PCRE2。
+##     （PCRE2 UTF 模式等价；已在独立探针中按 10 组用例验证逐例一致：整句首尾
+##     引号剥离、句内引号保留、落单括号删除、行首引号+行尾闭合等）。
+##     quote 组命中→保留原文；否则 head+line（删除成对/落单引号）。返回
+##     [start,end) 为 UTF-32 码点下标，与 GDScript String 索引一致。
+## - Dictionary<K,V>.TryGetValue → has()/[]；Add 重复键异常 → has() 检查 +
+##   push_error（语义保持：不允许重复注册）。
+## - char → int unicode 标量：ReferenceCharacter(code) 返回码点；默认 '？'
+##   `>= '0' && <= '9'` → `>= 48 && <= 57`。
+##   数组本体（约定只读；写入点在 ApplyTranslation，每次整体替换，不共享别名）。
+## - IReadOnlyList<RomTactic> BattleTactics → Array（只读约定）。
+##   * BlockAt/RomBlockAt 越界 → 0；仅 BehaviorAt 越界 → 0x15。
+##   * $D83E 两级索引：record.tiles[(ly>>1)*8+(lx>>1)]（record.tiles 长 64）→
+##     tileset.metatiles[tile*4+(ly&1)*2+(lx&1)]；lx/ly 仅为 global 的低 4 位
+##     （区域号取 (gy>>4)*32+(gx>>4)）。变体切换按 region.slot 查
+##     mapVariantFlags（region.variant>=0 且 flags[slot]!=0 才换 eventVariants）。
+##   * ResolveChest 仅在 place∈[0,128) 且 openedChestMask!=0 时走宝箱改写。
+##   * TilesetForCategory: 0→0，1..3→1，≥4→2。
+## - ApplyTranslation 细节照抄源行：story callback 仅当 referenceCallbacks 长度 1
+##   且 [0].kind==0xF9 且 address==映射表值（不查 bank）；0x2AD 且空回调 → 清空
+##   callbacks；ending tail 判定 id 0x2F6、kind==0xF9、address==0xB469（不查 bank）；
+##   菜单 header 只要长度 3 即注册（不要求 valid），referenceMenus 仅白名单
+##   {0x02,0x1C,0x21,0x24,0x25,0x29,0x2A} 且 valid 且 text!=null；uiStrings 全量
+##   登记；nameTable 需 valid 且 id∈[0,256) 且名非空；referenceCharacters 无条件
+## - 静态类跨脚本引用因工程 class 缓存缺失走 preload 别名（见各消费文件头注）。
+##   在无 class 缓存时不可用）。返回类型不加注解（同为自引用原因）。
+
 class_name RomDatabase
 extends RefCounted
 
@@ -102,6 +141,10 @@ static func load_data():
 	# 两版姓名表都把 39、3A、3B 指向同一行。3A 只在水镜庄和赠火药的场景出场，
 	# 真正入队的陈登为 3B。只分开显示身份，保留剧情和存档使用的编号。
 	database.character(0x3A).name = "水镜先生"
+	# 成都三道急报借用了徐庶、诸葛瑾和吕蒙的编号。演出结束后仍能交谈，小人和说话人共用传令兵身份。
+	for npc in database.data.npcs:
+		if npc.place == 0x24 and npc.slot in [1, 2, 3]:
+			npc.general_id = 0xEE
 	# 零陵出谜的路人只有一段玩笑对白。原表的占位名和拼错的头像不能当作武将资料。
 	var villager = database.character(0xB3)
 	villager.name = "零陵路人"
@@ -165,6 +208,9 @@ func _init(data) -> void:
 	# 隐藏关只占用空白地点，不改一代的入口、区域表和战役表。
 	places[TimeRiftMap.CAVE] = RomDataScript.RomPlace.from_dict({"id": TimeRiftMap.CAVE, "category": 2, "name": "袁术山洞"})
 	places[TimeRiftMap.WORLD] = RomDataScript.RomPlace.from_dict({"id": TimeRiftMap.WORLD, "category": 0, "name": "时空错乱"})
+	for id: int in TimeRiftMap.SITE_NAMES:
+		places[id] = RomDataScript.RomPlace.from_dict({"id": id, "category": 1 if id == TimeRiftMap.ROOMS else 5,
+			"name": TimeRiftMap.SITE_NAMES[id]})
 	for id: int in CaoCaoTomb.NAMES:
 		places[id] = RomDataScript.RomPlace.from_dict({"id": id, "category": 2, "name": CaoCaoTomb.NAMES[id]})
 	for value in data.glyphs:

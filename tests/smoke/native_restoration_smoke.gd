@@ -1,3 +1,27 @@
+# tests/smoke/native_restoration_smoke.gd
+# 运行：Godot --headless --path <proj> -s res://tests/smoke/native_restoration_smoke.gd
+# 末行：SMOKE SD-C OK / SMOKE SD-C PARTIAL <fails>（红项清单 archive/docs_generated/stubs_SDC.md）。
+#
+#    命令行开关 --restoration-smoke 的 Node 挂载路径（GameApplication.gd
+#    GameApplication.gd 只读不改。
+#    JsonUtility.ToJson(report,true) 的 4 空格缩进产物，落
+#    <output>/restoration-smoke.json（output 默认 user://RestorationVerification，
+#    函数且**以 return true 收尾**；_Segment 包装器发现段未跑完（引擎脚本错误
+#    中止该函数）时补记 "Unexpected restoration fixture exception in <段>"，
+#    局部静态面（首参 app）。GameApplication.gd 只读 ⇒ 不向本体加转发；
+#    现网 runtime/native_smoke_driver.gd **未落地**）→ _V() 三级解析：
+#      ② runtime/native_smoke_driver.gd —— SD-A/SD-B 落地后自动命中真身
+#    集成轮）。本批只读不改该文件 ⇒ 运行时按 `get_property_list()` 探测**实际
+#    缺失项**动态生成 `extends GameApplication` 子类补齐：
+#      · 永无双写/遮蔽（已存在的字段一律不生成）；
+#      · 生成失败 → 回退真身并登记红项。
+#    `Enumerable.Range(8,209).All(...)` → 循环 + 布尔与；`ref seed` → seedBox 数组。
+# 9. CaptureFrame：app.CaptureFrame()（真身，RENDER-CAP 已落纹理面）。
+#    CurrentFrameScreen().RasterizeToImage()（命令流光栅，与 CaptureFrame 同一渲染面；
+#    CPU 面 PixelScreen.pixels 本帧不写入，读它恒全黑）⇒ side 恒 0，列/行区间同式，
+#    衬底替换登记红项 R-2，不伪造通过。
+#
+# ── 断言清单见文件尾 `# 断言对照表` 注释；红项归因 archive/docs_generated/stubs_SDC.md ──
 extends SceneTree
 
 const M_SMOKE_DRIVER := "res://tests/smoke/native_smoke_validation.gd"
@@ -101,6 +125,8 @@ func _process(_delta: float) -> bool:
 
 
 ## （release → press → release → release，每段一个源 tick = FrameElapsed*60）。
+## partial（native_smoke_driver.gd）属 SD-A/SD-B 批且未落地，其钩子在 game_luo_gate.gd
+## L61-63 只认那一个路径 ⇒ 本批把同一时序折算到 validationDialogueButtons 通道
 ## （SampleFieldButtons 的定向输入通道，语义等价：同样经正常 Update 消费，不绕过
 func _pump_source_confirm() -> void:
 	if app == null or _source_confirm_phase < 0:
@@ -404,6 +430,7 @@ func _restoration_end_dialogue_confirm() -> void:
 		_driver.validation_end_dialogue_confirm(app)
 
 
+## 源确认相位与本批定向输入通道合一（_PumpSourceConfirm 注）：相位复位时同时把
 func _end_source_confirm_channel() -> void:
 	if app != null:
 		app.validation_dialogue_buttons = -1
@@ -1040,8 +1067,8 @@ func _check_enemy_levels(done: Array) -> void:
 		_rt(M_BATTLE, "start_fixed_battle", [0x02])
 		await wait_for_battle()
 		var zhang = _restoration_enemy(0x0C)
-		# 张角的智力达到军师门槛，固定历练 7 对应四项基础计策。
-		check_result(zhang != null and zhang.level == 7 and zhang.max_soldiers == 346 \
+		# 守军含预备兵。张角 346 + 17，贾诩 418 + 7，均不随玩家等级改变。
+		check_result(zhang != null and zhang.level == 7 and zhang.max_soldiers == 363 \
 				and zhang.intelligence == 185 and same(zhang.tactic_ids, [1, 6, 0x4B, 11]),
 			"Zhang Jiao uses the fixed siege level with a level " + str(army_level) + " party",
 			"level=%d, troops=%d, tactics=%s" % [zhang.level, zhang.max_soldiers,
@@ -1050,7 +1077,7 @@ func _check_enemy_levels(done: Array) -> void:
 		_rt(M_BATTLE, "start_fixed_battle", [0x0D])
 		await wait_for_battle()
 		var jia = _restoration_enemy(0x1A)
-		check_result(jia != null and jia.level == 17 and jia.max_soldiers == 418 \
+		check_result(jia != null and jia.level == 17 and jia.max_soldiers == 425 \
 				and same(jia.tactic_ids, [2, 7, 0x4C, 12, 0x16, 0x5F, SanguowaiTactics.GUARD]) \
 				and not SanguowaiTactics.enemy_knows_formation(jia.id, jia.level,
 					FormationRules.FormationId.SILENCE),
@@ -1100,12 +1127,16 @@ func _check_enemy_levels(done: Array) -> void:
 		for unit in enemies:
 			if unit.id <= 4:
 				random_valid = random_valid and unit.level >= 8 and unit.level <= 11 \
-					and unit.max_soldiers == EncounterRules.TROOP_COUNTS[2][unit.level - 8] \
+					and unit.max_soldiers == [126, 127, 157, 190][unit.level - 8] \
 					and unit.tactic_ids.size() == 0
 			else:
 				found_named = true
-				random_valid = random_valid and unit.level == NostalgicOfficer.get_entry(unit.id).enemy_level \
-					and unit.max_soldiers == NostalgicOfficer.army_cap(db.character(unit.id), unit.level, true)
+				var start: int = NostalgicOfficer.get_entry(unit.id).enemy_level
+				var source = db.character(unit.id)
+				var base := NostalgicOfficer.army_cap(source, unit.level, true)
+				if SoldierCount.enemy(source.enemy_soldier_code) > 0:
+					base += maxi(0, NostalgicOfficer.army_cap(source, unit.level) - NostalgicOfficer.army_cap(source, start))
+				random_valid = random_valid and unit.level >= start and unit.max_soldiers == base + BattleLoadout.reinforcements(unit.level, base, true)
 	check_result(found_named and random_valid,
 		"Random encounters use personal officer levels and local troop levels",
 		"foundNamed " + str(found_named))

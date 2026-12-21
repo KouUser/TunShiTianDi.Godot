@@ -18,6 +18,8 @@ const ESCAPE := 0x1E
 const GUARD := 0x10
 const DISPEL := 0x19
 const DOUBLE_STRIKE := 0x1B
+const TAUNT := 0x69
+const FEIGNED_RETREAT := 0x6A
 # 保留吞一的战斗编号。习得表在吞二的 52 行之后续排，避免覆盖赤心计和一字阵。
 const _FC1_SOURCES := [0x35, 0x36]
 const REVIVAL_MIN := 400
@@ -85,8 +87,8 @@ static func build() -> void:
 	row(0x26, 0x66, "叛离计", 5, 39, 16, 0, 128, 0),
 	row(0x27, 0x67, "缚杀计", 5, 29, 12, 0, 128, 0),
 	row(0x28, 0x68, "排击计", 5, 255, 8, 0, 0, 0),
-	row(0x29, 0x69, "嘲骂计", 5, 5, 4, 0, 128, 0),
-	row(0x2A, 0x6A, "伪退计", 5, 19, 8, 0, 0, 0),
+	row(0x29, TAUNT, "嘲骂计", 5, 5, 4, 0, 128, 0),
+	row(0x2A, FEIGNED_RETREAT, "伪退计", 5, 19, 8, 0, 0, 0),
 	row(0x2B, 0x1E, "血路计", 5, 9, 8, 0, 0, 0),
 	null, # 保留原表 0x2C 空位，后续计策沿用原编号。
 	row(0x2D, 0x6D, "智复计", 5, 255, 20, 0, 0, 0),
@@ -278,6 +280,11 @@ static func group_selectable(source: int) -> bool:
 	return source >= 1 and source <= 0x14
 
 
+## 预览和出手时分别按当时尚在场的目标数分摊。
+static func group_divisor(living_targets: int) -> int:
+	return maxi(1, living_targets - 1)
+
+
 ## 使用战斗编号。木石计的战斗编号不同于习得表的行号。
 static func is_damage_tactic(id: int) -> bool:
 	return (id >= 1 and id <= 10) or (id >= 0x4B and id <= 0x4F) or id == TRAP
@@ -371,7 +378,15 @@ static func learned_at(officer: int, level: int) -> Array:
 	return out
 
 
-# $A9C5 replaces the current elemental/recovery tier and appends other entries.
+# 辅助计中只有伪退替换嘲骂。四种控制计的持续时间和限制不同，学会后各自保留。
+static func _apply_siege_upgrade(ids: Array[int]) -> void:
+	var lower := ids.find(TAUNT)
+	var upper := ids.find(FEIGNED_RETREAT)
+	if lower >= 0 and upper >= 0:
+		ids[lower] = FEIGNED_RETREAT
+		ids.remove_at(upper)
+
+
 static func player_tactics(officer: int, level: int, field: bool = false) -> Array[int]:
 	var tiers := [0, 0, 0, 0]
 	var result: Array[int] = []
@@ -387,6 +402,7 @@ static func player_tactics(officer: int, level: int, field: bool = false) -> Arr
 	for tier in tiers:
 		if tier != 0:
 			ids.append(tier)
+	_apply_siege_upgrade(result)
 	ids.append_array(result)
 	return ids
 
@@ -443,6 +459,7 @@ static func enemy_tactics(officer: int, level: int, intelligence: int = -1, stre
 	for source in support:
 		if unlocked(spells[source], level):
 			result.append(spells[source].id)
+	_apply_siege_upgrade(result)
 	return result
 
 

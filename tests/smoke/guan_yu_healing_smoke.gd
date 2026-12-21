@@ -61,7 +61,23 @@ func test_departure_and_treatment() -> void:
 	talk(0)
 	check(state.flag(F.npc_spoken(Quest.HALL, 0)) and not state.flag(F.GUAN_YU_SEEKS_DOCTOR)
 			and face(1), "首次拜见保留关兴与桂阳原剧情")
-	talk(0, 1)
+	for cancel in [false, true]:
+		check(face(0) and app.try_field_interaction(), "再访关羽")
+		for i in 600:
+			if app.mode == ScreenMode.MENU:
+				break
+			tick(i % 6 < 3)
+		tick(false)
+		check(app.mode == ScreenMode.MENU, "寻医委托出现选择")
+		if app.mode != ScreenMode.MENU:
+			return
+		if cancel:
+			app.menu.back.call()
+		else:
+			app.menu.entries[1].selected.call()
+		check(app.mode == ScreenMode.DIALOGUE and app.menu == null and app.dialogue.speaker == Quest.GUAN_YU
+				and "军务要紧" in app.dialogue.current, "选否或取消后关羽回应")
+		settle()
 	check(not state.flag(F.GUAN_YU_SEEKS_DOCTOR), "拒绝不接任务")
 	visit_house()
 	check(doctor() == null, "拒绝后华佗不提前出现")

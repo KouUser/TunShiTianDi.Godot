@@ -292,8 +292,19 @@ func _check_chest_shadow() -> void:
 
 
 ## 纵墙上下格的交界必须连续，否则每 16 像素会重现一次高光和暗边。
-func _check_interior_walls(canvas: CanvasTerrain, page: TerrainPage) -> void:
+func _check_interior_walls(canvas: CanvasTerrain, page: TerrainPage, place: int) -> void:
 	var relief := canvas._relief
+	if place == TimeRiftMap.ROOMS:
+		# 二代有两张无砖墙图。逐格检查原地形，避免漏掉短墙，也避免把陈设抬成墙。
+		var visible := canvas._area.intersection(page.bounds)
+		for y in range(visible.position.y, visible.end.y):
+			for x in range(visible.position.x, visible.end.x):
+				var cell := Vector2i(x, y)
+				var center := (cell - canvas._area.position) * 16 + Vector2i(8, 8)
+				var wall := relief.get_pixelv(center).r8 == HdScenery.Surface.STONE
+				_expect(wall == (page.block_at(cell) == 0x16), page.image_path + " wall mask " + str(cell))
+		if not page.baked.has(0x16):
+			return
 	var joints := 0
 	for y in range(8, relief.get_height() - 16, 16):
 		for x in range(8, relief.get_width(), 16):
@@ -358,7 +369,7 @@ func _all_maps() -> void:
 				_expect(field.atmosphere.kind != AIR.EMBERS, page.image_path + " stale ember")
 			# 分页房间沿用原先的镜头。侧殿不能拉偏正殿的灯光。
 			if field.lighting.mood in [HdLighting.Mood.HOME, HdLighting.Mood.COURT]:
-				_check_interior_walls(field.canvas, page)
+				_check_interior_walls(field.canvas, page, place)
 				var region: Vector4 = field.landscape.get_shader_parameter("interior_frame")
 				_expect(region.z > 0 and region.w > 0, page.image_path + " empty lighting bounds")
 				var center := Vector2(region.x, region.y) + field._base

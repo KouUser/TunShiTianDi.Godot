@@ -1,11 +1,21 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/story/key_events_selfcheck.gd
+#
+# 每条注释；不依赖 ROM 数据文件，context 全部用鸭子对象——非 GameState 实例，
+#   1) ResolveKeyEvent 0xA576（WithPendingCourt 前插 8 条 pending-court + 自身 6 条）
+#   2) AcceptNightRest(0x110024)（含 NightAmbush 静态序列，context 无关可精确断言）
+#   3) 0xAA39 三顾茅庐·第三次到家（StoryBit0x10 分支 + Prompt yes/no 倒置语义）
+#   4) 0xB1EB 水淹计划素材分支（三分支）+ AcceptFloodPlan 未含 FloodPlan 分支
+#   5) 0xB169 AllianceLetter / WriteOriginalCityState（含 otherBit 双城连锁，28 条全等）
+#   6) YuanShuPursued 追问计数（实例状态递减）+ 终局三连
+#   7) 0xB360 / 0xA47C（pending-court 前插 + NpcExit 初始化器）
+#   8) ResolveFieldItem 0x18 银钥匙坐标门 + UseBagEntry 物理槽位语义（0x1B 带槽）
+#   9) TryKeyNpcVisibility / AdjustKeyNpcText（out 参数形态 + 文本改选）
+extends "res://tests/unit/self_check.gd"
 
 const KeyEventsScript := preload("res://game/story/campaign_key_events.gd")
 const Contracts := preload("res://game/story/campaign_contracts.gd")
 
 const K := Contracts.CampaignActionKind  # 简写；跨文件枚举本体在 campaign_contracts.gd
-
-var _fails := 0
 
 
 class DuckCtx extends RefCounted:
@@ -29,14 +39,6 @@ class DuckCtx extends RefCounted:
 
 	func has_formation_item(id: int) -> bool:
 		return formation_items.has(id)
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _sig(actions: Array) -> Array:

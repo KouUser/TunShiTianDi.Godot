@@ -25,6 +25,7 @@ func _initialize() -> void:
 	check_loadout()
 	check_weapon_families()
 	check_signature_weapons()
+	check_lu_bu_recruitment()
 	check_enemy_trophies()
 	check_boss_drops()
 	check_reinforcements()
@@ -198,9 +199,9 @@ func check_large_army() -> void:
 	reference.troop_scale = 1.0
 	for count in [166_877, 139_332, 70_000, 65_536, 30_000]:
 		unit.soldiers = count
-		reference.soldiers = roundi(float(count) * 9906 / 139_332)
+		reference.soldiers = count
 		check(BattleRules.physical_damage(unit, enemy, 7) == BattleRules.physical_damage(reference, enemy, 7),
-				"普攻先折算后取整 %d" % count)
+				"同一实兵数不受扩军倍率影响 %d" % count)
 	check(FieldResourceRules.attrition(166_877, 0x80).damage == 1668, "毒地按实兵百分之一扣兵")
 	GameMarch.recalculate_food_budget(loaded)
 	var total := 0
@@ -467,6 +468,26 @@ func check_signature_weapons() -> void:
 	print("signature weapons=", weapons.size(), " aliases=", OfficerLoot.SIGNATURE_ALIASES.size())
 
 
+func check_lu_bu_recruitment() -> void:
+	var halberd := OfficerLoot.signature_weapon(0xBC)
+	for full in [false, true]:
+		var team := GameState.new_game(true)
+		if full:
+			for id in [0x20, 0x21, 0x22, 0x23]:
+				team.recruit(id, database)
+		var before := all_gear(team)
+		check(team.recruit(0xBC, database) == [true, full], "吕布招募去向正确")
+		if full:
+			check(team.store_member(0x23)[0], "腾出吕布出阵的位置")
+			check(team.withdraw_member(team.reserve.find(0xBC), 100, database), "从编成所调出吕布")
+		check(all_gear(team) == before and not team.issued_weapons.has(halberd), "吕布加入不增加方天画戟")
+		var loaded: GameState = SaveStore._deserialize(JSON.stringify(SaveStore._to_dict(team)))
+		var lu = loaded.member(0xBC)
+		loaded.equip_signature_weapon(lu, true)
+		check(lu.weapon != halberd and not loaded.equipment_bag.has(halberd), "读档不补发方天画戟")
+		check(BattleLoadout.from_party(database, loaded, lu).weapon != halberd, "我方吕布按实际装备出战")
+
+
 func check_enemy_trophies() -> void:
 	var required := {0x139: "倚天剑", 0x276: "轩辕剑", 0x228: "青铜戟", 0x259: "环首刀",
 			0x26A: "铁脊蛇矛", 0x21D: "三尖两刃刀"}
@@ -671,7 +692,7 @@ func check_reinforcements() -> void:
 		check(encounters == 0 if chapter == 1 else encounters > 0, "章节精锐 %d" % chapter)
 	var guards := GameBattle.build_garrison(self, database.data.battles[54])
 	check(guards.size() == 5 and guards[1].name == "近卫兵" and guards[1].attack >= 150
-			and guards[1].soldiers in [1000, 1100, 1200, 1300], "孙权近卫")
+			and guards[1].soldiers > 1300, "孙权近卫")
 
 
 func check_garrisons() -> void:
@@ -681,10 +702,24 @@ func check_garrisons() -> void:
 	var changes := 0
 	var wise := 0
 	var ordinary := 0
+	check(BattleLoadout.GARRISON_SUPPLY.size() == database.data.battles.size(), "守军配装覆盖")
+	check(BattleEngine.castle_factor(-1) == 256 and BattleEngine.castle_factor(80) == 256, "非攻城无城防")
+	check(GameBattle.SITE_LEVELS.size() == database.data.battles.size(), "地点等级覆盖")
 	check(GameBattle.GARRISON_LEVELS.size() == database.data.battles.size(), "关卡等级覆盖")
+	check(GameBattle.SITE_REINFORCEMENTS.size() == database.data.battles.size(), "驻军增援覆盖")
+	var previous := 256
+	for id in [0, 5, 13, 19, 26, 28, 39, 43, 54, 61, 78, 71]:
+		var defense := BattleEngine.castle_factor(id)
+		check(defense < previous and defense >= 128, "主线城防递进 %d" % id)
+		previous = defense
+	for id in [4, 72, 73, 74, 75, 76, 79]:
+		check(GameBattle.SITE_REINFORCEMENTS[id] == 0, "野外事件不增援 %d" % id)
+		check(BattleEngine.castle_factor(id) == 256, "特殊事件无城防 %d" % id)
 	for record in database.data.battles:
+		var base_level: int = GameBattle.SITE_LEVELS[record.id]
 		var level: int = GameBattle.GARRISON_LEVELS[record.id]
 		var seed_before := state.random_seed
+		check(level >= base_level, "守军历练下限 %d" % record.id)
 		var enemies := GameBattle.build_garrison(self, record)
 		var replay := GameState.new_game(true)
 		replay.level = 50
@@ -700,11 +735,18 @@ func check_garrisons() -> void:
 			var unit = enemies[i]
 			check(unit.soldiers == unit.max_soldiers and unit.soldiers == other[i].soldiers,
 					"满级不改变守军兵力 %02X" % record.id)
+			var source = database.character(unit.id)
+			var gain := NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, base_level)
 			if unit.id <= 4:
-				check(unit.soldiers in EncounterRules.TROOP_COUNTS[region], "杂兵兵力 %02X" % record.id)
+				var valid := false
+				for base in EncounterRules.TROOP_COUNTS[region]:
+					if unit.soldiers == GameBattle.trained_soldiers(source, base, record.id, GameBattle.reserve_share(record)):
+						valid = true
+				check(valid and unit.soldiers > EncounterRules.TROOP_COUNTS[region].min(), "杂兵兵力 %02X" % record.id)
 			else:
-				var original := SoldierCount.enemy(database.character(unit.id).enemy_soldier_code)
-				check(unit.soldiers == original, "一代守将兵力 %02X %s" % [record.id, unit.name])
+				var original := SoldierCount.enemy(source.enemy_soldier_code)
+				var expected := GameBattle.trained_soldiers(source, original, record.id, GameBattle.reserve_share(record))
+				check(unit.soldiers == expected and unit.soldiers > original + gain, "守将训练后兵力 %02X %s" % [record.id, unit.name])
 		var allies := []
 		for id in [0xA9, 0xAA, 0x41, 0xB0, 0xD7]:
 			allies.append(BattleLoadout.from_character(database, id, level))

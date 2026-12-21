@@ -20,7 +20,7 @@ Windows 和 Android 都使用 `canvas_field.tscn` 和 `canvas_battlefield.tscn`�
 
 安卓包仅支持 64 位 ARM 系统（`arm64-v8a`）。仅支持 32 位应用的设备无法安装此版本。导出预设只启用 ARM64，签名后脚本会用 `aapt` 核对 APK 中的实际架构。
 
-使用 Godot 4.7.2 标准 Android 导出模板、JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0。编辑器的 Android 导出设置需要指向已安装的 JDK 与 SDK。项目内的 Android 预设输出未签名的中间包，发布用脚本在导出后签名并检查签名、对齐、架构、包名和版本。不要把未签名的中间包发给玩家。
+使用 Godot 4.8 标准 Android 导出模板、JDK 17、Android SDK Platform 36、Build Tools 36.1.0 和 Command-line Tools (latest)。编辑器的 Android 导出设置需要指向已安装的 JDK 与 SDK。项目内的 Android 预设输出未签名的中间包，发布用脚本在导出后签名并检查签名、对齐、架构、包名和版本。不要把未签名的中间包发给玩家。
 
 在工程根目录的 Windows PowerShell 里运行以下命令。本机已创建签名，后续版本沿用同一把密钥。
 
@@ -28,7 +28,7 @@ Windows 和 Android 都使用 `canvas_field.tscn` 和 `canvas_battlefield.tscn`�
 .\tools\build_android.ps1
 ```
 
-- 脚本支持 `-Godot`、`-Sdk`、`-Jdk`，也读取 `GODOT`、`ANDROID_HOME` 和 `JAVA_HOME`。默认优先使用本机为导出准备的独立编辑器配置。
+- 脚本支持 `-Godot`、`-Sdk`、`-Jdk`，也读取 `GODOT`、`ANDROID_HOME` 和 `JAVA_HOME`。测试和双端打包共用同一个 Godot 4.8 编辑器。请在首次导出前确认 4.8 编辑器的 Android SDK、JDK 和调试密钥库路径。
 - 安装包及 SHA-256 文件在 `build/android/`。包名为 `com.quantumlinks.tunshitiandi`。覆盖更新前提高 `export_presets.cfg` 中 Android 的 `version/code`，同步 `version/name`。
 - 仅在首次为全新应用生成密钥时使用 `-CreateSigningKey`。签名文件在 `%USERPROFILE%\.android\TunShiTianDi\`，包括 `release.p12` 和当前 Windows 用户加密保存口令的 `release.dpapi`。不要提交或分发这两个文件。迁移电脑或重装前，需要在原 Windows 账户下将密钥和可恢复的口令安全离线备份。单独复制 DPAPI 文件无法保证换机后可解密。
 - 存档放在应用专属的 `user://Records`，卸载或清除应用数据前请注意存档。桌面版的存档不会自动同步到手机。

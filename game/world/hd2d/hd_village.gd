@@ -11,6 +11,9 @@ static func paint_town(layout: PlaceTerrain, paint: Callable) -> void:
 
 func _build_page(layout: PlaceTerrain, page: TerrainPage) -> void:
 	var lousang := layout.place_id == PlaceMap.LOU_SANG_PLACE
+	var fort := TimeRiftMap.is_pass(layout.place_id)
+	# 主线宫苑借树格挡路，二代原图的院边则是真树，只有正殿本身占用投影区域。
+	var palace_area := WorldVisualRules.PALACE_BODY if TimeRiftMap.SITE_NAMES.has(layout.place_id) else WorldVisualRules.PALACE_YARD
 	var shift := page.bounds.position - layout.pages[0].bounds.position
 	var cells := {}
 	var reserved := {}
@@ -24,8 +27,7 @@ func _build_page(layout: PlaceTerrain, page: TerrainPage) -> void:
 		if lousang and WorldVisualRules.land_bank_at(layout.place_id, page.baked, i, page.bounds.size.x):
 			reserved[tile] = true
 		if id == 0x31:
-			# 殿前台阶、灯座和墙角沿用树的碰撞编号，不给这些格子画树影。
-			_reserve(reserved, Rect2i(tile + WorldVisualRules.PALACE_YARD.position, WorldVisualRules.PALACE_YARD.size))
+			_reserve(reserved, Rect2i(tile + palace_area.position, palace_area.size))
 			_palace(Vector2(tile))
 		elif not lousang and id == 0x43:
 			var lift := WorldVisualRules.well_lift(page.baked, i, page.bounds.size.x)
@@ -52,6 +54,10 @@ func _build_page(layout: PlaceTerrain, page: TerrainPage) -> void:
 		if reserved.has(tile):
 			continue
 		var p := Vector2(tile)
+		if fort and cells[tile] == TimeRiftMap.LAMP_BASE:
+			# 灯身和底座共用落脚点，投影随日照变化。
+			strip(Surface.FURNITURE, Rect2(p + Vector2.UP, Vector2(1, 2)), 1.45, 0.06)
+			continue
 		if not lousang and cells[tile] in WorldVisualRules.TOWN_WALLS:
 			var outside := TerrainPage.margin_block(layout.place_id, 5)
 			_city_wall(p, cells[tile], cells.get(tile + Vector2i.UP, outside),

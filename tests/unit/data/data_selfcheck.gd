@@ -2,12 +2,9 @@
 ## 断言来源：game_data.json / reference_zh.json / chest_map_data.json 独立重解析
 extends SceneTree
 
-const RomDataScript := preload("res://game/data/rom_data.gd")
-const RomTranslationScript := preload("res://game/data/rom_translation.gd")
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const SupplementalItemsScript := preload("res://game/data/supplemental_items.gd")
 const ChestMapRulesScript := preload("res://game/world/chest_map_rules.gd")
-const FieldTextLayoutScript := preload("res://game/ui/field_text_layout.gd")
 const OfficerLootScript := preload("res://game/data/officer_loot.gd")
 const SanguowaiTacticsScript := preload("res://game/data/sanguowai_tactics.gd")
 const NostalgicOfficerScript := preload("res://game/data/nostalgic_officer.gd")
@@ -155,6 +152,7 @@ func _run() -> void:
 	var tiers := SanguowaiTacticsScript.player_tactics(0xD5, 40)
 	print("PlayerTactics(0xD5,40) = ", tiers)
 	_check(not tiers.is_empty(), "PlayerTactics 非空")
+	_check_support_tactics()
 	_check(SanguowaiTacticsScript.enemy_strategy_points(-1, 5) == 0, "EnemyStrategyPoints 越界=0")
 	_check(SanguowaiTacticsScript.enemy_strategy_points(0xD8, 1) == 0, "未解锁阵型的低智敌将没有计策点")
 	_check(SanguowaiTacticsScript.knows_formation(0xD5, 1, 0) == true, "KnowsFormation(Scatter)=true")
@@ -283,6 +281,30 @@ func _run() -> void:
 	_check(db.has_reference_ending_tail == _ending_tail_expected(ref), "HasReferenceEndingTail 与 JSON 一致")
 
 	print("== data self-check done ==")
+
+
+func _check_support_tactics() -> void:
+	for field in [false, true]:
+		var before := SanguowaiTacticsScript.player_tactics(0xD5, 18, field)
+		var after := SanguowaiTacticsScript.player_tactics(0xD5, 19, field)
+		_check(before.has(0x69) and not before.has(0x6A) and not after.has(0x69)
+				and after.count(0x6A) == 1 and before.find(0x69) == after.find(0x6A),
+				"诸葛亮 19 级伪退原位替换嘲骂，行军=%s" % field)
+		for level in [14, 15, 25, 26, 28, 29, 38, 39, 99]:
+			var tactics := SanguowaiTacticsScript.player_tactics(0xD5, level, field)
+			for lesson in [[0x16, 15], [0x17, 26], [0x67, 29], [0x66, 39]]:
+				_check(tactics.count(lesson[0]) == int(level >= lesson[1]),
+						"诸葛亮 %d 级独立习得控制计 %02X，行军=%s" % [level, lesson[0], field])
+	var guan_suo := SanguowaiTacticsScript.player_tactics(0xA2, 99)
+	var guan_yu := SanguowaiTacticsScript.player_tactics(0xA9, 99)
+	_check(guan_suo.has(0x16) and not guan_suo.has(0x67), "关索满级保留疑心计")
+	_check(guan_yu.has(0x67) and guan_yu.has(0x16) and guan_yu.has(0x17)
+			and not guan_yu.has(0x66), "关羽满级保留疑心、缚杀、离间，不会叛离")
+	for stats in [[38, 225], [39, 224], [39, 225]]:
+		var enemy := SanguowaiTacticsScript.enemy_tactics(0x88, stats[0], stats[1], 100)
+		var knows_defection: bool = stats[0] >= 39 and stats[1] >= 225
+		_check(enemy.count(0x17) == 1 and enemy.has(0x66) == knows_defection,
+				"敌将保留离间，等级与智力达标后另学叛离 %s" % [stats])
 
 
 func _contains_array(items: Array, id: int) -> bool:

@@ -111,16 +111,6 @@ func build_relief(layout: PlaceTerrain, blocks: Dictionary[Vector2i, int], base:
 				_relief.blit_rect_mask(_town[cell], _mask(_tiles[cell]), Rect2i(0, 0, TILE, TILE), dest)
 	else:
 		HdTerrain.build(layout, blocks, _tiles, base, _paint_strip)
-		if (layout.category == 2 or layout.place_id == 17) and not CaoCaoTomb.contains(layout.place_id):
-			# 与火光共用缓存坐标。只让盆沿和铁架投影，火星和两脚之间仍透光。
-			for page in layout.pages:
-				if not page.bounds.intersects(_area):
-					continue
-				for tile in HdLighting.torch_cells(page):
-					if not _tiles.has(tile) and not _tiles.has(tile + Vector2i.DOWN):
-						continue
-					var start := Vector2(tile) - base + Vector2(0, 0.5)
-					_paint_strip(HdScenery.Surface.FURNITURE, Rect2(start, Vector2(1, 1.0625)), 0.67, 0.04)
 	if _height_map == null or _height_map.get_size() != Vector2(_area.size * TILE):
 		_height_map = ImageTexture.create_from_image(_relief)
 		material.set_shader_parameter("relief", _height_map)
@@ -189,7 +179,7 @@ func bind_actors(ink: ShaderMaterial, origin: Vector2, base: Vector2, clock: flo
 	ink.set_shader_parameter("ground_origin", origin - Vector2(_area.position * TILE))
 	ink.set_shader_parameter("scene_origin", origin - base * TILE)
 	ink.set_shader_parameter("seconds", clock)
-	ink.set_shader_parameter("outline", GameplaySettings.actor_outline())
+	ink.set_shader_parameter("snap_actor", GameplaySettings.actor_outline())
 
 
 func present(origin: Vector2, base: Vector2, actors: Array[FieldActor], clock: float) -> void:
@@ -224,9 +214,16 @@ func contact(index: int, point: Vector2, fallen: bool, factor := 1.0, opacity :=
 		add_child(shadow)
 		_shadows.append(shadow)
 	var node := _shadows[index]
-	node.self_modulate.a = opacity
-	node.size = (Vector2(26, 8) if fallen else Vector2(22, 10)) * DETAIL * factor
-	node.position = ((point + Vector2(2.5 * factor, 0)) * DETAIL - node.size * 0.5).round()
+	if node.self_modulate.a != opacity:
+		node.self_modulate.a = opacity
+	# Control 从左右边距反算宽度。统一到二进制小数，复用脚影与新建快照的边缘才逐像素一致。
+	var extent := (Vector2(26, 8) if fallen else Vector2(22, 10)) * DETAIL * factor
+	var pos := ((point + Vector2(2.5 * factor, 0)) * DETAIL - extent * 0.5).round()
+	extent = extent.snapped(Vector2.ONE / 1024.0)
+	if node.position != pos:
+		node.position = pos
+	if node.size != extent:
+		node.size = extent
 	node.show()
 
 

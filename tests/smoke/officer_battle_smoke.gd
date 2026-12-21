@@ -3,6 +3,7 @@ extends SceneTree
 var app: GameApplication
 var failures := 0
 var output: String
+var sheet_bounds: Array[Rect2] = []
 
 
 func _initialize() -> void:
@@ -34,9 +35,12 @@ func _check_sheet(labels: Array[String]) -> void:
 		_check(labels.has(name), "部将缺少 " + name)
 	var arrows := 0
 	var tracks: Array[Rect2] = []
+	var panels: Array[Rect2] = []
 	for node in app.ui_scene.get_node("OfficerSheet").get_children():
 		if not node.is_visible_in_tree():
 			continue
+		if node is NinePatchRect and node.texture == UiSkin.BOARD:
+			panels.append(node.get_global_rect())
 		if node is ColorRect and node.color == GameOfficerSheet.TRACK:
 			tracks.append(node.get_global_rect())
 		if node is TextureRect and node.texture in [UiSkin.left_cursor, UiSkin.right_cursor]:
@@ -44,6 +48,12 @@ func _check_sheet(labels: Array[String]) -> void:
 			_check(absf(node.get_global_rect().get_center().y - root.size.y * 0.5) <= 1.0,
 					"换将箭头居屏幕半高")
 	_check(arrows == 2 and tracks.size() == 6, "两枚换将箭头和六条属性底槽")
+	_check(panels.size() == 5, "部将资料由五块面板组成")
+	if sheet_bounds.is_empty():
+		sheet_bounds = panels
+	for i in mini(panels.size(), sheet_bounds.size()):
+		_check(panels[i].is_equal_approx(sheet_bounds[i]), "行军、编成所、战斗换将后各框位置与高度不变 %d" % i)
+		_check(panels[i].position.y >= 0 and panels[i].end.y <= root.size.y, "部将面板保持在屏内")
 	for rect in tracks:
 		_check(rect.size.is_equal_approx(tracks[0].size) and is_equal_approx(rect.position.x, tracks[0].position.x),
 				"属性底槽同宽同高并左对齐")
@@ -74,6 +84,7 @@ func _run() -> void:
 	GameMenus.show_member(app, leader)
 	_check_sheet(await _frame("leader"))
 	GameOfficerSheet.update_officer_sheet(app, FieldInputRules.RIGHT)
+	_check_sheet(await _frame("next"))
 	GameOfficerSheet.update_officer_sheet(app, app.CANCEL_BUTTON)
 	_check(app.mode == ScreenMode.MENU and app.menu.selection == 1, "换将后一次返回定位到新武将")
 	app.state.level = 50
@@ -87,11 +98,23 @@ func _run() -> void:
 		for key in tactics:
 			_check(labels.has(app.database.tactic(key).name), "未显示已习得计策 %d" % key)
 		if id == 0x88:
-			_check(tactics.size() == 24 and not labels.has("心乱计") and labels.has("击柔计")
-					and labels.has("倍击计"), "司马懿移除心乱计后仍显示击柔和倍击")
+			_check(tactics.size() == 23 and labels.has("伪退计") and not labels.has("嘲骂计")
+					and not labels.has("心乱计") and labels.has("击柔计") and labels.has("倍击计"),
+					"司马懿以伪退替代嘲骂，保留击柔和倍击")
 		if id == 0x66:
 			for form in FormationRules.MENU_ORDER:
 				_check(labels.has(FormationRules.name(form)), "未显示已习得阵法 %d" % form)
+	app.return_to_world()
+	var reserve: Array = app.state.reserve.duplicate()
+	app.state.reserve.assign([0xBC, 0xD5])
+	GameRoster.show_roster_statistics(app, 0xBC)
+	_check_sheet(await _frame("reserve"))
+	GameOfficerSheet.update_officer_sheet(app, FieldInputRules.RIGHT)
+	_check(app.statistics_officer == 0xD5, "编成所换将")
+	_check_sheet(await _frame("reserve-next"))
+	GameOfficerSheet.update_officer_sheet(app, app.CANCEL_BUTTON)
+	_check(app.mode == ScreenMode.MENU and app.menu.selection == 1, "编成所返回时定位到新武将")
+	app.state.reserve.assign(reserve)
 	app.return_to_world()
 	var enemies := []
 	for id in [0xBC, 0xA9, 0xAA, 0xD7, 0x66]:
@@ -107,8 +130,13 @@ func _run() -> void:
 	app.battle_controller.begin_commands()
 	await _frame("battle")
 	var view = app.battle_controller.presentation
-	view.phase = BattlePhase.STATISTICS
-	view.stats_index = 4
+	app.battle_controller.selection = 5
+	for i in 2:
+		app.battle_controller.tick(1.0 / 60.0, -1, true, false, false)
+	_check(view.phase == BattlePhase.STATISTICS and view.stats_index == 0, "战斗中打开首位敌将资料")
+	_check_sheet(await _frame("enemy-first"))
+	app.battle_controller.tick(1.0 / 60.0, 3, false, false, false)
+	_check(view.stats_index == 4, "战斗换将可从首位跳至末位")
 	var enemy_labels := await _frame("enemy")
 	_check_sheet(enemy_labels)
 	_check(not enemy_labels.has("心乱计"), "敌将资料不再显示心乱计")

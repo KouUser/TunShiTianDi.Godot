@@ -30,10 +30,20 @@ static func get_bool(data: Dictionary, key: String) -> bool:
 	return false if value == null else bool(value)
 
 
+## JSON 数字通常读成 float。旧档也有用十进制字符串保存的整数。
+static func is_integer(value: Variant) -> bool:
+	if value is float:
+		return is_finite(value) and value == int(value)
+	return value is int or (value is String and value.is_valid_int())
+
+
 ## 旧存档和设置还接受数字及 true / yes 字符串。ROM 表不做这种转换。
-static func saved_flag(value: Variant) -> bool:
+static func saved_flag(value: Variant, fallback := false) -> bool:
 	if value is bool:
 		return value
 	if value is String:
-		return value.to_lower() in ["true", "yes"]
-	return value != null and int(value) != 0
+		match value.to_lower():
+			"true", "yes": return true
+			"false", "no": return false
+		return fallback
+	return int(value) != 0 if value is int or value is float else fallback

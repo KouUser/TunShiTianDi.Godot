@@ -103,10 +103,6 @@ static func begin_original_guan_zhang_reload(app) -> void:
 	GameFieldRedraw.add_source_field_redraw_stages(app, stages)
 	guard_original_guan_zhang_row(app, stages, 0, generation)
 	GameTransitions.add_screen_fade(app, stages, true, true, 5)
-	var blackout = GameTransitions.VisualStage.new()
-	blackout.frames = 255
-	blackout.black = true
-	stages.append(blackout)
 	var load_stage = GameTransitions.VisualStage.new()
 	load_stage.frames = GUAN_ZHANG_SOURCE_LOAD_PROJECTION_FRAMES
 	load_stage.black = true

@@ -1,28 +1,23 @@
-extends SceneTree
+## 校验结局对话、地图、字幕和最后一帧。默认按真实时间播放。
+extends "res://tests/smoke/native_fixture.gd"
 
 const GameStateScript := preload("res://game/state/game_state.gd")
 const ENDING := preload("res://game/ending/game_ending.gd")
-const FIELD_TALK := preload("res://game/ui/game_field_talk.gd")
 const ENDING_RULES := preload("res://game/ending/ending_rules.gd")
-const CREDITS := preload("res://game/ending/ending_credits.gd")
 const CATALOG := preload("res://game/world/character_catalog.gd")
 
 const CONFIRM_BUTTON: int = 0x80
-const FIELD_TALK_PHASE_CLOSING: int = 4               # game_field_talk.gd enum（源序）
-const FIELD_TALK_PHASE_NONE: int = 0
 
 const SCOPE: String = "Windows Player. Final Liu Bei dialogue 2F6, real-time playback of 178 ending stages and 8 maps, 9 localized credit cards, catalog portraits and persistent terminal screen. Includes software and native display captures."
 
 const WATCHDOG_SECONDS: float = 600.0
 
-var app: Node = null
-var output: String = ""
-var report: Dictionary = {"passed": false, "scope": SCOPE, "checks": []}
 var _run_finished: bool = false
 var _finished: bool = false
 
 
 func _initialize() -> void:
+	report.scope = SCOPE
 	_start_watchdog()
 	var args: Array = OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -38,9 +33,8 @@ func _initialize() -> void:
 	await _run()
 	if not _run_finished:
 		check_result(false, "Ending fixture exception", "driver terminated mid-fixture")
-	report.passed = (report.checks as Array).size() > 0 \
-		and _all_checks_passed()
-	_write_text(_join(output, "ending-smoke.json"), JSON.stringify(report, "\t"))
+	report.passed = _all_checks_passed()
+	_write_text(output.path_join("ending-smoke.json"), JSON.stringify(report, "\t"))
 	print("Native ending fixtures finished: " + str(report.passed))
 	_finish()
 
@@ -51,7 +45,7 @@ func _start_watchdog() -> void:
 		check_result(false, "Ending fixture exception",
 			"driver terminated mid-fixture (watchdog after %ds)" % int(WATCHDOG_SECONDS))
 		report.passed = false
-		_write_text(_join(output, "ending-smoke.json"), JSON.stringify(report, "\t"))
+		_write_text(output.path_join("ending-smoke.json"), JSON.stringify(report, "\t"))
 		_finish()
 
 
@@ -70,42 +64,6 @@ func _finish() -> void:
 	quit(0 if report.passed else 1)
 
 
-func _all_checks_passed() -> bool:
-	for check in (report.checks as Array):
-		if not check.passed:
-			return false
-	return true
-
-
-func check_result(passed: bool, check_name: String, detail: String = "") -> bool:
-	(report.checks as Array).append({"name": check_name, "detail": detail, "passed": passed})
-	if not passed:
-		printerr("Native ending failed: " + check_name + " " + detail)
-	return passed
-
-
-
-func validation_is_world() -> bool:
-	return app.mode == ScreenMode.WORLD
-
-
-func validation_is_menu() -> bool:
-	return app.mode == ScreenMode.MENU or (app.mode == ScreenMode.BATTLE \
-		and app.battle_controller != null and app.battle_controller.is_command)
-
-
-func validation_is_dialogue() -> bool:
-	return app.mode == ScreenMode.DIALOGUE \
-		or (app.mode == ScreenMode.WAITING and app.field_talk_phase != FIELD_TALK_PHASE_NONE) \
-		or (app.mode == ScreenMode.TRANSITION and app.field_talk_phase == FIELD_TALK_PHASE_CLOSING) \
-		or (app.mode == ScreenMode.BATTLE and app.battle_controller != null \
-			and app.battle_controller.is_message)
-
-
-func validation_dialogue_current() -> String:
-	return "" if app.dialogue == null else String(app.dialogue.current)
-
-
 func validation_npc_at(x: int, y: int):
 	return app.world_actors.npc_at(app.state.place, x, y)
 
@@ -115,55 +73,6 @@ func validation_use_fixture_state(fixture) -> bool:
 		check_result(false, "Ending fixture exception", "Fixture replacement requires a settled field.")
 		return false
 	return true
-
-
-## NativeSmokeDriver 模块 static 态（按 app 实例分桶），经 game_luo_gate.gd
-## 同构；驱动不再持有节拍态、不再直写 held/freshDialogueButtons（本体每帧重算面）。
-func validation_confirm() -> void:
-	NativeSmokeDriver.validation_confirm(app)
-
-
-## 覆盖位，held/fresh 由 game_luo_gate.SampleFieldButtons 本体复算。
-func validation_press_mapped_button(button: int) -> void:
-	await NativeSmokeDriver.validation_press_mapped_button(app, button)
-
-
-func _join(base: String, leaf: String) -> String:
-	return base + "/" + leaf
-
-
-func _write_text(path: String, text: String) -> void:
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("CaptureFrame/报告写入失败: " + path)
-		return
-	file.store_string(text)
-	file.close()
-
-
-func capture_frame(path: String) -> void:
-	var before: int = FileAccess.get_modified_time(path)
-	await app.capture_frame_async(path)
-	if FileAccess.get_modified_time(path) != before:
-		return
-	_write_pixels(path)
-
-
-## 无图形设备的测试只生成参考图。窗口模式的截图由真实视口提供。
-func _write_pixels(path: String) -> void:
-	var frame := CanvasReference.of(app).render(app)
-	var buffer: Array = frame.copy_top_left_pixels()
-	var canvas_width: int = frame.canvas_width
-	if buffer.size() < canvas_width * PixelScreen.HEIGHT:
-		return
-	var image := Image.create(canvas_width, PixelScreen.HEIGHT, false, Image.FORMAT_RGBA8)
-	for y in PixelScreen.HEIGHT:
-		for x in canvas_width:
-			var c: Color = buffer[y * canvas_width + x]
-			image.set_pixel(x, y, c)
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	image.save_png(path)
 
 
 func _capture_display(path: String) -> String:
@@ -214,27 +123,32 @@ func _run() -> void:
 		"Original final palace loads LiuBei at488/294")
 	#Original NPC is adjacent294; palace295 is floor, not a counter.
 	app.talk()
-	check_result(validation_is_dialogue(), "Actual final NPC Talk opens ending2F6",
-		validation_dialogue_current())
-	await capture_frame(_join(output, "00-final-palace-dialogue.png"))
+	check_result(NativeSmokeDriver.validation_is_dialogue(app), "Actual final NPC Talk opens ending2F6",
+		NativeSmokeDriver.validation_dialogue_current(app))
+	await capture_frame(output.path_join("00-final-palace-dialogue.png"))
 	# 末页没有姓名占位符，用当前 2F6 誓词和面板状态一起确认，避免依赖某个译词。
 	var final_page: String = app.database.dialogue(0x2F6).text.split("\f")[-1]
 	var held_checked := false
+	var final_dialogue_width := 0
 	var frames := 0
 	while not ENDING.validation_ending_active(app) and frames < 600:
 		frames += 1
-		if validation_is_dialogue():
+		if NativeSmokeDriver.validation_is_dialogue(app):
 			if app.dialogue.is_last_page and app.dialogue.automatic_completion \
-					and validation_dialogue_current() == final_page:
+					and NativeSmokeDriver.validation_dialogue_current(app) == final_page:
+				final_dialogue_width = app.ui_scene.canvas_width
 				ENDING.validation_ending_final_page_with_held_confirm(app)
 				held_checked = true
 				check_result(ENDING.validation_ending_active(app),
 					"Automatic final page survives simultaneous held-confirm input")
 			else:
-				validation_confirm()
+				NativeSmokeDriver.validation_confirm(app)
 		await process_frame
 	check_result(held_checked and ENDING.validation_ending_active(app),
 		"2F6 enters actual ending without an extra final A")
+	check_result(app.ui_scene.canvas_width == final_dialogue_width \
+			and app.ui_scene.canvas_width == GameDisplay.hud_width(app.wide_canvas_width()),
+		"片尾首帧保留宫殿最后一页对白的宽度")
 	var maps := {}
 	var cards := {}
 	var iterations := 0
@@ -247,10 +161,15 @@ func _run() -> void:
 		var stage: String = ENDING.validation_ending_stage(app)
 		if stage != last:
 			last = stage
+			if stage == "TailBlackWait":
+				check_result(ENDING.ending_stage(app).frames - app.ending_stage_frame <= TransitionRules.STORY_BLACK_FRAMES,
+					"片尾曲前缩短静默等待")
 			if stage.begins_with("Map") and stage.ends_with("Hold") \
 					and not maps.has(ENDING.validation_ending_scene(app)):
 				maps[ENDING.validation_ending_scene(app)] = true
 				await process_frame
+				check_result(app.world_scene.canvas_width() == app.wide_canvas_width(),
+					stage + " 地图保持当前窗口画幅")
 				check_result(ENDING.validation_ending_native_world(app) \
 						and not app.has_node("WorldLayer"),
 					stage + " uses the live world camera and no replay layer")
@@ -280,7 +199,7 @@ func _run() -> void:
 						"poses=" + str(ENDING.validation_ending_deployed_actor_count(app)))
 				check_result(ENDING.validation_ending_actual_music(app) == 0x2D,
 					stage + " keeps source ending music2D")
-				await capture_frame(_join(output, stage + ".png"))
+				await capture_frame(output.path_join(stage + ".png"))
 				write_progress(stage)
 			elif (stage.begins_with("Credit") and stage.ends_with("Hold") \
 					or stage == "SpecialThanksHold" or stage == "Terminal") \
@@ -298,15 +217,15 @@ func _run() -> void:
 				check_credit_card(number)
 				if number == 0 or number == 7 or number == 8:
 					var display_detail: String = _capture_display(
-						_join(output, stage + "-display.png"))
+						output.path_join(stage + "-display.png"))
 					if display_detail != "":
 						print("  note ", stage, " display capture: ", display_detail)
-				await capture_frame(_join(output, stage + ".png"))
+				await capture_frame(output.path_join(stage + ".png"))
 				write_progress(stage)
 		if stage == "Terminal":
 			var x: int = state.x
 			var y: int = state.y
-			validation_confirm()
+			NativeSmokeDriver.validation_confirm(app)
 			check_result(not app.move_direction(2) and ENDING.validation_ending_active(app) \
 					and state.x == x and state.y == y,
 				"Terminal confirm/direction do not leave the original persistent card")
@@ -381,5 +300,5 @@ func check_credit_card(index: int) -> void:
 
 
 func write_progress(stage: String) -> void:
-	_write_text(_join(output, "progress.json"),
+	_write_text(output.path_join("progress.json"),
 		"{\"stage\":\"" + stage + "\",\"frame\":" + str(ENDING.validation_ending_frame(app)) + "}")

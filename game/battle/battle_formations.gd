@@ -1,3 +1,33 @@
+# 本体按 lead 批注不在本批（后续波次），依 CampaignKeyEvents 先例
+# （campaign_key_events.gd 头注契约，lead 已批准该拆分模式）独立成文件：
+#
+#   计算属性（Round/HasLivingAlliedStrategist/AlliedSp/AlliedSpSpent/
+#   CommandStrategyPoints 等）按 GDScript 属性访问（不加括号，game_state.gd 先例）；
+#   方法（Units/CanCommandOfficer/Next/EnemyPoints/Log/
+#   FirstLiving）按实例方法调用；字段 enemies/pending/effects/formations
+#   直接访问（GDScript 无 private）。
+#     var EnemyFormationBreakImmune: bool = false
+#     var FormationFlatTerrain: bool = true
+#   并对每个公开成员加一行转发 `func Formation(side): return BattleFormations.Formation(self, side)`。
+#   formations 元素类型 = BattleFormations.FormationState（本文件 inner class）。
+#
+#    .SlotCount`（gate 为 int，-1=未指定 → uint 化后必 ≥5）→ 等价展开
+#    `gate < 0 or gate >= FormationRules.SlotCount`（FormationError L87 /
+#    SetInitialFormation L99 / ConfirmActiveBaguaGate L107）。
+# 2. FinishFormationRound L155 `current.Turns > 0 && --current.Turns == 0`
+#    前置自减+短路（Turns≤0 时不递减）→ 显式两步展开，逐字语义。
+# 3. ResolvePhysicalGate L260 `GateCandidates &= ~((1<<slot)|(1<<prior))`：
+#    0..AllGates(31) 的非负掩码，低 5 位结果一致，无高位污染（无回绕差异）。
+#    FormationError(…, gate, resolving) 同名 → 私有版更名
+#    FormationErrorResolving（原形参顺序/语义不变，头注留痕）。
+# 6. `formation = (FormationId)turn.Command.DataId` 与 `DataId=(int)current.Id`
+#    → int 恒等（enum=int）。FormationId 全部走 FormationRules.FormationId.*。
+# 7. Turn/BattleRoundResult/RomTactic：Turn 属未落地的 BattleEngine（鸭子访问，
+#    不写类型标注）；BattleRoundResult/BattleEvent 走 BattleTypes inner class；
+#    RomTactic 为 data 层类（tactic.id/tactic.name 字段已落地）。
+# 8. Math.Abs（int）→ absi；`"…第" + (opponent.Gate + 1) + "位。"` 的
+#     const（class_name 全局，data/battle 双向引用已验证可解析）。
+
 extends RefCounted
 class_name BattleFormations
 
@@ -269,10 +299,12 @@ static func _apply_formation_tactic(engine, result, turn, tactic, actor) -> void
 			engine.log_message(result, turn, tactic.name + " 未能奏效。", true)
 			return
 		opponent.pending_dispel = true
-		engine.log_message(result, turn, actor.name + " 使敌阵在回合末散开。")
+		engine.log_message(result, turn, "%s使用%s。\n%s的%s将在回合末散开。" % [
+			actor.name, tactic.name, BattleTacticText.army(opponent_side), FormationRules.name(opponent.id)])
 	else:
 		opponent.gate_candidates = 1 << opponent.gate
-		engine.log_message(result, turn, actor.name + " 识破阵势，生门在第" + str(opponent.gate + 1) + "位。")
+		engine.log_message(result, turn, "%s使用%s。\n识破八卦阵，生门在第%d位。" % [
+			actor.name, tactic.name, opponent.gate + 1])
 
 
 # A physical reflection rewrites the recipient once. Both the

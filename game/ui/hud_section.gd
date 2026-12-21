@@ -17,6 +17,8 @@ var _adjustments := {}
 var _font_offsets := {}
 var _ratio := 1.0
 var _pixel_font := false
+## 逐字显示时用整页最宽一行确定点阵，标题和正文分别排版。
+var dialogue_page := ""
 
 
 func _ready() -> void:
@@ -126,7 +128,7 @@ func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizon
 		node.modulate = ink
 	bounds = adjusted(node, bounds)
 	var fs := maxi(1, roundi((points + int(_font_offsets.get(node, 0))) * _ratio * text_scale))
-	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font, fit_digits]
+	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font, fit_digits, dialogue_page]
 	if node.get_meta(&"layout_key", []) == key:
 		return
 	node.set_meta(&"layout_key", key)
@@ -134,7 +136,7 @@ func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizon
 		if fit_digits:
 			PixelUiFont.fit_digits(node, caption, bounds, _ratio, horizontal)
 			return
-		PixelUiFont.layout(node, caption, bounds, _ratio, fs, Vector2(horizontal, vertical) * 0.5)
+		PixelUiFont.layout(node, caption, bounds, _ratio, fs, Vector2(horizontal, vertical) * 0.5, dialogue_page)
 		return
 	PixelUiFont.restore(node)
 	var origin := bounds.position * _ratio

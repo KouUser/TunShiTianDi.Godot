@@ -17,6 +17,17 @@ const WALL_LEFT := [3,3,3,3,4,4,4,4,3,3,3,3,3,3,3,3]
 const WELL_LEFT := [1,1,1,1,1,1,0,0,0,0,0,0,0,1,3,5]
 const WELL_END := [4,7,8,8,11,12,13,13,13,13,13,13,13,12,11,10]
 
+# 关内石灯的檐尖、灯身和砌石底座。侧面的黑线属于灯，向右下伸出的旧投影属于地面。
+const LAMP_LEFT := [8,8,6,4,3,2,1,0,0,0,0,0,0,0,0,0]
+const LAMP_RIGHT := [9,10,11,12,13,14,14,13,13,13,14,14,14,14,14,14]
+const BASE_RIGHT := [14,14,14,14,14,14,14,14,14,14,13,13,13,13,12,10]
+
+
+static func lamp_row(top: bool, y: int) -> Rect2i:
+	var left: int = LAMP_LEFT[y] if top else 0
+	var right: int = LAMP_RIGHT[y] if top else BASE_RIGHT[y]
+	return Rect2i(left, y, right - left + 1, 1)
+
 # 殿楼按整座 96×64 画面分区，不能让 16 像素格缝截掉飞檐、雕花和侧墙。
 const UPPER_L := [18,16,16,16,17,16,16,16,16,15,14,12,8,8,8,9]
 const UPPER_R := [76,78,78,78,78,79,81,87,87,86,85,85,84,83,82,82]
@@ -104,6 +115,26 @@ static func material(part: int, x: int, y: int) -> int:
 				var width := WorldVisualRules.PALACE_BODY.size.x
 				return _palace((offset % width) * 16 + x, (offset / width) * 16 + y)
 	return Surface.GROUND
+
+
+## 主线拼图和时空错乱的整城图共用二代城镇图集。落地旧影用同一格院土补齐。
+static func trim_shadows(library: Image, town: Vector2i) -> void:
+	var dirt := town + Vector2i(6, 2) * 16
+	for tile in [0x1d, 0x1e, 0x0e, 0x1f, 0x24, 0x2b, 0x33]:
+		var base := town + Vector2i(tile & 15, tile >> 4) * 16
+		for y in 16:
+			for x in 16:
+				var clear := false
+				match tile:
+					0x1d: clear = material(Piece.FRONT_R, x, y) == Surface.GROUND
+					0x1e, 0x0e: clear = true
+					0x1f: clear = y >= 12 and x >= 11
+					_:
+						var row := 3 if tile == 0x24 else (2 if tile == 0x33 else 1)
+						clear = material(Piece.PALACE + row * 6 + 5, x, y) == Surface.GROUND
+				if clear:
+					var pos := Vector2i(x, y)
+					library.set_pixelv(base + pos, library.get_pixelv(dirt + pos))
 
 
 static func _front(y: int) -> int:

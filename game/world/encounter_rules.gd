@@ -1,3 +1,28 @@
+#     class_name Progression（重复 class_name = 全工程解析失败，
+#
+# 1. ROM 表逐字节：ChapterRegions（bank 0D $BE98，文件 0x37EA8，256 项）、
+#    FirstMasks/SecondMasks（F4C9 例程，表 0x7F527/0x7F52D——非英文版
+#    0x3F518/0x3F51E）、FormationSizes/StatVariance/TroopStartingLevels/
+#    BanditStats/RebelStats/BanditWeapons/RebelWeapons/PirateDefense/
+#    BanditDefense/RebelDefense/DefenseValues。int[,] → 嵌套 Array
+#    （stats[chapter,k] → stats[chapter][k]，行序=chapter 0..8）。
+#      1:seed)` → GDScript 先 `&0xFFFFFFFF` 归一负数再判 0；三步 xorshift
+#      各步 `&0xFFFFFFFF` 回绕；`seed=(int)value` 的 int32 符号回绕 →
+#      `≥0x80000000 时 -2^32` 写回；返回值 `无符号 value % maximum`
+#      独立 PowerShell 仿真钉死：seed=1 → 33,1,197,79（seed=307599695）。
+#    - ChapterAtWorldPosition 的 index=((ry-4)*12+(rx>>1))&255：GDScript
+#    在同链多次读写场景的盒式化；调用侧 `var box=[seed]` 起步、用后可读回
+#    普通 int，内部自建盒。
+#    remove_at 的是本地拷贝 candidates）。
+# 6. ArgumentOutOfRangeException（chapter 越界 / id-chapter 越界）与
+#    ArgumentNullException(database) → push_error + 返回 []/null（工程统一
+#    异常协议，original_progression.gd 先例）。
+# 7. 跨层依赖：BattleLoadout.FromCharacter(database,id,enemy:true) →
+#    位置实参 (database, id, 1, true)（GDScript 无命名实参）；
+#    List.RemoveRange/RemoveAt → remove_at。
+# 9. CreateTroop 的 BattleUnit 对象初始化器 → new + 逐字段赋值；
+#    TacticIds=new int[0] → []（BattleTypes.BattleUnit 默认即空，仍显式写）。
+
 extends RefCounted
 class_name EncounterRules
 
@@ -159,7 +184,7 @@ static func build_party(database: RomDatabase, chapter: int, terrain_behavior: i
 			var candidate_index: int = ((256 if roll == 0 else roll) - 1) % candidates.size()
 			var id: int = candidates[candidate_index]
 			candidates.remove_at(candidate_index)
-			units.append(BattleLoadout.from_character(database, id, 1, true))
+			units.append(BattleLoadout.field_officer(database, id, slot == 0))
 			mask = 3
 		else:
 			started_troops = true
@@ -197,6 +222,8 @@ static func create_troop(database: RomDatabase, id: int, chapter: int, seed_box:
 	var roll := next(seed_box, 4)
 	var level: int = garrison_level if garrison_level > 0 else TROOP_STARTING_LEVELS[chapter] + roll
 	var soldiers: int = TROOP_COUNTS[chapter][roll]
+	if garrison_level == 0:
+		soldiers += BattleLoadout.reinforcements(level, soldiers, true)
 	var unit = BattleTypes.BattleUnit.new()
 	unit.id = id
 	unit.level = level

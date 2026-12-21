@@ -66,7 +66,8 @@ static func cancel_ending(app) -> void:
 	app.ending_accumulator = 0
 
 
-static func update_ending(app, delta_time: float) -> void:
+## 默认逐帧播放原时间轴。游戏可缩短片尾曲前的静默段，曲中卡面仍按原帧号对齐。
+static func update_ending(app, delta_time: float, silent_wait_frames: int = -1) -> void:
 	if not app.ending_active:
 		return
 	app.ending_accumulator += minf(0.25, delta_time) * 60.0
@@ -90,6 +91,11 @@ static func update_ending(app, delta_time: float) -> void:
 		app.ending_stage_frame = 0
 		app.ending_stage_index += 1
 		enter_ending_stage(app)
+		var stage = ending_stage(app)
+		if silent_wait_frames > 0 and stage.key == "TailBlackWait":
+			var skip := maxi(0, stage.frames - silent_wait_frames)
+			app.ending_stage_frame += skip
+			app.ending_frame += skip
 
 
 static func enter_ending_stage(app) -> void:
@@ -172,16 +178,18 @@ static func ending_brightness(app) -> float:
 ## 结局沿用世界相机，演员位置由结局帧表指定。
 static func render_ending_frame(app) -> void:
 	var stage = ending_stage(app)
+	var width: int = app.wide_canvas_width()
 	if stage.content == "Prelude":
-		app.ui_scene.begin(256, &"EventWindows")
+		# 末页对白沿用宫殿的画幅，避免换入片尾时窗口变窄、重新淡入。
+		app.ui_scene.begin(GameDisplay.hud_width(width), &"EventWindows")
 		if app.ending_prelude_menu != null and app.ending_prelude_menu.retain_during_dialogue:
 			app.ending_prelude_menu.draw(app.ui_scene, app.art)
 		if app.ending_prelude_dialogue != null:
+			app.ending_prelude_dialogue.field_canvas_width = width
 			app.ui_scene.draw_layer = "Dialogue"
 			app.ending_prelude_dialogue.draw(app.ui_scene, app.art, app.clock)
 		app.ui_scene.finish()
 	if not stage.black and ending_shows_world(app):
-		var width: int = app.wide_canvas_width()
 		if stage.content == "Map":
 			collect_ending_actors(app, width)
 			app.world_scene.render(app.ending_render_state, ending_visual_x(app),

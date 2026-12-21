@@ -57,8 +57,10 @@ func present_frame(app: GameApplication, stage, snapshot) -> void:
 	shader.set_shader_parameter("restored_frame", restored.texture() if restored != null else null)
 	shader.set_shader_parameter("flash_reference", snapshot.panorama.texture() if snapshot.panorama != null else null)
 	shader.set_shader_parameter("has_reference", snapshot.panorama != null)
-	shader.set_shader_parameter("flash", stage.sima_white_battle_window)
-	shader.set_shader_parameter("flash_color", PaletteDisplay.color(0x20))
+	var thunder_phase := -1.0
+	if stage.sima_thunder:
+		thunder_phase = 2.0 * (app.visual_stage_frame + app.visual_frame_accumulator) / stage.frames
+	shader.set_shader_parameter("thunder_phase", thunder_phase)
 	shader.set_shader_parameter("black", hidden)
 	shader.set_shader_parameter("wipe", wipe)
 	shader.set_shader_parameter("actor_wipe", stage.source_chr_wipe)
