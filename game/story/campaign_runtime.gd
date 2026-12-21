@@ -351,6 +351,9 @@ func resolve_callback(cpu_address: int, context) -> Array:
 			act(CampaignActionKind.SHOW_DIALOGUE, 0x09D),
 			act(CampaignActionKind.BEGIN_SCENE_CHANGE),
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(0), 1),
+			# 陶谦让徐州时，$A298 调用 $E397，按 $A30E 的名单开放野战招降。
+			act(CampaignActionKind.SET_FLAG, 0x631090, 1),
+			act(CampaignActionKind.SET_FLAG, 0x63BA90, 1),
 			act(CampaignActionKind.SET_FLAG, SiegeRulesScript.ownership_flag(6), 0),
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.TAO_QIAN_SUCCESSION, 1),
 			act(CampaignActionKind.SET_CHAPTER, 0, 1),

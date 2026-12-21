@@ -645,6 +645,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	v.legacy_search_migrated = bool(d.get("legacySearchMigrated", false))
 	v.read_equipment_bag(d)
 	v.restore_rift_position()
+	v.restore_xuzhou_recruits()
 	return v
 
 
@@ -874,6 +875,16 @@ func initialize_vacant_slots() -> void:
 			vacant.join_equipment_bag(equipment_bag)
 			vacant.physical_slot = slot
 			vacant_slots.append(vacant)
+
+
+func restore_xuzhou_recruits() -> void:
+	# 旧档只补让位后仍停留在黄巾复战准备状态的两人，保留入队、寄存及其他状态。
+	if not flag(CampaignContractsScript.CampaignFlags.TAO_QIAN_SUCCESSION):
+		return
+	for id in [0x10, 0xBA]:
+		var base: int = 0x630000 + (id << 8)
+		if flag(base + 0x80) and not owns_character(id):
+			set_flag(base + 0x90, true)
 
 
 func migrate_legacy_roster() -> void:

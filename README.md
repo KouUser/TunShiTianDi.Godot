@@ -10,11 +10,11 @@
 
 [运行源码](#运行源码) · [开发和验证](#开发和验证) · [许可与素材](#许可与素材)
 
-## 下载 v1.0.6
+## 下载 v1.0.7
 
-**[安卓 ARM64 · APK](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/download/v1.0.6/TunShiTianDi-HD2D-v1.0.6-Android.apk)**　｜　**[Windows x64 · ZIP](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/download/v1.0.6/TunShiTianDi-HD2D-v1.0.6-Windows-x64.zip)**　｜　[更新说明和 SHA-256 校验文件](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/tag/v1.0.6)
+**[安卓 ARM64 · APK](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/download/v1.0.7/TunShiTianDi-HD2D-v1.0.7-Android.apk)**　｜　**[Windows x64 · ZIP](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/download/v1.0.7/TunShiTianDi-HD2D-v1.0.7-Windows-x64.zip)**　｜　[更新说明和 SHA-256 校验文件](https://github.com/Quantum-Links/TunShiTianDi.Godot/releases/tag/v1.0.7)
 
-本次更新调整了静寂阵的闪隐演出，修正曹操头像。装备页可按左右键换将，列队时能看到当前兵力和上限。另补齐了 48 位人物的表字，改进了存档恢复和室内墙体显示。
+击败张角后，回徐州答应陶谦让位，即可在第一章野外遇到并招降程远志和邓茂。正面攻城和后山偷袭均可。已接管徐州的旧存档读档后会自动修复，无需重开。
 
 更新前请先备份存档。安卓直接覆盖安装，切勿先卸载或清除应用数据。Windows 请将 ZIP 完整解压到新文件夹，再运行 `TunShiTianDi.exe`。从源码运行和导出请使用 Godot 4.8 标准版及对应模板。
 
