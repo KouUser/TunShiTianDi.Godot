@@ -30,24 +30,7 @@ var category: int
 func _init() -> void:
 	if library == null:
 		return
-	var town := _bank_origin(2)
-	var dirt := town + Vector2i(6, 2) * 16
-	var art := settlements.Art
-	for tile in [0x1d, 0x1e, 0x0e, 0x1f, 0x24, 0x2b, 0x33]:
-		var base := town + Vector2i(tile & 15, tile >> 4) * 16
-		for y in 16:
-			for x in 16:
-				var clear := false
-				match tile:
-					0x1d: clear = art.material(art.Piece.FRONT_R, x, y) == art.Surface.GROUND
-					0x1e, 0x0e: clear = true
-					0x1f: clear = y >= 12 and x >= 11
-					_:
-						var row := 3 if tile == 0x24 else (2 if tile == 0x33 else 1)
-						clear = art.material(art.Piece.PALACE + row * 6 + 5, x, y) == art.Surface.GROUND
-				if clear:
-					var pos := Vector2i(x, y)
-					library.set_pixelv(base + pos, library.get_pixelv(dirt + pos))
+	settlements.Art.trim_shadows(library, _bank_origin(2))
 
 	# 帐内陈列架的底座占第二行前四像素。右下的褐色排线属于地面。
 	var tent := _bank_origin(0x0e)

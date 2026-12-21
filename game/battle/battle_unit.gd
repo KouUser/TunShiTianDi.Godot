@@ -8,6 +8,9 @@ extends Node2D
 @onready var readout: HudSection = $Readout
 @onready var bar: TextureProgressBar = $Health
 @onready var hit_number: Label = $HitNumber
+var _body_drawn := false
+var _strength_drawn := false
+var _hit_drawn := false
 
 
 func _ready() -> void:
@@ -20,10 +23,24 @@ func _ready() -> void:
 
 
 func reset() -> void:
-	body.hide()
-	readout.hide()
-	bar.hide()
-	hit_number.hide()
+	_body_drawn = false
+	_strength_drawn = false
+	_hit_drawn = false
+	finish_frame()
+
+
+## 本帧没有提交的部分才退场，避免常驻姓名、兵力和小人每帧先隐藏再显示。
+func finish_frame() -> void:
+	if not _body_drawn:
+		body.hide()
+	if not _strength_drawn:
+		readout.hide()
+		bar.hide()
+	if not _hit_drawn:
+		hit_number.hide()
+	_body_drawn = false
+	_strength_drawn = false
+	_hit_drawn = false
 
 
 func show_hit(text: String, ink: Color, point: Vector2i, align: HorizontalAlignment,
@@ -42,6 +59,7 @@ func show_hit(text: String, ink: Color, point: Vector2i, align: HorizontalAlignm
 	hit_number.position = point
 	hit_number.modulate = ink
 	hit_number.z_index = order
+	_hit_drawn = true
 	hit_number.show()
 
 
@@ -50,12 +68,14 @@ func pose(entry, point: Vector2i, direction: int, gait: int, tint: Color, order:
 	body.position = point + Vector2i(8, 8)
 	body.modulate = tint
 	body.z_index = order
+	_body_drawn = true
 	body.show()
 
 
 func show_strength(officer: String, troops: int, filled: int, enemy: bool, ink: Color,
 		name_box: Rect2, points: int, count_box: Rect2, count_points: int,
 		gauge: Rect2i, ratio: float, order: int) -> void:
+	_strength_drawn = true
 	readout.scale = Vector2.ONE / ratio
 	readout.begin(ratio)
 	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if enemy else HORIZONTAL_ALIGNMENT_RIGHT

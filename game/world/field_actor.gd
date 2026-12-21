@@ -3,16 +3,27 @@ class_name FieldActor
 extends Sprite2D
 ## 游戏状态给出朝向和步态，动画帧、镜像和卧床姿势由角色节点负责。
 
-const ACTOR_INK := preload("res://game/rendering/actor_outline.tres")
-
 @export var sprite_frames: SpriteFrames
 @export var animation: StringName = &"down"
 static var _sheets: Dictionary[String, SpriteFrames] = {}
 var _key := ""
 var _actor_id := -1
 var _pose: AtlasTexture
+var _outlined := false
 var casts_ground_shadow := true
 var field_material: ShaderMaterial
+var _last_base := Vector2.INF
+var _last_projection := Vector3.INF
+
+
+## 镜头或角色移动时才上传投影坐标。云影仍由共用材质的时钟驱动。
+func set_projection(base: Vector2, projected: Vector3) -> void:
+	if base != _last_base:
+		_last_base = base
+		set_instance_shader_parameter(&"base_pixel", base)
+	if projected != _last_projection:
+		_last_projection = projected
+		set_instance_shader_parameter(&"projected_pose", projected)
 
 
 func _ready() -> void:
@@ -73,30 +84,33 @@ func set_pose(direction: int, gait: int, mirror: Variant, mirror_repeated := tru
 	flip_h = flip
 
 
-static func outline_material() -> ShaderMaterial:
-	return ACTOR_INK if Engine.is_editor_hint() or GameplaySettings.actor_outline() else null
-
-
 # 行走帧直接选图集区域。卧床帧需保留被面处的透明留白和旋转中心。
 func _show_frame(pose: AtlasTexture) -> void:
 	# 停在原地切换描边时，图集帧不会改变。
-	var ink := field_material if field_material != null else outline_material()
-	if _pose == pose and material == ink:
+	var outlined := Engine.is_editor_hint() or GameplaySettings.actor_outline()
+	var ink := field_material if field_material != null else (ActorOutline.SNAP if outlined else null)
+	if _pose == pose and _outlined == outlined and material == ink:
 		return
-	material = ink
+	if material != ink:
+		material = ink
+		_last_base = Vector2.INF
+		_last_projection = Vector3.INF
 	_pose = pose
-	region_enabled = pose.margin == Rect2()
-	if region_enabled:
+	_outlined = outlined
+	offset = -pose.get_size() * 0.5
+	var bordered := ActorOutline.frame(pose.atlas, Rect2i(pose.region)) if outlined else null
+	region_enabled = bordered == null and pose.margin == Rect2()
+	if bordered != null:
+		texture = bordered
+		offset -= Vector2.ONE
+		# 只露出上半身时，翻转后留白在头部上方。
+		if flip_v:
+			offset.y += pose.margin.size.y
+	elif region_enabled:
 		texture = pose.atlas
 		region_rect = pose.region
 	else:
 		texture = pose
-	if ink != null:
-		# 卧床帧只画上半身。翻转后透明留白移到上方，描边中心也要跟着移动。
-		var center := offset + pose.region.size * 0.5
-		if flip_v:
-			center.y += pose.margin.size.y
-		set_instance_shader_parameter(&"quad_center", center)
 
 
 func current_texture() -> Texture2D:

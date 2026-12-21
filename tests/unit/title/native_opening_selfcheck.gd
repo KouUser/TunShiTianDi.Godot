@@ -3,12 +3,10 @@
 #    核对精灵池（纹理/朝向/位置）——期望由本文件独立镜像 RomArt.draw_character
 #    映射重算，不共享场景实现。
 # B. windowed 接线面：真实 GameApplication 进 OPENING，实时帧角色不产命令、
-#    opening_scene 激活且池内容与 rasterize oracle 命令流一致（截图通道完好）。
 # headless 无真渲染 → B 段自动跳过。
 # 运行：Godot --headless --path . -s res://tests/unit/title/native_opening_selfcheck.gd
 extends SceneTree
 
-const GameApplicationScript := preload("res://game/main/game_application.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
 const OpeningMod := preload("res://game/title/game_opening.gd")
 
@@ -150,7 +148,6 @@ func _pixel_phase() -> void:
 				oracle_texts += 1
 		_ok(oracle_actor == (3 if native_expected else 0),
 				"%s：截图通道角色命令数 =%d" % [tag, oracle_actor])
-		# 接线核对：oracle Actor 命令纹理/位置 与节点池一致（s=视图缩放）。
 		if native_expected:
 			var s := maxf(app.ui_scene.ratio, 0.0001)
 			var nodes: Array = []
@@ -160,7 +157,6 @@ func _pixel_phase() -> void:
 			var match_ok := nodes.size() == 3
 			var detail := "nodes=%d" % nodes.size()
 			if match_ok:
-				# 池序 = 绘制序（slot 2,1,0）＝ oracle 命令序。
 				var want: Array = []
 				for c in reference.commands:
 					if c.layer == "Actor":

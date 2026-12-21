@@ -16,6 +16,14 @@ const TEMPLATES := {
 	0xf6: 142, 0xf7: 141, 0xdb: 121, 0xdc: 133,
 	0xb1: 136, 0xbf: 47, 0xac: 208, 0xdf: 134, 0xe2: 123,
 }
+# 二代原始数值对应较早章节。按来源编号设挑战属性下限，换位不改变分工。
+const VETERANS := {
+	0x13: Vector2i(210, 238), 0x69: Vector2i(245, 140), 0x1c: Vector2i(210, 225),
+	0x14: Vector2i(235, 140), 0x18: Vector2i(210, 155),
+	0x4e: Vector2i(200, 235), 0x5a: Vector2i(245, 155), 0x4c: Vector2i(170, 215),
+	0x59: Vector2i(210, 230), 0x4d: Vector2i(160, 205),
+	0xc3: Vector2i(235, 220),
+}
 const NAMES := {
 	0x1c: "乐就", 0x18: "张勋", 0x8c: "荀彧", 0xdb: "典满", 0xdc: "董衡",
 	0xbf: "张郃", 0xdf: "夏侯威", 0xe2: "夏侯霸",
@@ -47,6 +55,7 @@ static func _set_starting_soldiers(unit: BattleTypes.BattleUnit, database: RomDa
 		var percent: int = COMMANDER_PERCENT.get(unit.id, 100)
 		@warning_ignore("integer_division")
 		unit.max_soldiers = base * percent / 100
+	unit.max_soldiers += BattleLoadout.reinforcements(LEVEL, unit.max_soldiers) / 10
 	unit.soldiers = unit.max_soldiers
 
 
@@ -61,10 +70,32 @@ static func army(app, index: int) -> Array:
 			enemies.append(EncounterRules.create_troop(app.database, 4, 8, seed_box, LEVEL))
 			continue
 		var unit = BattleLoadout.from_character(app.database, TEMPLATES[source], 1, true, LEVEL)
+		# 旧模板只提供武器类别，挑战按各军的实际武器和防具出战。
+		var original: int = unit.weapon
+		var attack: int = unit.attack
+		BattleLoadout.equip_enemy(app.database, unit, 17, [18, 18, 16, 10, 12][index])
+		if source == 0xaf:
+			unit.accessory = OfficerLoot.QINGNANG_BOOK
+		elif source == 0x8c:
+			unit.accessory = OfficerLoot.WHITE_FEATHER_FAN
+		var family := WeaponRules.for_officer(unit.id)
+		unit.weapon = {
+			WeaponRules.SWORD: 0x138, WeaponRules.BLADE: 0x144, WeaponRules.SPEAR: 0x143,
+			WeaponRules.AXE: 0x13E, WeaponRules.BOW: 0x147,
+		}.get(family, original)
+		BattleLoadout.apply_equipment(app.database, unit)
+		if attack >= unit.attack:
+			unit.weapon = original
+			BattleLoadout.apply_equipment(app.database, unit)
 		unit.name = NAMES.get(source, unit.name)
 		unit.strength = int(record.strength)
 		unit.intelligence = BattleLoadout.intellect(int(record.intelligence), unit.accessory)
 		unit.agility = int(record.agility)
+		if VETERANS.has(source):
+			var stats: Vector2i = VETERANS[source]
+			unit.strength = maxi(unit.strength, stats.x)
+			unit.intelligence = maxi(unit.intelligence, stats.y)
+			unit.agility = maxi(unit.agility, 180)
 		unit.tactic_ids = SanguowaiTactics.enemy_tactics(unit.id, LEVEL, unit.intelligence, unit.strength)
 		unit.can_reappear_in_field = false
 		enemies.append(unit)

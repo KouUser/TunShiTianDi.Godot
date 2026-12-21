@@ -1,3 +1,37 @@
+#
+# - 全部成员转 static func，首参 engine = BattleEngine 实例；engine 形参不写
+#   CanCommandOfficer/EnemyPoints/FirstLiving/Formation/FormationTurns/
+#   FormationGateKnown/FormationGateCandidates/FormationError/TacticFormationError/
+#   battle_engine.gd 转发 `BattleEnemyAi.PlanEnemyRound(self)` 零改动。
+#
+#    的逐字段原位改写（ConsiderEnemyOption），调用侧看到的更新与 ref 等价；
+#    的赋值拷贝站点）。
+# 2. HashSet<(int tacticId, int target)>（ValueTuple 值相等）→ Dictionary，
+#    一样仅取成员、顺序无关）；Contains → has()。
+# 3. HashSet<int> ReservedSideTactics/ReservedControls → Array + has 前置
+#    顺序无关）。
+#    三处调用逐一核对：ChooseEnemyAction/ScoreOpponentTactic 弃 expected（[0]），
+#    ReserveEnemyAction 取 projected（[1]）。expected 赋值点逐字（含 Bagua 分支
+#    expected = amount * landed 在 return 前、早退分支保持 0）。
+#    uint 算术（int64 求和 ≡ int32+uint 回绕后的 mod 2^32；key*0x7FEB352D、
+#    移位、%5 全在 32 位非负域，无 int32 符号歧义）。engine.randomState 恒
+#    32 位非负（battle_engine 头注 1）。两处均只读不 Next()，不消耗 RNG
+#    （源注释"without advancing combat RNG"）。
+# 6. int 乘法域：`raw * attacks * AttackMultiplier / 256.0`（EstimateEnemyAttack）
+#    int→float 自动转换（ScoreFormation vulnerability/Mathf.Minf(1.1, weapon) 等
+#    逐点核对，无整除混入：`/256.0 /16.0 /25.0 /19.0 /22.0 /18.0 /8.0 /512.0
+#    /40.0 /3.0` 全为浮点除）。
+# 8. enum：BattleActionKind/FormationId 走 BattleTypes./FormationRules. 限定
+#    `for candidate = Scatter; candidate <= Bagua; candidate++` → range(0, 9+1)。
+# 9. switch → match（多值分支 `0x23, 0x26, 0x27, 0x29, 0x2A`；default → `_`）；
+#    `??` → null 三目；`Array.Empty<int>()` → []；`t?.Length ?? 0` → 三目 size()；
+#    （target/score/…）全部更名（attackScore/sideScore/targetScore/groupScore/
+#    score2 等），语义不变。
+# 10. 三元/布尔：`&& || !` → and/or not；`? :` → 三目（数值分支保持 float 常量
+#    5.0/0.5 等，Score 成员 float）。
+# 11. List.Sort 比较器（plan.Formation 冻结 + 平手按索引升序，全序）→
+#    一致）；实际每个下标必被写（未入 order → Defend），无 null 残留。
+
 extends RefCounted
 class_name BattleEnemyAi
 
@@ -285,10 +319,10 @@ static func estimate_enemy_attack(engine, actor_index: int, target_index: int, p
 	var protected_guard: bool = engine.effects[0].guard and not engine.effects[0].feigned_retreat \
 		and not engine.effects[0].taunted_officers.has(target_index)
 	var odds := BattleRules.critical_odds(actor, plan.formation)
+	var opposing: int = engine.formation(0)
 	var raw: int = BattleRules.physical_damage(actor, target, 7, odds.x == odds.y, 256, protected_guard,
 		engine.effects[1].double_strike.has(actor_index), false, false, 256, 256, 256, 256,
-		true, engine.battle_terrain, engine.formation_level, engine.siege_power)
-	var opposing: int = engine.formation(0)
+		engine.battle_terrain)
 	var attacks: int = 2 if (actor.strikes_twice or plan.formation == FormationRules.FormationId.WHITE_HORSE and opposing == FormationRules.FormationId.SQUARE) else 1
 	var amount: float = raw * attacks * FormationRules.attack_multiplier(plan.formation, opposing, actor_index, engine.formation_flat_terrain) / 256.0 \
 		* FormationRules.defense_multiplier(opposing, plan.formation, target_index, engine.formation_flat_terrain) / 256
@@ -434,13 +468,13 @@ static func score_side_tactic(engine, actor_index: int, tactic, plan: EnemyRound
 			return physical * urgency * chance if own.physical_immunity == 0 else 0.0
 		SanguowaiTactics.DISPEL:
 			# 解己方异常必成，只有驱散对方增益的收益受命中率影响。
-			var cleanse: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + own.tactic_immunity * 82
+			var cleanse: int = own.bound_officers.size() * 56 + own.defectors.size() * 68 + mini(1, own.tactic_immunity) * 82
 			cleanse += 26 if own.reduced_tactic_damage or own.feigned_retreat else 0
 			cleanse += 12 * own.taunted_officers.size()
 			for unit in engine.enemies:
 				if unit.is_alive and (unit.suspicion_turns > 0 or unit.confusion_turns > 0):
 					cleanse += 42
-			var dispel: int = player.physical_immunity * 65 + player.tactic_reflections.size() * 12
+			var dispel: int = mini(1, player.physical_immunity) * 65 + player.tactic_reflections.size() * 12
 			dispel += 32 if player.smoke_shield or player.guard else 0
 			dispel += player.double_strike.size() * 18
 			return cleanse + dispel * chance
@@ -598,6 +632,9 @@ static func score_damage_tactic(engine, actor_index: int, selected: int, tactic,
 		else:
 			# 厚血目标上固定伤害的占比降低。兼顾绝对削兵、击溃和同伴集火。
 			var weight := 1.0 if source_id == 0x2F else clampf(recipient.max_soldiers / (11500.0 * recipient.troop_scale), 1.0, 2.9)
+			if engine.formation(0) == FormationRules.FormationId.BAGUA and not engine.formation_gate_known(1):
+				# 生门未知，优先用伤害计避开反击。
+				weight *= 1.6
 			if amount >= remaining:
 				weight = 1.0
 			score += value * weight * target_priority(engine, target_index, plan)

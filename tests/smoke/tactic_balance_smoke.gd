@@ -65,11 +65,13 @@ func _initialize():
 	db = RomDatabase.load_data()
 	check_party_strategy()
 	check_field_revival()
+	check_battle_descriptions()
 	check_costs_and_power()
 	check_stone_and_assassination()
 	check_smoke_and_dispel()
 	check_damage_formations()
 	check_reflected_volley()
+	check_siege_tactics()
 	check_bind_protection()
 	check_dunjia_defection()
 	check_planning()
@@ -140,6 +142,20 @@ func check_field_revival():
 	check(GameFieldTactics.check_field_tactic(app, T.REVIVAL, 169)[0] != null, "野外策略点不足时拦截招魂")
 
 
+func check_battle_descriptions() -> void:
+	var caster = equipped(213, L.TAIPING_ART)
+	var count := 0
+	for tactic in db.battle_tactics:
+		if not T.unlocked(tactic, 99) or tactic.id in [T.DETOX, 0x1D]:
+			continue
+		var line := BattleTacticText.description(tactic, caster, false, false, 0)
+		check(not line.is_empty() and not "\n" in line and "命中率" not in line, "战斗说明 " + tactic.name)
+		count += 1
+	for id in FormationRules.MENU_ORDER:
+		check(not BattleTacticText.FORMATIONS.get(id, "").is_empty(), "战中阵型说明 " + FormationRules.name(id))
+	print("战斗计策说明 ", count, " 阵型 ", FormationRules.MENU_ORDER.size())
+
+
 func check_costs_and_power():
 	var z = equipped(213, L.TAIPING_ART)
 	var pang = equipped(157, L.MENGDE_BOOK)
@@ -207,7 +223,12 @@ func check_stone_and_assassination() -> void:
 	b.battle_terrain = BattleBackdrop.BackdropTerrain.CITY
 	var stone = db.tactic(0x4E)
 	check(stone.power == 1120 and stone.sp_cost == 8 and b.allied_tactic_ids.has(0x4E), "35 级投石计威力与耗点")
-	check(b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power) == 1456, "投石计攻城加成")
+	var siege = b.is_fixed_battle
+	b.is_fixed_battle = false
+	var field_damage := b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power)
+	b.is_fixed_battle = true
+	check(field_damage >= stone.power and b.adjusted_tactic_damage(stone, pang, b.enemies[0], 1, stone.power) == field_damage, "投石计无攻城倍率")
+	b.is_fixed_battle = siege
 	b.allied_tactic_ids = T.player_tactics(pang.id, 47)
 	check(db.tactic(0x1A).sp_cost == 12 and b.allied_tactic_ids.has(0x1A), "47 级暗杀计耗 12 点")
 	var immune = cast(b, 0, 0x1A, 1)
@@ -243,30 +264,46 @@ func check_smoke_and_dispel() -> void:
 		var other = b.effects[side ^ 1]
 		var partner = b.units(side)[1]
 		own.guard = true
+		own.feigned_retreat = true
 		own.tactic_immunity = 1
 		own.bound_officers = [1]
 		own.reduced_tactic_damage = true
 		partner.confusion_turns = 1
+		other.guard = true
 		other.smoke_shield = true
 		other.double_strike = [0]
 		other.feigned_retreat = true
 		b.random_state = 15
 		var spent := b.allied_sp
 		var partial = cast(b, side, T.DISPEL, -1)
+		var report: String = partial.events[0].text
+		var self_army := "我军" if side == 0 else "敌军"
+		var other_army := "敌军" if side == 0 else "我军"
+		check("部分成功" in report and self_army + "解除了封策、减策、伪退、缚杀、离间" in report
+				and "未能驱散" + other_army + "的击柔、烟盾、倍击" in report, "解策同时报解控与驱散失败")
 		check(not partial.events[0].failed and own.tactic_immunity == 0 and own.bound_officers.is_empty()
-				and not own.reduced_tactic_damage and partner.confusion_turns == 0, "敌我解策必解本方异常")
-		check(own.guard and other.smoke_shield and other.double_strike == [0] and other.feigned_retreat,
+				and not own.reduced_tactic_damage and not own.feigned_retreat and partner.confusion_turns == 0,
+				"敌我解策必解本方异常")
+		check(own.guard and other.guard and other.smoke_shield and other.double_strike == [0] and other.feigned_retreat,
 				"驱散失败不移除双方增益和对方异常")
 		check(b.allied_sp == spent - (8 if side == 0 else 0), "解策只扣一次费用")
 		b.random_state = 15
-		check(cast(b, side, T.DISPEL, -1).events[0].failed and other.smoke_shield, "只有敌方增益且驱散失败时报告未命中")
+		var resisted = cast(b, side, T.DISPEL, -1).events[0]
+		check(resisted.failed and "失败" in resisted.text and "未能驱散" in resisted.text
+				and other.smoke_shield, "只有敌方增益且驱散失败时报告未命中")
 		b.random_state = 1
-		cast(b, side, T.DISPEL, -1)
+		var dispelled = cast(b, side, T.DISPEL, -1).events[0]
+		check("成功" in dispelled.text and "驱散了" + other_army + "的击柔、烟盾、倍击" in dispelled.text
+				and "解除了" not in dispelled.text, "驱散成功只报实际增益")
 		check(not other.has_buffs() and own.guard and other.feigned_retreat, "成功驱散只清对方增益")
 		own.tactic_immunity = 1
 		b.random_state = 15
-		cast(b, side, T.DISPEL, -1)
+		var freed = cast(b, side, T.DISPEL, -1).events[0]
+		check("解除了封策" in freed.text and "驱散" not in freed.text, "只解本方异常")
 		check(own.tactic_immunity == 0 and b.random_state == 15, "仅解己方封策无需命中判定")
+		var empty = cast(b, side, T.DISPEL, -1).events[0]
+		check(empty.failed and "无可解除" in empty.text and b.random_state == 15, "双方无状态不误报成功")
+		check(partial.events[0].text == report, "后续出手不改变解策战报")
 
 
 func check_damage_formations() -> void:
@@ -330,7 +367,12 @@ func check_reflected_volley() -> void:
 		unit.soldiers = 30000
 	b.effects[1].tactic_reflections.append(1)
 	b.random_state = 20
-	cast(b, 0, 1, C.ALL_TARGETS)
+	var volley = cast(b, 0, 1, C.ALL_TARGETS)
+	var group := BattleTacticEffects.GroupCast.new(volley.events.duplicate(), db)
+	var summary := BattleTacticText.group_result(group, false)
+	check("我军损兵%d" % (30000 - caster.soldiers) in summary
+			and "敌军损兵%d" % (60000 - b.enemies[0].soldiers - b.enemies[2].soldiers) in summary,
+			"群攻反弹后分开显示双方实际损兵")
 	# 三个目标的伤害浮动分别为 7、6、3，先分摊，再按各自实际承伤方计算。
 	var first := T.elemental_damage(db.tactic(1), caster.intelligence, 7, 2, false)
 	var last := T.elemental_damage(db.tactic(1), caster.intelligence, 3, 2, false)
@@ -344,6 +386,50 @@ func check_reflected_volley() -> void:
 		cast(b, 0, 0x0B, 0)
 		check(caster.soldiers - 1000 == T.healing(db.tactic(0x0B), caster.strength, caster.intelligence),
 				"恢复计不受阵法伤害倍率影响")
+
+
+func check_siege_tactics() -> void:
+	const F = FormationRules.FormationId
+	var caster = equipped(213, L.TAIPING_ART)
+	var leader = guard(0x88)
+	var deputy = guard(0x7F)
+	var b := fight([caster], [leader, deputy])
+	for id in [0x69, 0x6A]:
+		var tactic = db.tactic(id)
+		var target := 0 if id == 0x69 else -1
+		b.formation_level = 18 if id == 0x69 else 19
+		b.allied_tactic_ids = T.player_tactics(caster.id, b.formation_level)
+		b.is_fixed_battle = false
+		var before := b.allied_sp
+		cast(b, 0, id, target)
+		check(b.allied_sp == before, tactic.name + "野战拒绝施放且不扣点")
+		b.is_fixed_battle = true
+		for formation in [F.SCATTER, F.FISH]:
+			b.formations[1].id = formation
+			var threshold := b.tactic_threshold(0, caster.intelligence, leader.intelligence, id)
+			check(is_equal_approx(b.tactic_probability(0, caster, leader, tactic), threshold / 16.0),
+					tactic.name + "命中估值只按智力和阵法计算")
+			for seed_value in range(16, 32):
+				b.effects[1].taunted_officers.clear()
+				b.effects[1].feigned_retreat = false
+				b.random_state = seed_value
+				var expected := b.next(16) < threshold
+				var expected_state := b.random_state
+				b.random_state = seed_value
+				b.allied_sp = 208
+				cast(b, 0, id, target)
+				check(b.random_state == expected_state and b.allied_sp == 208 - tactic.sp_cost,
+						tactic.name + "仅判定一次并扣一次点")
+				check(b.effects[1].taunted_officers.has(0) == (expected and id == 0x69)
+						and b.effects[1].feigned_retreat == (expected and id == 0x6A),
+						tactic.name + "命中后引出对应守军")
+	var saved_sp := b.allied_sp
+	cast(b, 0, 0x69, 0)
+	check(b.allied_sp == saved_sp, "学会伪退后无法再下令嘲骂")
+	for id in [0x66, 0x67]:
+		var threshold := b.tactic_threshold(0, caster.intelligence, deputy.intelligence, id)
+		check(is_equal_approx(b.tactic_probability(0, caster, deputy, db.tactic(id)), threshold / 32.0),
+				"叛离和缚杀保留额外判定 %02X" % id)
 
 
 func check_bind_protection():
@@ -505,8 +591,10 @@ func check_planning():
 		check(BattleEnemyAi.score_opponent_tactic(b, 0, 0, db.tactic(id), plan) == 0, "不对天书浪费控制计")
 	check(BattleEnemyAi.score_opponent_tactic(b, 0, 3, db.tactic(0x1A), plan) == 0, "暗杀避开待复归的青囊书")
 	var amount := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
-	var plain := T.elemental_damage(db.tactic(5), b.enemies[0].intelligence, 7, 1, false)
-	check(amount == roundi(roundi(plain * 0.90) * jade.troop_scale), "AI 按玉圭实际减伤预估")
+	jade.accessory = 0
+	var plain := BattleEnemyAi.expected_tactic_damage(b, b.enemies[0], jade, db.tactic(5), 1, jade.soldiers)
+	jade.accessory = L.JADE_GUI
+	check(amount == roundi(plain * 0.90), "AI 按玉圭实际减伤预估")
 	var regen = b.enemies[2]
 	regen.soldiers -= 1
 	check(BattleEnemyAi.healing_value(b, plan, regen, regen.soldiers, 5000) == 0, "太平清领道足以回满时不补兵")
@@ -534,6 +622,7 @@ func check_planning():
 	for cmd in actions:
 		if cmd.kind == K.TACTIC and cmd.data_id in [0x16, 0x17]:
 			check(cmd.target_index not in [0, 1], "控制避开天书和反弹")
+	# 原先的治疗目标已经被同伴补满，保留治疗分工，避免超出本轮控制次数。
 	b.enemies[0].tactic_ids = [14, 0x17, 5]
 	b.enemies[2].soldiers = b.enemies[2].max_soldiers
 	var replacement = BattleEnemyAi.recheck_target(b, 0, C.tactic(14, 2))

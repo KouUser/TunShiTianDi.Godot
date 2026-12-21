@@ -1,3 +1,18 @@
+#
+# 结构决策：
+#   ICampaignQuestItemContext → GDScript 无接口，GameState 鸭子类型满足
+#   语义）→ GDScript 同为引用语义，无需 clone()。
+#     TrySpokenCityFlag(id)            → [ok, cityFlag]
+#     TryCitySpokenFlag(id)            → [ok, spokenFlag]
+#     DeploymentTables()               → [order, statuses]（校验失败 → null）
+#     StoreMember(id)                  → [ok, refusalDialogue]
+#     DismissReserve(index)            → [ok, refusalDialogue]
+#     TryPaySurrenderHorse()           → [ok, sourceOffset]
+#   Recruit(id, maximumSoldiersOrDatabase)：第二实参为 RomDatabase 时先取
+#   NostalgicOfficer.ArmyCap，为 int 时直接使用；两重载体逐行分立为
+#   _RecruitWithCap / _RecruitCore。
+# - NewGame(true/false) 工厂字段初值逐行照抄（全游戏初始状态）。
+#   保持 ROM 初值 314/100/100（与原生新档一致）。
 extends RefCounted
 class_name GameState
 
@@ -416,9 +431,7 @@ func validate() -> bool:
 	if rift_stage < 0 or rift_stage > 4 or rift_clears < 0:
 		return false
 	if rift_stage > 0:
-		if not campaign_cleared or place != (TimeRiftMap.CAVE if rift_stage == 1 else TimeRiftMap.WORLD):
-			return false
-		if not TimeRiftMap.BOUNDS[rift_stage].has_point(TimeRiftMap.cell(x, y)) or (rift_stage == 4 and rift_gate_open):
+		if not TimeRiftMap.valid_position(self):
 			return false
 	elif TimeRiftMap.contains(place) or rift_gate_open:
 		return false
@@ -452,10 +465,30 @@ func validate() -> bool:
 		if not ids.has(id):
 			push_error("Formation references an absent member.")
 			return false
-	validate_roster_storage()
-	validate_search_storage()
+	if not validate_roster_storage() or not validate_search_storage():
+		return false
 	normalize_map_formation()
 	return true
+
+
+## 旧版第四关从东关口出发。只迁移被巨石隔开的队伍，保留城门侧的有效站位。
+func restore_rift_position() -> void:
+	if rift_stage != 4 or place != TimeRiftMap.WORLD:
+		return
+	var point := TimeRiftMap.cell(x, y)
+	if not TimeRiftMap.OLD_LUOYANG_BOUNDS.has_point(point):
+		return
+	if TimeRiftMap.behind_luoyang_rocks(point):
+		var start := TimeRiftMap.encoded(TimeRiftMap.START[4])
+		x = start.x
+		y = start.y
+		direction = TimeRiftMap.FACING[4]
+		world_trail.clear()
+		return
+	for follower in world_trail:
+		if TimeRiftMap.behind_luoyang_rocks(TimeRiftMap.cell(follower.x, follower.y)):
+			world_trail.clear()
+			break
 
 
 func read_record_info(d: Dictionary) -> void:
@@ -611,6 +644,7 @@ static func from_dict(d: Dictionary) -> GameState:
 		v.shared_item_slots = _as_ints(d["sharedItemSlots"])
 	v.legacy_search_migrated = bool(d.get("legacySearchMigrated", false))
 	v.read_equipment_bag(d)
+	v.restore_rift_position()
 	return v
 
 
@@ -911,7 +945,7 @@ func _recruit_core(id: int, maximum_soldiers: int) -> Array:
 
 ## 首次入队及旧档补发共用。换下的武器进备用装备，不占道具格。
 func equip_signature_weapon(member: PartyMember, keep_equipped: bool = false) -> void:
-	var weapon := OfficerLoot.signature_weapon(member.id)
+	var weapon := OfficerLoot.recruit_weapon(member.id)
 	if weapon == 0 or issued_weapons.has(weapon) or not member.can_equip(weapon):
 		return
 	issued_weapons.append(weapon)
@@ -966,7 +1000,7 @@ func detach_physical_slot(slot: int, unequip: bool) -> bool:
 	storage.join_equipment_bag(equipment_bag)
 	storage.copy_from(member)
 	# 剧情离队时收起随身名器，归队装回。编成所已提前卸下全套，保留在共享背包。
-	if storage.weapon != 0 and storage.weapon == OfficerLoot.signature_weapon(member.id):
+	if storage.weapon != 0 and storage.weapon == OfficerLoot.recruit_weapon(member.id):
 		issued_weapons.erase(storage.weapon)
 		storage.weapon = 0
 	storage.march_soldiers = member.soldiers
@@ -1041,34 +1075,35 @@ func dismiss_reserve(index: int) -> Array:
 	return [true, refusal_dialogue]
 
 
-func validate_roster_storage() -> void:
+func validate_roster_storage() -> bool:
 	if party.size() > 7 or reserve == null or reserve.size() > RosterRulesScript.RESERVE_CAPACITY or vacant_slots == null:
 		push_error("Invalid roster capacity.")
-		return
+		return false
 	var slots := {}
 	var all_ids := {}
 	for member in party:
 		if member.physical_slot < 0 or member.physical_slot >= 7 or slots.has(member.physical_slot) or all_ids.has(member.id):
 			push_error("Invalid physical party slot.")
-			return
+			return false
 		slots[member.physical_slot] = true
 		all_ids[member.id] = true
 	for slot in vacant_slots:
 		if slot.physical_slot < 0 or slot.physical_slot >= 7 or slots.has(slot.physical_slot) or not slot.valid_inventory():
 			push_error("Invalid vacant-slot inventory.")
-			return
+			return false
 		slots[slot.physical_slot] = true
 	if slots.size() != 7:
 		push_error("A physical slot is missing.")
-		return
+		return false
 	for id in reserve:
 		if id <= 0 or id >= 0xD9 or all_ids.has(id):
 			push_error("Invalid reserve identity.")
-			return
+			return false
 		all_ids[id] = true
 	if formation.size() != party.size() or _distinct_count(formation) != formation.size():
 		push_error("Formation must contain each deployed member exactly once.")
-		return
+		return false
+	return true
 
 
 static func _distinct_count(values: Array) -> int:
@@ -1080,28 +1115,27 @@ static func _distinct_count(values: Array) -> int:
 
 # Original inventory6100..6137 is seven eight-byte officer slots.
 # Codes10..16 search the remaining fixed byte slots6138..61FF.
-func validate_search_storage() -> void:
+func validate_search_storage() -> bool:
 	if shared_item_slots == null:
 		shared_item_slots = []
 		shared_item_slots.resize(0xC8)
 		shared_item_slots.fill(0)
 	if shared_item_slots.size() != 0xC8:
 		push_error("Expected200 shared inventory bytes6138..61FF.")
-		return
+		return false
 	for item in shared_item_slots:
 		if item != 0 and (item < 0x10 or item >= 0x17):
 			push_error("Invalid item in shared inventory storage.")
-			return
+			return false
+	return true
 
 
 func shared_has_item(id: int) -> bool:
-	validate_search_storage()
-	return shared_item_slots.find(id) >= 0 and id != 0
+	return validate_search_storage() and id != 0 and shared_item_slots.has(id)
 
 
 func shared_remove_item(id: int) -> bool:
-	validate_search_storage()
-	if id == 0:
+	if id == 0 or not validate_search_storage():
 		return false
 	var slot: int = shared_item_slots.find(id)
 	if slot < 0:
@@ -1111,9 +1145,8 @@ func shared_remove_item(id: int) -> bool:
 
 
 func try_give_shared_item(id: int) -> bool:
-	if id < 0x10 or id >= 0x17:
+	if id < 0x10 or id >= 0x17 or not validate_search_storage():
 		return false
-	validate_search_storage()
 	var slot: int = shared_item_slots.find(0)
 	if slot >= 0:
 		shared_item_slots[slot] = id
@@ -1136,9 +1169,8 @@ func try_give_search_character_item(id: int) -> bool:
 
 ## database: RomDatabase，可为 null（鸭子类型）。
 func migrate_legacy_search_progress(database) -> void:
-	if legacy_search_migrated:
+	if legacy_search_migrated or not validate_search_storage():
 		return
-	validate_search_storage()
 	if opened_treasures != null and database != null:
 		for key in opened_treasures:
 			var kind: int = int(key / 256)

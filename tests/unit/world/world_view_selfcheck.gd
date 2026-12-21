@@ -1,4 +1,16 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/world/world_view_selfcheck.gd
+# （依赖 lead 已刷 class_name 缓存与 --import 导入缓存；本批禁跑 --import。）
+#
+# 断言面：
+#  1. RomDatabase + GameState.NewGame → 出生点 returns[0] = (311,121,place0)；
+#  2. EnterScene(place0)：演员数 == game_data place0 NPC 数（直算，=0）；
+#     PartyVisibilityMask==7；领袖视觉初始坐标 == (311*16, TileYToPixelY(121))；
+#  3. WorldView.Draw 一帧 → 命令数>0；抽样 ≥3 条命令坐标界内；地图 sprite 命令
+#     纹理非 null；演员（Actor 层）命令数 == CollectActors 数 == 3（party）；
+#  4. 4 tick 推进：GameMarch.PixelsPerFrame==1，步进 progress 4/16 领袖屏幕 x
+#     +4；相机 visualX 走 4px 领袖屏幕 x -4。
+#
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -8,15 +20,6 @@ const PartyTrailScript := preload("res://game/state/party_trail.gd")
 const CampaignRuntimeScript := preload("res://game/story/campaign_runtime.gd")
 const WorldViewScript := preload("res://game/world/world_view.gd")
 const GameMarchScript := preload("res://game/world/game_march.gd")
-
-var _fails := 0
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _initialize() -> void:

@@ -138,7 +138,7 @@ const SIGNATURE_WEAPONS := {
 	0xCB: ["雪中刀", "blade", 192], # 丁奉
 	0xCA: ["破军刀", "blade", 192], # 徐盛
 
-	0xBC: ["方天画戟", "spear", 55], # 吕布
+	0xBC: ["方天画戟", "spear", 240], # 吕布
 	0x14: ["凤嘴刀", "blade", 50], # 华雄
 	0x26: ["思召剑", "sword", 120], # 袁绍
 	0x2D: ["盘龙枪", "spear", 115], # 文丑
@@ -269,6 +269,12 @@ static func boss_weapon(battle_id: int, officer_id: int) -> int:
 static func signature_weapon(officer_id: int) -> int:
 	var id: int = SIGNATURE_ALIASES.get(officer_id, officer_id)
 	return 0x200 + id if SIGNATURE_WEAPONS.has(id) else 0
+
+
+## 方天画戟只供敌方吕布使用。兵器类型和敌军装备仍按各剧情身份的专武判定。
+static func recruit_weapon(officer_id: int) -> int:
+	var weapon := signature_weapon(officer_id)
+	return 0 if weapon == signature_weapon(0xBC) else weapon
 
 
 static func build() -> void:

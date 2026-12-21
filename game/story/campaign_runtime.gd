@@ -1,3 +1,21 @@
+#
+#     TrySceneNpcVisibility(npc, context)          → [handled, visible]
+#     TryKeyNpcVisibility(npc, context)（转派 keyEvents）→ [handled, visible]
+#     GetNpcDeploymentDialogue(npc, context)       → [textId, oneTimeLine]
+#     TryCourtProjection(npc, context)             → [handled, projection|null]
+#        全部调用方仅在 handled=true 时读取 projection，语义不变。）
+#     TryCourtDialogueNameIndex(id, context)       → [ok, index]
+#   鸭子类型探测：`"属性名" in context` / `context.has_method("方法名")`。
+#   （沿用工程先例；GDScript 无异常中止）。
+#   Insert(0,x) → insert(0,x)；InsertRange(0,xs)（WithPendingCourt）→ 前插重建。
+# - switch → if/elif 链（match 的裸标识符模式会形成变量绑定而非引用常量，
+#   本文件 case 大量使用 YesRecruit 等 const，故不用 match）。
+# - 位运算（y2 & 0x80、(text & 0x300)|…、flags &= ~0x08）逐行照抄；int 除法/
+#   负数 % 无新增点位。
+## Native story commands translated from documented ROM callbacks. No NES CPU,
+## frame buffer, mapper or emulator participates in this runtime.
+## Unsupported callbacks are explicit so a displayed line is never treated as
+## proof that its quest logic was ported.
 extends RefCounted
 class_name CampaignRuntime
 
@@ -331,6 +349,7 @@ func resolve_callback(cpu_address: int, context) -> Array:
 			return empty()
 		var succession: Array = [
 			act(CampaignActionKind.SHOW_DIALOGUE, 0x09D),
+			act(CampaignActionKind.BEGIN_SCENE_CHANGE),
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(0), 1),
 			act(CampaignActionKind.SET_FLAG, SiegeRulesScript.ownership_flag(6), 0),
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.TAO_QIAN_SUCCESSION, 1),
@@ -352,7 +371,10 @@ func resolve_callback(cpu_address: int, context) -> Array:
 		# A2FB deploys the court before A300 sets bit 1. The messenger remains in this loaded scene.
 		succession.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(1), 1))
 		succession.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.XUZHOU_ENVOY_PRESENTED, 1))
-		succession.append(act(CampaignActionKind.SHOW_DIALOGUE, 0x0CC))
+		succession.append(act(CampaignActionKind.END_SCENE_CHANGE))
+		var address_to_brothers := CampaignAction.new(CampaignActionKind.SHOW_DIALOGUE, 0x0CC)
+		address_to_brothers.dialogue_speaker_id = 0xA8
+		succession.append(address_to_brothers)
 		return succession
 	elif cpu_address == 0xA36A:
 		return [
@@ -929,7 +951,8 @@ func try_scene_npc_visibility(npc, context) -> Array:
 				return [true, not context.flag(0x677104) and not context.flag(0x672104)]  # A4DD
 		0x23:
 			if slot == 0:
-				return [true, not bit(context, 0x15)]  # AECC
+				# 撞开牢门只改变刘璋的对白，平叛后再撤下牢内的演员。
+				return [true, not bit(context, 0x15) or not territory(context, 0x27)]
 		0x24:
 			if slot >= 1 and slot <= 3:
 				return [true, false]  # B0A2

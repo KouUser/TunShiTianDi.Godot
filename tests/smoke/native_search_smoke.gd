@@ -1,29 +1,25 @@
 # 用 14 组原机采样核对调查、道具归属和存档往返。默认将结果写入 user://SearchVerification。
 # godot --headless --path . -s res://tests/smoke/native_search_smoke.gd [-- --native-output <目录>]
-extends SceneTree
+extends "res://tests/smoke/native_fixture.gd"
 
 const GameStateScript := preload("res://game/state/game_state.gd")
 const CHEST := preload("res://game/world/chest_map_rules.gd")
 const SAVE := preload("res://game/state/save_store.gd")
 const SEARCH := preload("res://game/world/game_search.gd")
 
-const FIELD_TALK_PHASE_CLOSING: int = 4               # game_field_talk.gd enum（源序）
-const FIELD_TALK_PHASE_NONE: int = 0
 const WATCHDOG_SECONDS: float = 900.0
 
 const SCOPE: String = "Actual Windows Player Search via contextual J on actionable tiles and direct transaction entry for unchanged source no-result cases. Dialogue/yes-no/owner/item callbacks are compared with 14 unchanged source CPU flows. Fixtures inject currency RNG at D6C2. PNGs are software-reference frames."
 
 const FIXTURE_PATH: String = "res://tests/fixtures/search_flow_fixtures.json"
 
-var app: Node = null
-var output: String = ""
-var report: Dictionary = {"passed": false, "scope": SCOPE, "checks": []}
 var _finished: bool = false
 var _case_name: String = ""
 var _case_aborted: bool = false
 
 
 func _initialize() -> void:
+	report.scope = SCOPE
 	_start_watchdog()
 	var args: Array = OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -43,8 +39,8 @@ func _initialize() -> void:
 				+ str(source.get("sourceSha256", "")))
 	for raw_case in (source.get("cases", []) as Array):
 		await _run_case(raw_case)
-	report.passed = (report.checks as Array).size() > 0 and _all_checks_passed()
-	_write_text(_join(output, "search-smoke.json"), JSON.stringify(report, "\t"))
+	report.passed = _all_checks_passed()
+	_write_text(output.path_join("search-smoke.json"), JSON.stringify(report, "\t"))
 	print("Native Search fixtures finished: " + str(report.passed))
 	_finish()
 
@@ -55,7 +51,7 @@ func _start_watchdog() -> void:
 		check_result(false, _case_name + " exception",
 			"driver terminated mid-fixture (watchdog after %ds)" % int(WATCHDOG_SECONDS))
 		report.passed = false
-		_write_text(_join(output, "search-smoke.json"), JSON.stringify(report, "\t"))
+		_write_text(output.path_join("search-smoke.json"), JSON.stringify(report, "\t"))
 		_finish()
 
 
@@ -74,47 +70,11 @@ func _finish() -> void:
 	quit(0 if report.passed else 1)
 
 
-func _all_checks_passed() -> bool:
-	for check in (report.checks as Array):
-		if not check.passed:
-			return false
-	return true
-
-
-func check_result(passed: bool, check_name: String, detail: String = "") -> bool:
-	(report.checks as Array).append({"name": check_name, "detail": detail, "passed": passed})
-	if not passed:
-		printerr("Native Search failed: " + check_name + " " + detail)
-	return passed
-
-
 func _throw(message: String) -> void:
 	push_error(message)
 	if not _case_aborted:
 		check_result(false, _case_name + " exception", message)
 		_case_aborted = true
-
-
-
-func validation_is_world() -> bool:
-	return app.mode == ScreenMode.WORLD
-
-
-func validation_is_menu() -> bool:
-	return app.mode == ScreenMode.MENU or (app.mode == ScreenMode.BATTLE \
-		and app.battle_controller != null and app.battle_controller.is_command)
-
-
-func validation_is_dialogue() -> bool:
-	return app.mode == ScreenMode.DIALOGUE \
-		or (app.mode == ScreenMode.WAITING and app.field_talk_phase != FIELD_TALK_PHASE_NONE) \
-		or (app.mode == ScreenMode.TRANSITION and app.field_talk_phase == FIELD_TALK_PHASE_CLOSING) \
-		or (app.mode == ScreenMode.BATTLE and app.battle_controller != null \
-			and app.battle_controller.is_message)
-
-
-func validation_dialogue_current() -> String:
-	return "" if app.dialogue == null else String(app.dialogue.current)
 
 
 func validation_use_fixture_state(fixture) -> bool:
@@ -124,61 +84,11 @@ func validation_use_fixture_state(fixture) -> bool:
 	return true
 
 
-## NativeSmokeDriver 模块 static 态（按 app 实例分桶），经 game_luo_gate.gd
-func validation_confirm() -> void:
-	NativeSmokeDriver.validation_confirm(app)
-
-
 func validation_select(index: int) -> bool:
 	if not NativeSmokeDriver.validation_select(app, index):
 		_throw("No selectable native menu entry " + str(index))
 		return false
 	return true
-
-
-## 覆盖位，held/fresh 由 game_luo_gate.SampleFieldButtons 本体复算；驱动不再
-func validation_press_mapped_button(button: int) -> void:
-	await NativeSmokeDriver.validation_press_mapped_button(app, button)
-
-
-# ─── 产物/工具 ───
-
-func _join(base: String, leaf: String) -> String:
-	return base + "/" + leaf
-
-
-func _write_text(path: String, text: String) -> void:
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("写入失败: " + path)
-		return
-	file.store_string(text)
-	file.close()
-
-
-func capture_frame(path: String) -> void:
-	var before: int = FileAccess.get_modified_time(path)
-	await app.capture_frame_async(path)
-	if FileAccess.get_modified_time(path) != before:
-		return
-	_write_pixels(path)
-
-
-## 无图形设备的测试只生成参考图。窗口模式的截图由真实视口提供。
-func _write_pixels(path: String) -> void:
-	var frame := CanvasReference.of(app).render(app)
-	var buffer: Array = frame.copy_top_left_pixels()
-	var canvas_width: int = frame.canvas_width
-	if buffer.size() < canvas_width * PixelScreen.HEIGHT:
-		return
-	var image := Image.create(canvas_width, PixelScreen.HEIGHT, false, Image.FORMAT_RGBA8)
-	for y in PixelScreen.HEIGHT:
-		for x in canvas_width:
-			var c: Color = buffer[y * canvas_width + x]
-			image.set_pixel(x, y, c)
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	image.save_png(path)
 
 
 func _load_source() -> Dictionary:
@@ -324,8 +234,8 @@ func _run_case(test: Dictionary) -> void:
 	if no_result:
 		SEARCH.search(app)
 	else:
-		await validation_press_mapped_button(0x80)
-	check_result(validation_is_dialogue() and SEARCH.validation_search_dialogue_id(app) == 2,
+		await NativeSmokeDriver.validation_press_mapped_button(app, 0x80)
+	check_result(NativeSmokeDriver.validation_is_dialogue(app) and SEARCH.validation_search_dialogue_id(app) == 2,
 		case_name + (" starts original002 through the source transaction fixture" if no_result \
 			else " starts original002 by pressing J on the actual tile"))
 	var captures := {}
@@ -343,11 +253,11 @@ func _run_case(test: Dictionary) -> void:
 		if SEARCH.validation_search_delay_frames(app) > 0:
 			await process_frame
 			continue
-		if validation_is_dialogue():
+		if NativeSmokeDriver.validation_is_dialogue(app):
 			if not captures.has(dialogue):
 				captures[dialogue] = true
 				SEARCH.validation_search_finish_typing_only(app)
-				await capture_frame(_join(output, case_name + "-" + ("%03X" % dialogue) + ".png"))
+				await capture_frame(output.path_join(case_name + "-" + ("%03X" % dialogue) + ".png"))
 			if dialogue == 4 and not opening_map_checked:
 				var chest = CHEST.find_at(place, x, y)
 				check_result(chest != null and fixture.flag(CHEST.flag_key(place, chest.slot)),
@@ -360,21 +270,21 @@ func _run_case(test: Dictionary) -> void:
 				var gold: int = fixture.gold
 				var food: int = fixture.food
 				var seed: int = fixture.random_seed
-				await capture_frame(_join(output, case_name + "-repeat-render.png"))
-				await capture_frame(_join(output, case_name + "-repeat-render2.png"))
+				await capture_frame(output.path_join(case_name + "-repeat-render.png"))
+				await capture_frame(output.path_join(case_name + "-repeat-render2.png"))
 				check_result(gold == fixture.gold and food == fixture.food \
 						and seed == fixture.random_seed,
 					case_name + " rendering never re-awards currency or advances RNG")
 				var delta: int = expected_gold - before_gold + expected_food - before_food
-				check_result(validation_dialogue_current().contains(str(delta)),
+				check_result(NativeSmokeDriver.validation_dialogue_current(app).contains(str(delta)),
 					case_name + "006/007 prints committed currency amount",
-					"delta " + str(delta) + " text " + validation_dialogue_current())
+					"delta " + str(delta) + " text " + NativeSmokeDriver.validation_dialogue_current(app))
 				duplicate_checked = true
 			if dialogue == 8 or dialogue == 0x1E or dialogue == 0x1F or dialogue == 0x12:
 				SEARCH.validation_search_finish_typing_only(app)
 			else:
-				validation_confirm()
-		elif validation_is_menu():
+				NativeSmokeDriver.validation_confirm(app)
+		elif NativeSmokeDriver.validation_is_menu(app):
 			if dialogue == 8:
 				if not validation_select(1 if choice == "decline" else 0):
 					return
@@ -391,7 +301,7 @@ func _run_case(test: Dictionary) -> void:
 				elif not validation_select(1 if (choice == "protected" and item_visits > 1) else 0):
 					return
 		await process_frame
-	check_result(not SEARCH.validation_has_search_transaction(app) and validation_is_world(),
+	check_result(not SEARCH.validation_has_search_transaction(app) and NativeSmokeDriver.validation_is_world(app),
 		case_name + " returns to field", "frames " + str(frames))
 	check_result(equal(SEARCH.validation_search_dialogue_ids(app), expected_dialogues),
 		case_name + " dialogue sequence matches source CPU",
@@ -418,7 +328,7 @@ func _run_case(test: Dictionary) -> void:
 		str(read_inventory(fixture)))
 	check_result(fixture.flag(CampaignContracts.CampaignFlags.story_bit(0x0C)) \
 			== ((expected_story6551 & 8) != 0), case_name + " keyhole story bit matches source CPU")
-	var store = SAVE.new(_join(_join(output, "test-records"), case_name))
+	var store = SAVE.new(output.path_join("test-records").path_join(case_name))
 	store.save(fixture, 1)
 	var loaded: Array = store.try_load(1)
 	var saved_ok: bool = loaded[0]

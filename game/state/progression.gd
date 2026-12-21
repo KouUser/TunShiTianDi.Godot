@@ -1,4 +1,4 @@
-## 从累计经验计算历练和计策点成长。前 50 项沿用原版经验表，此后每升一级，所需的额外经验比上一级多 4000。
+## 累计经验、战斗奖励与计策点成长。主线和通关后的等级共用一条经验曲线。
 extends RefCounted
 class_name Progression
 
@@ -8,12 +8,34 @@ const MAXIMUM_EXPERIENCE: int = 0xFFFFFF
 const THRESHOLD_COUNT: int = 50
 const ADDITIONAL_EXPERIENCE_PER_LEVEL: int = 4000
 
-# File 0x3B693, 24-bit LE thresholds, indexed by current level-1.
+# 以一代累计经验表为基础，平滑 22～24 级和 45～47 级的单级开销。保留满级及通关后的门槛。
 const EXPERIENCE_THRESHOLDS: Array = [20, 50, 95, 162, 263, 404, 602, 897, 1267, 1811,
-	2518, 3438, 4634, 6189, 8210, 10636, 13547, 17040, 21232, 26263, 31797, 34884,
-	44579, 51944, 60045, 68956, 78759, 89542, 101403, 114451, 128803, 144591, 161957,
+	2518, 3438, 4634, 6189, 8210, 10636, 13547, 17040, 21232, 26263, 31500, 37350,
+	43900, 51300, 60045, 68956, 78759, 89542, 101403, 114451, 128803, 144591, 161957,
 	181060, 202073, 225188, 250614, 278583, 309349, 343191, 380417, 421365, 466408,
-	515956, 549978, 627686, 687775, 750868, 817116, 999999]
+	515956, 569800, 627686, 687775, 750868, 817116, 999999]
+
+# 按章记录一支常规敌军的总兵力和对应经验。强敌给更多经验，超大兵团的收益逐渐递减。
+const FIELD_REWARDS := [
+	Vector2i.ZERO, Vector2i(450, 9), Vector2i(600, 34), Vector2i(950, 119),
+	Vector2i(1200, 340), Vector2i(1500, 980), Vector2i(4200, 1550),
+	Vector2i(8500, 1650), Vector2i(14000, 1750),
+]
+const SIEGE_REWARDS := [
+	Vector2i.ZERO, Vector2i(800, 34), Vector2i(1150, 166), Vector2i(1700, 874),
+	Vector2i(3900, 2600), Vector2i(4200, 6000), Vector2i(9400, 9500),
+	Vector2i(20000, 10000), Vector2i(55000, 13600),
+]
+
+
+static func battle_experience(chapter: int, siege: bool, soldiers: int, enemy_level: int, party_level: int) -> int:
+	if soldiers <= 0:
+		return 0
+	var rewards := SIEGE_REWARDS if siege else FIELD_REWARDS
+	var reference: Vector2i = rewards[clampi(chapter, 1, 8)]
+	var base := 2 * soldiers * reference.y / (soldiers + reference.x)
+	var lead := clampi(mini(party_level, MAIN_STORY_LIMIT) - enemy_level, 0, 8)
+	return maxi(1, base * 100 / (100 + 35 * lead * lead))
 
 
 static func level_limit(cleared: bool) -> int:

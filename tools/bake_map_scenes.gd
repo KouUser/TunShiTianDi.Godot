@@ -18,6 +18,8 @@ func _initialize() -> void:
 	var replace := OS.get_cmdline_user_args().has("--replace")
 	for key in index:
 		var place := int(key)
+		if OS.get_cmdline_user_args().has("--sites") and not TimeRiftMap.SITE_NAMES.has(place):
+			continue
 		if OS.get_cmdline_user_args().has("--tomb") and not CaoCaoTomb.contains(place):
 			continue
 		if OS.get_cmdline_user_args().has("--rift") and not TimeRiftMap.contains(place):

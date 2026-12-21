@@ -9,14 +9,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'build/android'
-$portable = "$env:LOCALAPPDATA/TunShiTianDi/Godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe"
-if (!$Godot) {
-    if (Test-Path -LiteralPath $portable) { $Godot = $portable }
-    else { $Godot = (Get-Command godot).Source }
-}
+$Godot = & (Join-Path $PSScriptRoot 'resolve_godot.ps1') -Godot $Godot
 if (!$Sdk) { $Sdk = "$env:USERPROFILE/Android/U6/SDK" }
 if (!$Jdk) { $Jdk = "$env:USERPROFILE/Android/U6/OpenJDK" }
-$buildTools = Join-Path $Sdk 'build-tools/36.0.0'
+$buildTools = Join-Path $Sdk 'build-tools/36.1.0'
 $java = Join-Path $Jdk 'bin/java.exe'
 $tool = Join-Path $Jdk 'bin/keytool.exe'
 $signer = Join-Path $buildTools 'lib/apksigner.jar'
@@ -43,7 +39,7 @@ try {
     $unsigned = "unsigned-$PID.apk"
     & $Godot --headless --path $root --export-release Android "$out/$unsigned" > export.log
     if ($LASTEXITCODE -ne 0 -or !(Test-Path $unsigned) -or (Select-String 'SCRIPT ERROR' export.log)) {
-        throw 'Godot export failed. Check export.log, Android SDK paths and the 4.7.2 templates.'
+        throw 'Godot export failed. Check export.log, Android SDK paths and the 4.8 templates.'
     }
     if ($CreateSigningKey) {
         New-Item -ItemType Directory -Path $signingDir -Force | Out-Null

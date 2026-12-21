@@ -23,6 +23,8 @@ var content_draw: Callable = Callable()
 var selection_changed: Callable = Callable()
 ## 行内选项与纵向列表混排时，由页面决定每次移动的目标。
 var move_target: Callable = Callable()
+## 允许没有可选物品的装备页也响应左右换人。
+var horizontal_action: Callable = Callable()
 var wrap_selection: bool = true
 var columns: int = 1
 var text_left: int = 15

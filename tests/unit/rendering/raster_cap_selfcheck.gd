@@ -1,13 +1,39 @@
-extends SceneTree
-
-var _fails := 0
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
+# RENDER-CAP 批自检：PixelScreen.RasterizeToImage CPU 光栅 + EnsureTexture + SavePng
+# （CaptureFrame→PNG 产出面；决策登记见 pixel_screen.gd 头注 15–17）。
+# 运行：Godot --headless --path <proj> -s res://tests/unit/rendering/raster_cap_selfcheck.gd
+# （依赖 lead 已刷 class_name 缓存；本批禁跑 --import。）
+#
+# ── GPU(PixelScreenView._draw) ↔ CPU(PixelScreen.RasterizeToImage) 语义对照表 ──
+#  GPU 侧（有头呈现）                             CPU 侧（本检被测）                     断言项
+#  draw_rect(Rect2(X,Y,W,H),col,true)             _RasterFillRect：RGBA8 直写；          #2 #3 #4（颜色/位置/
+#                                                 a<255 整数 src-over（BlendOver 同算术）  半透明混合/界外裁剪）
+#  draw_texture_rect_region(tex,dest,src)         texel 中心采样 floor(src.pos+f·srcWH)   #5（SourceX/Y 平移）
+#    （f=(px+0.5−X)/W，NEAREST）                  的 NEAREST 逐像素
+#  draw_set_transform((2X+W,0),0,(-1,1))          FlipX：f=(X+W−px−0.5)/W =(1−f) 镜像     #6 #8（镜像对称）
+#    + draw_texture_rect_region
+#  draw_polygon(points,uvs)（Transpose）          u=fy·src.h（FlipX 反置）沿 dest.y、    #7 #8b（转置/转置+镜像）
+#                                                 v=fx·src.w 沿 dest.x
+#  ScaledSprite → src=PortraitSprite.rect         同源区 → dest 最近缩放                  #9（2→3 倍放大）
+#    （非空 rect；空/无 sprite → 全纹理）
+#  SlicedSprite → view TODO 整块拉伸（pass 落到   同 ScaledSprite 路径（同近似，销账      #10（与 #9 结果一致）
+#    region 分支）                                 前语义一致）
+#  视口 256×240（或 CanvasWidth×240）裁剪         画布裁剪 [0,CanvasWidth)×[0,240)        #4 #12
+#  GPU 纹理 clamp（现网命令源区恒界内）           源区越界逐像素 skip = BlitCore          #11（源越界丢弃）
+#  _draw_text：draw_string(font…)                 CPU 不渲染字形：bbox 记录 +            #13a（magenta 占位）
+#                                                 bbox magenta(255,0,255,255) 占位
+#                                                 CaptureFrame 捕获 Texture 同理）
+#
+# 断言面：
+#   #1  空命令流 → CanvasWidth×240 全透明；#2  Fill 不透明逐像素+边界；
+#   #3  画布界外裁剪（负坐标/越右缘）；#4  半透明 Fill 整数 src-over 精确值；
+#   #5  纹理 SourceX/Y 平移逐像素 + 邻域无渗染；#6  FlipX 镜像逐像素；
+#   #7  Transpose（u↔v）逐像素；#8  Transpose+FlipX；#8b FlipX 镜像对称抽验；
+#   #9  ScaledSprite（sprite.rect 源区 → 放大）镜像对称；#10 SlicedSprite 一致；
+#   #11 源区越界丢弃；#12 dest 出画布裁剪；#13a/#13b Text 占位/跳过；
+#   #14 宽画布（CanvasWidth=320,CenterOffsetX=32）；#15 光栅幂等 +
+#       EnsureTexture 尺寸/即时重建（防陈旧帧）；#16 SavePng 落盘回读
+#       （尺寸 1:1、非全黑、逐像素与内存光栅一致）。
+extends "res://tests/unit/self_check.gd"
 
 
 ## Image RGBA8 → Color（顶向下，与光栅一致）。

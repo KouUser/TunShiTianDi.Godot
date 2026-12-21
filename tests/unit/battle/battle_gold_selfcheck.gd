@@ -1,3 +1,9 @@
+# 运行：Godot --headless --path <proj> -s res://tests/unit/battle/battle_gold_selfcheck.gd
+#
+# Docs/Battle/ 原样拷入，本脚本只读）：
+#     （ERRATUM.md：2d31… 的 36 行是汉化重定位 C15F 跳板、平面 CPU fixture
+#
+#    右侧不写 `:=`。
 extends SceneTree
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
@@ -17,7 +23,6 @@ const FR := preload("res://game/battle/formation_rules.gd")
 const DEP := preload("res://tests/unit/battle/deployment_selfcheck.gd")
 
 const GOLD := "res://tests/golden/battle/"
-# ERRATUM.md（Agility20261118）：仅用户指定 d3b1… ROM 的 36 行为有效速度 oracle。
 const D3B_SHA := "d3b1eaf05069ab82796b66593f7d0b2fe6bf888718fcfa00bf527270d4df9e2e"
 
 var _diffs: int = 0
@@ -62,6 +67,7 @@ func _initialize() -> void:
 	_check_tactics()
 	_check_physical_buffs(db)
 	_check_terrain_bonus(db)
+	_check_late_siege(db)
 	_check_soldiers()
 	_check_rewards()
 	_check_defeat()
@@ -273,12 +279,19 @@ func _check_damage() -> void:
 		target.defense = int(row[5])
 		var streak := int(row[7])
 		actor.critical_streak = maxi(0, streak - 1)
-		var actual := BR.physical_damage(actor, target, int(row[6]), streak > 0, int(row[8]),
-				false, false, false, false, 256, 256, 256, 256,
-				bool(row[0]), BattleBackdrop.BackdropTerrain.NONE, int(row[1]))
-		_ok(actual == int(row[9]), "FC2 $A51C #%d got %d, %s" % [i, actual, str(row)])
+		# 沿用原始输入覆盖边界，按统一公式独立计算期望。
+		actor.level = int(row[1])
+		target.level = actor.level
+		var castle := int(row[8])
+		var power: int = (actor.strength + 50) * (maxi(1, actor.attack) + 25 + actor.level)
+		var expected := roundi(actor.soldiers * 23.0 * power / (2000 * (target.defense + 12 + target.level / 2) + power))
+		expected = (expected * castle >> 8) * BR.PHYSICAL_VARIANCE[int(row[6])] >> 8
+		if streak > 0:
+			expected = expected * BR.CRITICAL_POWER[mini(4, streak - 1)] >> 8
+		var actual := BR.physical_damage(actor, target, int(row[6]), streak > 0, castle)
+		_ok(actual == (expected + 1 if actor.soldiers > 0 else 0), "统一物攻 #%d got %d, %s" % [i, actual, str(row)])
 	_ok(rows.size() == 512, "FC2 CPU 样本数")
-	print("FC2 damage: %d cases, %d diffs" % [rows.size(), _diffs - base])
+	print("Unified damage: %d cases, %d diffs" % [rows.size(), _diffs - base])
 
 
 func _check_tactics() -> void:
@@ -338,8 +351,8 @@ func _check_terrain_bonus(db) -> void:
 				var match_terrain: bool = terrain == spec[1]
 				var normal = _buff_action(battle, side, 0, Types.BattleCommand.attack(0))
 				var critical = _buff_action(battle, side, 0, Types.BattleCommand.attack(0), 49)
-				_ok(normal.amount == ((334 if match_terrain else 297) if side == 0 else (167 if match_terrain else 149))
-						and critical.amount == ((401 if match_terrain else 357) if side == 0 else (201 if match_terrain else 179)),
+				_ok(normal.amount == (258 if match_terrain else 230)
+						and critical.amount == (311 if match_terrain else 277),
 						"物理地形增伤 阵营 %d 武将 %d 战场 %d" % [side, attacker.id, terrain])
 				if side == 1:
 					var plan := BattleEnemyAi.EnemyRoundPlan.new(battle)
@@ -350,15 +363,130 @@ func _check_terrain_bonus(db) -> void:
 		battle.effects[side].double_strike.append(0)
 		target.accessory = OfficerLoot.BROCADE_BRACER
 		var hit = _buff_action(battle, side, 0, Types.BattleCommand.attack(0))
-		_ok(hit.amount == (634 if side == 0 else 317), "倍击先算地形，再结算护臂")
+		_ok(hit.amount == 490, "倍击先算地形，再结算护臂")
 		target.accessory = 0
+
+
+func _check_late_siege(db) -> void:
+	_check_equipment_and_tactics(db)
+	# 吕蒙满兵对第三位、佩戴东方锦护臂的黄忠。取实际守军配装和战场地形。
+	var site = db.data.battles[50]
+	var guard = BL.from_character(db, site.general_ids[0], 1, true, GameBattle.GARRISON_LEVELS[50], 50)
+	BL.reinforce_garrison(db, guard, 50, 7)
+	var target = BL.from_character(db, 65, 50)
+	target.defense = 235
+	target.accessory = OfficerLoot.BROCADE_BRACER
+	var state = GameStateScript.new_game(true)
+	state.place = 0
+	state.x = site.x
+	state.y = site.y
+	var battle := ENG.new([target], [guard])
+	battle.database = db
+	battle.formation_level = 50
+	battle.battle_terrain = BattleBackdrop.select(db, state, 50, 0, 0)
+	battle.is_fixed_battle = true
+	battle.fixed_battle_id = 50
+	GameBattle.configure_enemy_battle({"battle": battle}, 50, [guard])
+	var cmd = Types.BattleCommand.attack(0)
+	var plan := BattleEnemyAi.EnemyRoundPlan.new(battle)
+	var estimate := BattleEnemyAi.estimate_enemy_attack(battle, 0, 0, plan, false)
+	var normal = _buff_action(battle, 1, 0, cmd)
+	_ok(guard.max_soldiers == 14333, "保留吕蒙兵力")
+	_ok(not normal.critical and normal.amount > 0 and normal.amount < target.max_soldiers * 0.5,
+			"吕蒙战按统一公式扣兵，实际损兵 %d" % normal.amount)
+	_ok(absf(estimate[1] - normal.amount * 0.96875) <= 1.0, "守军选招与实战采用同一物攻倍率")
+	target.soldiers = target.max_soldiers
+	battle.effects[0].guard = true
+	var protected_hit = _buff_action(battle, 1, 0, cmd)
+	_ok(absi(protected_hit.amount * 2 - normal.amount) < 32, "击柔计仍可减半守军物伤")
+	target.soldiers = target.max_soldiers
+	battle.effects[0].guard = false
+	battle.effects[1].double_strike.append(0)
+	var boosted = _buff_action(battle, 1, 0, cmd)
+	_ok(boosted.amount > normal.amount * 1.7, "倍击计仍可突破普通攻击的伤害范围")
+	battle.effects[1].double_strike.clear()
+	for id in range(80):
+		battle.fixed_battle_id = id
+		target.soldiers = target.max_soldiers
+		var hit = _buff_action(battle, 1, 0, cmd)
+		_ok(hit.amount == normal.amount, "守军出手无关卡倍率 %d" % id)
+		_ok(ENG.castle_factor(id) in range(1,257), "城防范围 %d" % id)
+	_check_siege_opening(db, battle, guard, target)
+
+
+func _check_equipment_and_tactics(db) -> void:
+	var ally = BL.from_character(db, 213, 30)
+	var spear := OfficerLoot.signature_weapon(0xBC)
+	for id in [0xB5, 0xB6, 0xB7, 0xBC, 0xC0, 0xC4]:
+		var lu = BL.from_character(db, id, 1, true)
+		_ok(lu.weapon == spear and lu.attack == 240, "各阶段吕布装备 240 攻方天画戟 %d" % id)
+		var fight := ENG.new([ally], [lu])
+		fight.database = db
+		fight.outcome = Types.BattleOutcome.VICTORY
+		lu.soldiers = 0
+		lu.accessory = 0
+		for seal in [0, OfficerLoot.FAQIU_SEAL]:
+			ally.accessory = seal
+			var found := false
+			for i in 512:
+				if BattleOfficerLoot.roll_officer_loot(fight)[0] == spear:
+					found = true
+					break
+			_ok(not found, "方天画戟不进战利品，吕布 %d 饰品 %d" % [id, seal])
+	ally.accessory = 0
+	var enemy = BL.from_character(db, 112, 30, true)
+	var battle := ENG.new([ally], [enemy])
+	for lv in [30, 40, 50, 51, 99]:
+		battle.formation_level = lv
+		var amount := battle.adjusted_tactic_damage(db.tactic(10), ally, enemy, 1, 1000)
+		_ok(amount == 1000, "水计无单方等级倍率 %d" % lv)
+		_ok(battle.adjusted_tactic_damage(db.tactic(SW.TRAP), ally, enemy, 1, 1000) == 1000,
+			"陷井只按现有兵力计算")
+
+
+func _check_siege_opening(db, battle, guard, target) -> void:
+	battle.fixed_battle_id = 43
+	battle.round_number = 1
+	target.max_soldiers = 1001
+	target.soldiers = target.max_soldiers
+	_ok(battle.adjusted_tactic_damage(db.tactic(10), guard, target, 0, 1000) == 1000, "守军计策无关卡倍率")
+	var turn := ENG.Turn.new()
+	turn.side = 1
+	turn.command = Types.BattleCommand.tactic(10, 0)
+	var result := Types.BattleRoundResult.new()
+	_ok(battle.tactic_probability(1, guard, target, db.tactic(0x1A)) > 0.0, "首回合满兵不额外免疫暗杀")
+	battle.apply_tactic_damage(result, turn, db.tactic(10), guard, target, 0, 0, 10000)
+	_ok(result.events[0].amount == 1001 and not result.events[0].target_alive and target.soldiers == 0,
+			"首回合满兵仍按水龙计实际伤害结算")
+	target.soldiers = target.max_soldiers
+	turn.command = Types.BattleCommand.attack(0)
+	result = Types.BattleRoundResult.new()
+	battle.attack(result, turn, 0, 0, true)
+	_ok(result.events[0].amount == 1001 and not target.is_alive, "首回合满兵仍按奋战实际伤害结算")
+
+	# 同一回合、装备与种子下，离间攻击同伴不应获得司马师战的攻城增伤。
+	battle.fixed_battle_id = 70
+	turn.side = 0
+	turn.confused_action = true
+	target.max_soldiers = 30000
+	var losses := []
+	for id in [39, 70]:
+		battle.fixed_battle_id = id
+		battle.random_state = 1
+		target.soldiers = target.max_soldiers
+		target.critical_streak = 0
+		result = Types.BattleRoundResult.new()
+		battle.attack(result, turn, 0, 0, true, false, true)
+		losses.append(result.events[0].amount)
+	_ok(losses[0] > 0 and losses[0] < target.max_soldiers and losses[0] == losses[1],
+			"我军误伤不叠加攻城增伤")
 
 
 func _check_physical_buffs(db) -> void:
 	# 同一组兵力、装备、阵法，随机种子 1 为普通命中，49 为自然会心。
 	var spell_damage := {}
-	for sample in [[false, false, 297, 357, 381], [true, false, 149, 179, 191],
-			[false, true, 593, 713, 761], [true, true, 297, 357, 381]]:
+	for sample in [[false, false, 230, 277, 296], [true, false, 115, 139, 148],
+			[false, true, 459, 553, 591], [true, true, 229, 277, 295]]:
 		var caster := Types.BattleUnit.new()
 		caster.id = 0xD5
 		caster.soldiers = 1000

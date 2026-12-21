@@ -1,17 +1,10 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/state/core_state_selfcheck.gd
+extends "res://tests/unit/self_check.gd"
 
 const GameStateScript := preload("res://game/state/game_state.gd")
 const GameMarchScript := preload("res://game/world/game_march.gd")
 const CampaignContractsScript := preload("res://game/story/campaign_contracts.gd")
 
-var _fails := 0
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 func _check_story_reserves() -> void:
 	var db: RomDatabase = RomDatabase.load_data()

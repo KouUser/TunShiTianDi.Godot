@@ -1,4 +1,19 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/ui/menus_selfcheck.gd
+#
+# 基线：RomDatabase.Load() + GameState.NewGame(false)（party=A8/A9/AA，
+#   formation=[A8,A9,AA]，place=5）。duck 假 app = 本文件内联 FakeApp 类
+# 断言面：
+#   1) ShowCommands 打开队令菜单（7 条目/表数据/原版布局 177,17,62）；
+#   2) UpdateOriginalMenuInput FC 节拍（dt=0.25→恰 15 poll、dt=1.0→钳 15、
+#      16-poll 重复字节回绕才移动、1 列纵向不可用→repeatByte 恒 0xF0）、
+#      光标回绕（0→-1→6/7 条目、WrapSelection）、A(0x80) 确认回调、
+#      B(0x40) 返回回调、pending 消费清零；
+#   3) 打开物品页/装备页：条目数与 json 道具表核对（原始 game_data.json
+#      直证 0x28=神行符；逐条名称对照运行时生效表 database.Item——json 行
+#      经翻译覆写，如 0x31「赤仙丹」→「赤心丹」、0x70 属补充表非 json 行），
+#      已穿戴装备独立于备用清单，FieldItemIndices 装备/物品分栏；
+#      →ReturnToWorld）。
+extends "res://tests/unit/self_check.gd"
 
 const GameMenusScript := preload("res://game/ui/game_menus.gd")
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
@@ -52,17 +67,8 @@ class FakeApp extends Node:
 	func reset_world_visuals(initial_formation: bool = false) -> void:
 		pass
 
-var _fails := 0
 var _db = null
 var _json_item_names := {}
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _make_app() -> FakeApp:
@@ -83,6 +89,12 @@ func _load_json_items() -> void:
 
 func _initialize() -> void:
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	var saved := GameplaySettings.SettingsData.new()
+	var loaded := GameplaySettings.SettingsData.new()
+	for style in [GameplaySettings.PortraitStyle.FIRST, GameplaySettings.PortraitStyle.SECOND, GameplaySettings.PortraitStyle.DEFAULT]:
+		saved.portrait_style = style
+		loaded.overwrite(JSON.parse_string(JSON.stringify(saved.to_dict())))
+		_ok(loaded.portrait_style == style, "头像设置存取 " + str(style))
 	_db = RomDatabaseScript.load_data()
 	_ok(_db != null, "RomDatabase.Load() 成功")
 	_load_json_items()

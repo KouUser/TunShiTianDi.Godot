@@ -8,6 +8,7 @@ var art: RomArt = null
 var actors: WorldActors = null
 var party_trail: PartyTrail = null
 var npc_paint_order: Array[int] = []
+var _last_slots := PackedInt32Array()
 var actor_draws: Array = []  # Array[WorldActorDraw]（消费方只读，见 world_actor_draw.gd）
 var actor_window_bounds = null  # Rect2i | null
 var field_dialogue_window_bounds = null
@@ -40,31 +41,48 @@ func scenery_for(place: int, category: int) -> MapSceneryRules:
 	return _scenery
 
 
+## 低编号精灵最后画。同样人数的剧情换位也要重新排序。
+func _update_paint_order(deployment: Array) -> void:
+	var changed := _last_slots.size() != deployment.size()
+	if changed:
+		_last_slots.resize(deployment.size())
+		npc_paint_order.resize(deployment.size())
+	for i in deployment.size():
+		var slot: int = deployment[i].slot
+		if _last_slots[i] != slot:
+			_last_slots[i] = slot
+			changed = true
+	if not changed:
+		return
+	for i in deployment.size():
+		var insertion: int = i
+		while insertion > 0 and _last_slots[npc_paint_order[insertion - 1]] < _last_slots[i]:
+			npc_paint_order[insertion] = npc_paint_order[insertion - 1]
+			insertion -= 1
+		npc_paint_order[insertion] = i
+
+
 func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
-		step_progress: float, into: Array, ui_scale := 1.0, projection: HdProjection = null) -> void:
-	into.clear()
+		step_progress: float, into: Array, ui_scale := 1.0, projection: HdProjection = null,
+		reuse_draws := false) -> void:
+	if not reuse_draws:
+		into.clear()
+	var count := 0
 	var padding := GameDisplay.art_padding(canvas_width, ui_scale)
 	var to_ui := GameDisplay.art_scale(ui_scale) / ui_scale
 	@warning_ignore("integer_division")
 	var side_tiles_pixels: int = (canvas_width - GameDisplay.LOGICAL_WIDTH) / 2
 	var camera_x: int = roundi(visual_x - WorldVisualRules.CAMERA_ANCHOR_X) - side_tiles_pixels
 	var camera_y: int = roundi(visual_y - WorldVisualRules.CAMERA_ANCHOR_Y)
-	# Paint higher slots first so lower original OAM indexes win an
-	# overlap, independently of the deployment collection's order.
 	var deployment: Array = actors.actors
-	if npc_paint_order.size() != deployment.size():
-		npc_paint_order.resize(deployment.size())
-	for i in deployment.size():
-		var insertion: int = i
-		while insertion > 0 and deployment[npc_paint_order[insertion - 1]].slot < deployment[i].slot:
-			npc_paint_order[insertion] = npc_paint_order[insertion - 1]
-			insertion -= 1
-		npc_paint_order[insertion] = i
+	_update_paint_order(deployment)
+	var has_windows := field_dialogue_window_bounds != null or field_dialogue_portrait_bounds != null \
+			or actor_window_bounds != null or additional_actor_window_bounds != null \
+			or third_actor_window_bounds != null or extra_actor_window_bounds != null
 	for i in npc_paint_order.size():
 		var actor = deployment[npc_paint_order[i]]
 		if not actor.visible:
 			continue
-		var npc = actors.definition(actor)
 		var x: int = actor.screen_x + side_tiles_pixels if actor.screen_position_override \
 			else roundi(actor.pixel_x) - camera_x
 		var y: int = actor.screen_y if actor.screen_position_override \
@@ -72,7 +90,7 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 		if actor.screen_position_override and actor.screen_tracks_camera:
 			x -= roundi(visual_x - actor.screen_camera_x)
 			y -= roundi(visual_y - actor.screen_camera_y)
-		if _hidden_by_window(state.place, x - side_tiles_pixels, y, to_ui, projection, actor.transpose_image):
+		if has_windows and _hidden_by_window(state.place, x - side_tiles_pixels, y, to_ui, projection, actor.transpose_image):
 			continue
 		if actor_screen_offset_y != 0:
 			y = ViewportRules.positive_modulo(y - 1 + actor_screen_offset_y, 256) + 1
@@ -80,8 +98,9 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 		if x < -16 - padding.x or x >= canvas_width + padding.x \
 				or y + lift < -16 - padding.y or y + lift >= GameDisplay.LOGICAL_HEIGHT + padding.y:
 			continue
+		var npc = actors.definition(actor)
 		var appearance: int = actor.appearance_id_override if actor.appearance_id_override >= 0 else npc.general_id
-		var draw := _make_draw(appearance, actor.direction, actor.animation, x, y, actor.transpose_image)
+		var draw := _make_draw(into, count, appearance, actor.direction, actor.animation, x, y, actor.transpose_image)
 		draw.opacity = actor.exit_opacity
 		if state.place == CaoCaoTomb.CRYPT and npc.general_id in CaoCaoTomb.GUARDS:
 			draw.opacity *= 0.65
@@ -89,7 +108,7 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 		if actor.screen_position_override or actor_screen_offset_y != 0:
 			draw.world_position = Vector2(x + camera_x, y + camera_y)
 		draw.under_quilt = draw.bed and actors.uses_quilt(npc)
-		into.append(draw)
+		count += 1
 	# Original OAM reserves exactly three map actors before NPC slot 3.
 	# Draw in reverse OAM order so the leader retains hardware priority.
 	var map_party: Array = actors.map_drawing_ids(state)
@@ -101,20 +120,28 @@ func collect_actors(canvas_width: int, state, visual_x: float, visual_y: float,
 		var position: Vector2 = party_trail.pixel_position(state, slot, step_progress)
 		var px: int = roundi(position.x) - camera_x
 		var py: int = roundi(position.y) - camera_y + WorldVisualRules.SPRITE_Y_OFFSET
-		if _hidden_by_window(state.place, px - side_tiles_pixels, py, to_ui, projection, false):
+		if has_windows and _hidden_by_window(state.place, px - side_tiles_pixels, py, to_ui, projection, false):
 			continue
 		if actor_screen_offset_y != 0:
 			py = ViewportRules.positive_modulo(py - 1 + actor_screen_offset_y, 256) + 1
-		var draw := _make_draw(map_party[slot], party_trail.direction(state, slot),
+		var draw := _make_draw(into, count, map_party[slot], party_trail.direction(state, slot),
 			party_trail.animation(slot), px, py, false)
 		draw.world_position = position + Vector2(0, WorldVisualRules.SPRITE_Y_OFFSET)
 		if actor_screen_offset_y != 0:
 			draw.world_position.y = py + camera_y + position.y - roundf(position.y)
-		into.append(draw)
+		count += 1
+	if into.size() > count:
+		into.resize(count)
 
 
-static func _make_draw(id: int, direction: int, animation: int, x: int, y: int, bed_pose: bool) -> WorldActorDraw:
-	var draw := WorldActorDraw.new()
+static func _make_draw(into: Array, index: int, id: int, direction: int, animation: int,
+		x: int, y: int, bed_pose: bool) -> WorldActorDraw:
+	if index == into.size():
+		into.append(WorldActorDraw.new())
+	var draw: WorldActorDraw = into[index]
+	draw.opacity = 1.0
+	draw.under_quilt = false
+	draw.flip_x = null
 	draw.id = id
 	draw.direction = direction
 	draw.animation = animation
@@ -176,6 +203,5 @@ func window_suppresses_window(window, place: int, x: int, y: int) -> bool:
 	return WindowSuppressionRules.suppresses(x, y, window.position.x, window.position.y, window.size.x, window.size.y, place)
 
 
-## UnityEngine.Rect2i.Contains(Vector2Int) 复刻（Rect2i shim 无此成员且禁改）。
 static func _rect_contains(bounds: Rect2i, px: int, py: int) -> bool:
 	return bounds.has_point(Vector2i(px, py))

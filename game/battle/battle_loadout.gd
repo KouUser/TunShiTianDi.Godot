@@ -1,3 +1,20 @@
+# 行为零漂移（world_selfcheck 断言 159/160 两点继续成立）。
+#
+# 1. 异常协议：ArgumentNullException/ArgumentOutOfRangeException →
+#    push_error + 返回 null/0（工程统一，见 original_progression.gd 头注 3）。
+# 2. `NostalgicOfficer.Get(id)?.EnemyLevel ?? 1` / `weapon?.attack ?? 0` 等
+#    ?. 链 → 显式判空三元（逐处核对，无漏）。
+# 3. new List<int>(member.inventory)（拷贝构造）→ member.inventory.duplicate()
+# 4. `new int[8]` → 8 个 0 的 Array；`raw|128` 位或逐字节。
+# 5. `weapon==0?0:weapon-0x3F`、`Math.Min(255,...)`、
+#    `Math.Min(Math.Max(255, Str), Str+20)`（= max(255,Str) 与 Str+20 取小，
+# 6. GameState/RomDatabase/PartyMember/VacantPartySlot 参数不写类型标注
+#    PartyMember/VacantPartySlot 是 game_state.gd 内部类）。
+#    state.MemberAtPhysicalSlot/vacantSlots/sharedItemSlots/storyPhase
+#    均为 game_state.gd 已落地成员。
+# 7. IList<int> bag 三元链（member/vacant 两级回退）逐行；
+#    Find(predicate) → 显式循环。
+
 extends RefCounted
 class_name BattleLoadout
 
@@ -16,8 +33,17 @@ const GUARD_ARMOR := [
 	[0x59, 0x69, 0], [0x5B, 0x68, 0], [0x5E, 0, 0], [0x5C, 0x68, 0],
 	[0x5B, 0x69, 0x131], [0x5C, 0x69, 0x132], [0x60, 0x6A, 0x132], [0x5C, 0x69, 0x134],
 	[0x60, 0x6B, 0x135], [0x5D, 0x6A, 0x133], [0x61, 0x6A, 0x137], [0x61, 0x6B, 0x136],
+	[0x62, 0x6C, 0x137], [0x63, 0x6D, 0x14B], [0x64, 0x6F, 0x14A], [OfficerLoot.BASE_ID + 0x24, 0, 0],
 ]
 const ACCESSORY_BONUS := 20
+
+## 个别 boss 的满配防具，三列为护甲、头盔、盾牌。数值合计可超过 255，
+## 面板防御按实际穿戴合计，上限 255。
+const BOSS_FULL_ARMOR := {
+	0x88: [0x64, 0x6F, 0x14A], # 司马懿 · 青龙甲 + 火神盔 + 伏龙盾
+}
+## 满配防具从司马懿兵变一战起生效。更早的战斗与野战沿用所在档次的守军防具。
+const FULL_ARMOR_FROM_BATTLE: int = 0x3D
 
 # 每章按剑、刀、枪、斧、弓五类抽取其一。盾牌与武器均为实际装备。
 const VETERAN_WEAPONS := [
@@ -31,7 +57,6 @@ const VETERAN_WEAPONS := [
 ]
 const VETERAN_SHIELDS := [0, 0, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x14B]
 const VETERAN_ARMOR := [0, 0, 3, 5, 7, 8, 9, 10, 10]
-const GUARD_WEAPON := [0, 0, 3, 4, 5, 7, 13, 13, 14]
 const GUARD_DEFENSE := [0, 0, 4, 7, 8, 9, 12, 12, 14]
 
 
@@ -48,33 +73,33 @@ static func equip_veteran(database, unit, chapter: int, choice: int) -> void:
 	apply_equipment(database, unit)
 
 
-## 强化装备和属性时保留一代兵力。近卫和精锐也使用所在区域的士兵表。
+## 按战斗编号选取实物配装档。每档为常规武器索引和护具组合索引。
+## 武将保留专属武器与战利品，近卫也按同一套物品表结算。
+const SUPPLY := [
+	[1, 1], [2, 2], [3, 3], [4, 5], [5, 7], [6, 8], [7, 9], [8, 10],
+	[9, 11], [10, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18], [1, 19],
+]
+const GARRISON_SUPPLY := [
+	 0,  1,  5,  5,  1,  4,  4,  6,
+	 5,  5,  7,  5,  5,  6,  9,  6,
+	 6,  7,  6,  4,  6,  5,  6,  7,
+	 7,  7, 16, 10, 14, 11, 12,  9,
+	14, 10, 11, 10, 13, 12, 13, 14,
+	15, 13, 12, 15, 13, 11, 12, 13,
+	12, 15, 13, 13, 14, 11, 15, 15,
+	13, 12, 13, 13, 13, 13, 10, 13,
+	13, 12, 10, 11, 12, 12,  7,  8,
+	 5,  6,  8, 14, 11, 13, 10, 15,
+]
+
+
 static func reinforce_garrison(database, unit, battle_id: int, chapter: int) -> void:
-	if chapter == 1:
-		if unit.id <= 4:
-			unit.strength += 16
-			equip_enemy(database, unit, 3, 1)
+	if battle_id < 0 or battle_id >= GARRISON_SUPPLY.size():
 		return
-	var stronghold := OfficerLoot.BOSS_DROPS.has(battle_id) or battle_id in [28, 61, 0x47, 77]
-	if unit.id <= 4:
-		if stronghold or chapter >= 7:
-			unit.name = "近卫兵"
-			unit.strength = mini(240, unit.strength + 12 * chapter)
-			unit.agility += 32
-			var tier := 8 if chapter >= 7 else chapter
-			equip_enemy(database, unit, GUARD_WEAPON[tier], GUARD_DEFENSE[tier])
-		else:
-			unit.strength = mini(220, unit.strength + 8 * chapter)
-			unit.agility += 16
-			equip_enemy(database, unit, GUARD_WEAPON[chapter] - 1, GUARD_DEFENSE[chapter] - 1)
-	elif stronghold and chapter >= 3 and chapter < 8:
-		var gear: Array = GUARD_ARMOR[GUARD_DEFENSE[chapter]]
-		for part in 3:
-			var field: String = OfficerInventory.SLOTS[part + 1]
-			var current: int = unit.get(field)
-			if gear[part] != 0 and (current == 0 or database.item(gear[part]).defense > database.item(current).defense):
-				unit.set(field, gear[part])
-		apply_equipment(database, unit)
+	if unit.id <= 4 and chapter > 1 and (OfficerLoot.BOSS_DROPS.has(battle_id) or chapter >= 7):
+		unit.name = "近卫兵"
+	var supply: Array = SUPPLY[GARRISON_SUPPLY[battle_id]]
+	equip_enemy(database, unit, supply[0], supply[1], battle_id)
 
 
 # 普通守军只从常规装备里选。按一回合的伤害系数找相近档次，避免越级配到名器。
@@ -109,17 +134,6 @@ static func _regular_weapon(database, officer_id: int, weapon_index: int) -> int
 
 
 static func equip_enemy(database, unit, weapon_index: int, defense_index: int, battle_id: int = -1) -> void:
-	# 黄巾三城逐步换装。首战不用跨章武器，复战由张宝持昆吾剑。
-	if battle_id >= 0 and battle_id <= 2:
-		weapon_index = mini(weapon_index, 1 if battle_id == 0 else 2)
-		defense_index = mini(defense_index, 2 + battle_id)
-	elif battle_id in [3, 5]:
-		weapon_index = mini(weapon_index, 2)
-		defense_index = mini(defense_index, 4)
-	# 荆南以后，普通守军的旧防具会落后两个章节，按驻防地补齐护具。
-	elif battle_id >= 0x1B and battle_id < 0x37:
-		var tier := 9 if battle_id < 0x20 else (11 if battle_id < 0x28 else 12)
-		defense_index = maxi(defense_index, tier)
 	unit.weapon = OfficerLoot.boss_weapon(battle_id, unit.id)
 	if unit.weapon == 0:
 		unit.weapon = OfficerLoot.trophy_weapon(unit.id)
@@ -127,7 +141,9 @@ static func equip_enemy(database, unit, weapon_index: int, defense_index: int, b
 		unit.weapon = OfficerLoot.signature_weapon(unit.id)
 	if unit.weapon == 0:
 		unit.weapon = _regular_weapon(database, unit.id, weapon_index)
-	var gear: Array = GUARD_ARMOR[defense_index & 15]
+	var gear: Array = GUARD_ARMOR[clampi(defense_index, 0, GUARD_ARMOR.size() - 1)]
+	if battle_id >= FULL_ARMOR_FROM_BATTLE and BOSS_FULL_ARMOR.has(unit.id):
+		gear = BOSS_FULL_ARMOR[unit.id]
 	unit.armor = gear[0]
 	unit.helmet = gear[1]
 	unit.shield = gear[2]
@@ -190,7 +206,10 @@ static func from_character(database: RomDatabase, id: int, level: int = 1, enemy
 		# 可招降的守将在攻城胜利后也会进入野战名单。
 		unit.can_reappear_in_field = not source.npc_template and source.chapter >= 1 and source.chapter <= 8 \
 				and (source.initial_encounter != 0 or source.recruit_enabled != 0)
-		equip_enemy(database, unit, source.weapon_id, source.defense_index, battle_id)
+		if battle_id >= 0 and battle_id < GARRISON_SUPPLY.size():
+			reinforce_garrison(database, unit, battle_id, source.chapter)
+		else:
+			equip_enemy(database, unit, source.weapon_id, source.defense_index & 15, battle_id)
 		unit.accessory = OfficerLoot.enemy_accessory(id, battle_id)
 		unit.intelligence = intellect(unit.intelligence, unit.accessory)
 	else:
@@ -200,6 +219,65 @@ static func from_character(database: RomDatabase, id: int, level: int = 1, enemy
 		unit.defense = source.defense
 		unit.armor_defense = source.defense
 	unit.tactic_ids = SanguowaiTactics.enemy_tactics(id, level, unit.intelligence, unit.strength) if enemy else SanguowaiTactics.player_tactics(id, level)
+	return unit
+
+
+## 固定按所在章节训练，不追随玩家等级。普通副将降低训练和配装档次，顶尖武将仍按主将配装。
+const FIELD_REGULAR := [0, 3, 5, 6, 6, 7, 8, 9, 12]
+const FIELD_COMMAND := [0, 3, 6, 8, 7, 9, 11, 13, 18]
+const FIELD_MASTER := [0, 4, 8, 9, 10, 8, 13, 16, 22]
+# 各章常规将领、主将、名将的实物配装档。
+const FIELD_SUPPLY := [0, 2, 6, 8, 10, 13, 14, 15, 15]
+const FIELD_LEADER := [0, 2, 6, 9, 10, 14, 15, 15, 15]
+const FIELD_ELITE := [0, 2, 7, 9, 10, 13, 15, 15, 15]
+
+
+## 每十级的增援编制，区间内线性增长。用敌方自身等级，避免玩家练级时敌人同步变强。
+const RESERVES := [4, 24, 100, 400, 1600, 7700, 22400, 32500]
+
+
+static func reinforcements(level: int, base: int, field: bool = false) -> int:
+	var lv := clampi(level, 1, 70)
+	var band := mini(lv / 10, RESERVES.size() - 2)
+	var lower: int = RESERVES[band]
+	var extra := lower + (int(RESERVES[band + 1]) - lower) * (lv - band * 10) / 10
+	# 原有大军保留增兵，但优先补足小部队。野战部队只携带部分预备兵。
+	extra = extra * 18000 / (18000 + base)
+	return maxi(1, extra / 3) if field else maxi(1, extra)
+
+
+static func field_officer(database: RomDatabase, id: int, leader: bool):
+	var source = database.character(id)
+	var profile = NostalgicOfficer.get_entry(id)
+	var start: int = profile.enemy_level if profile != null else 1
+	var chapter: int = source.chapter
+	var talent: int = maxi(source.strength, source.intelligence)
+	var notable := talent >= 210 or OfficerLoot.signature_weapon(id) != 0 or OfficerLoot.trophy_weapon(id) != 0
+	var regular := not notable and talent < 165
+	var training: int = FIELD_REGULAR[chapter] if regular else FIELD_COMMAND[chapter]
+	if talent >= 230:
+		training = FIELD_MASTER[chapter]
+	var tier: int = FIELD_SUPPLY[chapter]
+	if regular:
+		tier -= 1
+	elif talent >= 230:
+		tier = FIELD_ELITE[chapter]
+	elif leader:
+		tier = FIELD_LEADER[chapter]
+	else:
+		tier -= 1
+	if not leader and talent < 230:
+		training = (training * 2) / 3
+		tier = maxi(0, tier - 1)
+	var level := mini(Progression.MAXIMUM_LEVEL, start + training)
+	var unit = from_character(database, id, 1, true, level)
+	var supply: Array = SUPPLY[tier]
+	equip_enemy(database, unit, supply[0], supply[1])
+	# 与守军一致，保留原始起兵数，只计入历练带来的个人曲线增量。
+	if SoldierCount.enemy(source.enemy_soldier_code) > 0:
+		unit.max_soldiers += maxi(0, NostalgicOfficer.army_cap(source, level) - NostalgicOfficer.army_cap(source, start))
+	unit.max_soldiers += reinforcements(level, unit.max_soldiers, true)
+	unit.soldiers = unit.max_soldiers
 	return unit
 
 

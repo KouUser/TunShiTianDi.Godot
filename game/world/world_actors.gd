@@ -1,3 +1,16 @@
+# NPC 演员的权威位置集合：绘制、对话、碰撞三方共用（含跟随/NPC 部署 EnterScene）。
+#
+#   PartyGraphicCache` → 只读约定 getter（GDScript 无只读集合；消费方不得改）。
+#   Definition()/MapDrawingIds() 的调用面按 null 安全处理。
+#   campaign_runtime.gd L169 已确立），调用处解包。
+# - InvalidOperationException（BeginKongMingWake/CommitKongMingWake/
+#   RetainInteraction/EnterScene 的 flag-only 校验）→ push_error + 提前 return
+# - ReferenceEquals(a,b) → `a == b`（GDScript 对象 == 即引用同一）。
+# - `(uint)state.randomSeed`：GDScript int 为 64 位，后续全部 `& 255` 取样，
+#   以免破坏 usePartyGraphicCache 的“同一缓存随时间演化”语义）。
+# - Cross-refs：CampaignRuntime 公开方法逐一核对（OnSceneEntered/NpcVisible/
+#   GetNpcDeploymentDialogue/ApplyNpcDeploymentChanges/ApplyNpcScriptedChanges/
+#   GetNpcInteraction/GetDeployedNpcInteraction/GetKongMingStandingInteraction）
 extends RefCounted
 class_name WorldActors
 
@@ -7,6 +20,10 @@ const CampaignFlags := Contracts.CampaignFlags
 const MotionRulesScript := preload("res://game/world/npc_motion_rules.gd")
 const ChestMapRulesScript := preload("res://game/world/chest_map_rules.gd")
 const RomDataScript := preload("res://game/data/rom_data.gd")
+
+# 客栈的 0～5 号是常驻 NPC。队长睡下铺，另两人依次向上，床铺之间留一格过道。
+const SIMA_BED_SLOT := 6
+const SIMA_PILLOWS := [Vector2i(51, 22), Vector2i(51, 20), Vector2i(51, 18)]
 
 var database: RomDatabase = null
 var party_trail: PartyTrail = null
@@ -45,9 +62,19 @@ func _init(database_: RomDatabase, party_trail_: PartyTrail) -> void:
 	party_trail = party_trail_
 
 
+func _pillow_at(slot: int) -> Vector2i:
+	if is_instance_valid(database.terrain):
+		if place == 1 and slot >= SIMA_BED_SLOT and slot < SIMA_BED_SLOT + SIMA_PILLOWS.size():
+			return SIMA_PILLOWS[slot - SIMA_BED_SLOT]
+		if place == 3 and slot == 2:
+			return Vector2i(11, 57)
+		if place == 25 and slot == 1:
+			return Vector2i(20, 434)
+	return Vector2i(-1, -1)
+
+
 func uses_quilt(npc) -> bool:
-	return ((place == 3 and npc.slot == 2) or (place == 25 and npc.slot == 1)) \
-			and is_instance_valid(database.terrain)
+	return _pillow_at(npc.slot).x >= 0
 
 
 func enter_scene(state, runtime) -> void:
@@ -66,6 +93,8 @@ func enter_scene(state, runtime) -> void:
 	retained_interactions.clear()
 	deployed_dialogues.clear()
 	deployed_one_time_lines.clear()
+	if TimeRiftMap.SITE_NAMES.has(place):
+		return
 	# Original E7C0 loads run scene callbacks before completing deployment.
 	# These commands only update the session's persisted flags.
 	for action in runtime.on_scene_entered(place, state):
@@ -85,9 +114,9 @@ func enter_scene(state, runtime) -> void:
 		if npc.place != place:
 			continue
 		var actor = MotionRulesScript.create(npc)
-		if uses_quilt(npc):
-			# 两种卧榻都由左枕右被组成，对话和卧姿共用床头坐标。
-			var pillow := Vector2i(11, 57) if place == 3 else Vector2i(20, 434)
+		var pillow := _pillow_at(npc.slot)
+		if pillow.x >= 0:
+			# 卧榻由左枕右被组成，对话和卧姿共用床头坐标。
 			actor.x = pillow.x
 			actor.y = pillow.y
 			actor.previous_x = actor.x
@@ -143,7 +172,7 @@ func _place_sun_ce(actor: NpcMotionRules.NpcMotionState, state: GameState) -> vo
 
 
 ## 支线访客只存在于当次场景，沿用地图角色的碰撞、朝向和交谈判定。
-func add_stationary_guest(slot: int, sprite: int, cell: Vector2i) -> void:
+func add_stationary_guest(slot: int, sprite: int, cell: Vector2i, sleeping := false) -> void:
 	var npc := RomData.RomNpc.new()
 	npc.place = place
 	npc.slot = slot
@@ -151,6 +180,8 @@ func add_stationary_guest(slot: int, sprite: int, cell: Vector2i) -> void:
 	npc.x = cell.x
 	npc.y = cell.y
 	npc.x_packed = 0x80
+	if sleeping:
+		npc.sprite_flags = 0x80
 	var actor: NpcMotionRules.NpcMotionState = NpcMotionRules.create(npc)
 	actor.direction = 2
 	actor.visible = true
@@ -337,56 +368,34 @@ func clear_kong_ming_wake_memento() -> void:
 
 
 func begin_sima_bed_scene(state) -> void:
-	# A5EE copies six screen/graphic rows into source actors8..10;
-	# their original world coordinates and dialogue bytes are retained.
 	var party: Array = state.map_party_ids()
 	synchronize_party_graphics(state)
 	use_party_graphic_cache = false
-	for index in range(3):
-		var slot: int = index + 5
-		var actor = get_actor(state.place, slot)
-		if actor == null:
-			actor = MotionRulesScript.NpcMotionState.new()
-			actor.place = state.place
-			actor.slot = slot
-			actors.append(actor)
-		if not definitions.has(slot):
-			var fresh = RomDataScript.RomNpc.new()
-			fresh.place = state.place
-			fresh.slot = slot
-			definitions[slot] = fresh
-		actor.appearance_id_override = party[index] if index < party.size() else -1
-		actor.visible = index < party.size()
-		actor.flags = 0x4C | (0x80 if actor.visible else 0)
-		actor.visibility_override = 1 if actor.visible else 0
-		actor.direction = 2
-		actor.screen_position_override = true
-		actor.screen_x = WorldVisualRules.CAMERA_ANCHOR_X
-		actor.screen_y = WorldVisualRules.CAMERA_ANCHOR_Y + WorldVisualRules.SPRITE_Y_OFFSET - index * 16
-		actor.transpose_image = true
-		actor.scripted = false
-		actor.animation_counter = 0
+	for index in mini(party.size(), SIMA_PILLOWS.size()):
+		add_stationary_guest(SIMA_BED_SLOT + index, party[index], SIMA_PILLOWS[index], true)
 	party_trail.set_visibility_mask(0)
 
 
 func end_sima_bed_scene(state) -> void:
-	for slot in range(5, 8):
+	for slot in range(SIMA_BED_SLOT, SIMA_BED_SLOT + SIMA_PILLOWS.size()):
 		var actor = get_actor(place, slot)
-		if actor == null:
-			continue
-		actor.flags = 0
-		actor.visible = false
-		actor.visibility_override = 0
-	# A663 restores only the live formation's first three actor flags;
-	# their E495 positions and poses are left intact.
+		if actor != null:
+			actors.erase(actor)
+			definitions.erase(slot)
+	# 队长在原落脚点起身。跟随者沿过道向右排开，向上排会站在中铺上。
+	for index in range(1, PartyTrail.VISIBLE_SLOTS):
+		var follower = PartyTrail.copy(state.world_trail[0])
+		follower.x += index
+		state.world_trail[index] = follower
+	party_trail.attach(state)
 	var count: int = state.map_party_ids().size()
 	party_trail.set_visibility_mask((1 << count) - 1)
 
 
 func restore_sima_return_party_flags(state) -> void:
-	# A54F sets bit80 on all three cached map actors after9AEF.
-	# With fewer live officers, an actual old graphic may reappear;
-	# it stays a display cache entry, not a revived party member.
+	# 不足三人时保留起身时的实际人数，避免旧队友从缓存重新出现。
+	if state.map_party_ids().size() < PartyTrail.VISIBLE_SLOTS:
+		return
 	synchronize_party_graphics(state)
 	use_party_graphic_cache = true
 	party_trail.set_visibility_mask(7, 3)

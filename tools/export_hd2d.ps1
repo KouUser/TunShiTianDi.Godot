@@ -1,10 +1,11 @@
 ﻿# Both platforms use the same 2D canvas. The standard template includes FastNoiseLite.
 param(
-    [string]$Godot = $(if ($env:GODOT) { $env:GODOT } else { 'godot' }),
+    [string]$Godot = $env:GODOT,
     [switch]$Versioned
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$Godot = & (Join-Path $PSScriptRoot 'resolve_godot.ps1') -Godot $Godot
 $folder = Join-Path $root 'build\HD2D'
 $archive = Join-Path $root 'build\TunShiTianDi-HD2D.zip'
 if ($Versioned) {

@@ -273,16 +273,11 @@ static func start_sima_thunder(app, first_battle: bool) -> void:
 	app.audio_player.effect(4)
 	app.transition_music_held = true
 	app.transition_music = app.audio_player.current_music
-	var stages: Array = []
-	for pair in range(20):
-		var flash := GameTransitions.VisualStage.new()
-		flash.frames = 1
-		flash.sima_white_battle_window = true
-		stages.append(flash)
-		var gap := GameTransitions.VisualStage.new()
-		gap.frames = 1
-		stages.append(gap)
-	app.begin_visual_transition(stages, func() -> void:
+	# 沿用落雷音效和 40 帧的对白间隔，交给战场渐变两次雷光，避免逐帧黑白交替。
+	var thunder := GameTransitions.VisualStage.new()
+	thunder.frames = 40
+	thunder.sima_thunder = true
+	app.begin_visual_transition([thunder], func() -> void:
 		app.mode = ScreenMode.BATTLE
 		show_sima_text(app, 0x2C9, 0x88, 0 if first_battle else 1, 2,
 				func() -> void: start_sima_recovery(app)))
@@ -294,11 +289,9 @@ static func start_sima_recovery(app) -> void:
 	app.transition_music = app.audio_player.current_music
 	var stages: Array = []
 	app.add_screen_fade(stages, true, false)
-	# Unchanged selected-ROM E937/A593 trace: 20-frame fadeout,
-	# 32 explicit waits plus 26 map/CHR/OAM load frames, Y3 fadein,
-	# then 7 field/window setup frames before the wake text starts.
+	# 保留落雷后换到卧床场景的 26 帧，去掉换场前的 32 帧空等。
 	var bed := GameTransitions.VisualStage.new()
-	bed.frames = 58
+	bed.frames = 26
 	bed.black = true
 	bed.enter = func() -> void:
 		app.battle = null

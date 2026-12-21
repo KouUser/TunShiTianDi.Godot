@@ -14,9 +14,8 @@ const RUINS_CELLS := [
 ]
 const SEAL_RECEIVED := CampaignContracts.CampaignFlags.IMPERIAL_SEAL_RECEIVED
 const INTRO := "天下虽定，时空却已错乱。\n可敢闯过四关，再会故人？\n途中不能折返，请先备好丹药。"
-const REPORTS := ["", "袁术已败。沿此路向右出洞，便是成都。", "刘璋已降。进成都城，追击曹操！",
-		"曹操已败。进鲁城，前往洛阳决战！"]
-const FIELD_GROUND := [2, 3, 6, 8, 0x0a, 0x0b, 0x39, TimeRiftMap.RUBBLE]
+const REPORTS := ["", "袁术已败。沿此路向右出洞，便是成都。", "刘璋已降。可入成都城，\n出城后便去追击曹操！",
+		"曹操已败。可入鲁城，\n出城后便去洛阳决战！"]
 const SEALED := "一股强大的力量阻止你进入"
 
 
@@ -92,7 +91,8 @@ static func try_talk(app, npc) -> bool:
 	if state.flag(SEAL_RECEIVED):
 		prompt = "咦，我是不是在哪儿见过你？\n我记得……好像还把一件要紧的东西\n交给你保管了。\f" + prompt
 	_say(app, prompt, func() -> void:
-		app.show_field_confirmation(app.dialogue, accept, app.return_to_world))
+		GameDialogue.show_story_confirmation(app, accept,
+			"也好，进了山洞可就回不了头了。\n等你准备好了，再来洛阳找我吧。"))
 	return true
 
 
@@ -128,7 +128,7 @@ static func enter_stage(app, stage: int) -> void:
 		state.rift_gate_open = false
 		state.x = start.x
 		state.y = start.y
-		state.direction = 0 if stage in [1, 3] else 2
+		state.direction = TimeRiftMap.FACING[stage]
 		state.field_tactic_cave_entry_warp_id = -1
 		state.returns.clear()
 		app.starting_house_music = false
@@ -136,63 +136,80 @@ static func enter_stage(app, stage: int) -> void:
 	app.start_scene_transition(change, true)
 
 
-## 只认当前关的一个目标，北侧道路上的成都城也可以从背面接敌。
+## 二代城楼周边可走，只有走向正门才接敌。
 static func approach(app, x: int, y: int) -> bool:
 	var state: GameState = app.state
-	if state.rift_stage == 0 or state.rift_gate_open or not state.campaign_cleared:
+	if state.rift_stage == 0 or state.rift_gate_open or not state.campaign_cleared \
+			or state.place not in [TimeRiftMap.CAVE, TimeRiftMap.WORLD]:
 		return false
 	var point := TimeRiftMap.cell(x, y)
 	var gate: Vector2i = TimeRiftMap.GATES[state.rift_stage]
 	if state.rift_stage == 1:
 		if point != TimeRiftMap.YUAN_SHU and point != TimeRiftMap.EXIT:
 			return false
-	elif point != gate and point != gate + Vector2i.UP:
+	elif point != gate:
 		return false
 	TimeRiftBattle.challenge(app)
 	return true
 
 
-static func can_enter(db, state: GameState, x: int, y: int) -> bool:
+## 入口在迈步前处理，回程落在进门前的空地，避免一出门又换场。
+static func is_transfer(state: GameState, x: int, y: int) -> bool:
+	var point := TimeRiftMap.cell(x, y)
 	var stage := state.rift_stage
-	if stage < 1 or stage > 4 or not state.campaign_cleared:
+	if TimeRiftMap.SITE_NAMES.has(state.place):
+		return TimeRiftMap.site_tile(state.place, point) == TimeRiftMap.TRANSFER
+	return stage > 0 and not (stage == 1 and point == TimeRiftMap.EXIT) \
+			and TimeRiftMap.route_at(stage, point) == TimeRiftMap.TRANSFER
+
+
+static func transfer(app, x: int, y: int) -> bool:
+	var state: GameState = app.state
+	if not state.campaign_cleared or state.rift_stage < 2:
 		return false
 	var point := TimeRiftMap.cell(x, y)
-	if not TimeRiftMap.BOUNDS[stage].has_point(point):
-		return false
-	if point == TimeRiftMap.GATES[stage]:
-		return state.rift_gate_open and stage < 4
-	var block: int = db.block_at(x, y, 2 if stage == 1 else 0, state.map_variants, state.place)
-	if stage == 1:
-		if point.y >= TimeRiftMap.ENTRANCE.y or (point == TimeRiftMap.YUAN_SHU and not state.rift_gate_open):
+	var target := TimeRiftMap.destination(state.rift_stage, state.place, point)
+	if target >= 0:
+		if state.place == TimeRiftMap.WORLD and point == TimeRiftMap.GATES[state.rift_stage] and not state.rift_gate_open:
 			return false
-		return block in HdTerrain.CAVE_FLOOR or block in [1, 2]
-	# 城门、民居、渡口、回头的关隘都不可穿越，穿墙设置也不绕过关卡边界。
-	return block in FIELD_GROUND
-
-
-## 只拦截换场入口。二代的南洞口、成都桥头和鲁城南关没有一代的门或楼梯标记。
-static func blocks_transfer(state: GameState, x: int, y: int, behavior: int) -> bool:
-	var point := TimeRiftMap.cell(x, y)
-	var stage := state.rift_stage
-	if stage < 1 or stage > 4 or point == TimeRiftMap.GATES[stage]:
-		return false
-	if behavior == 0x0e or behavior == 0x0f:
+		var page: Dictionary = TimeRiftMap.sites()[str(target)]
+		var entry := TimeRiftMap.encoded(Vector2i(page.spawnX, page.spawnY))
+		var enter := func() -> void:
+			var ret := GameState.WorldReturn.new()
+			ret.place = state.place
+			ret.x = state.x
+			ret.y = state.y
+			ret.direction = (state.direction + 2) % 4
+			state.returns.append(ret)
+			state.place = int(page.place)
+			state.x = entry.x
+			state.y = entry.y
+			state.direction = 0
+			app.reset_world_visuals()
+		app.start_scene_transition(enter, true)
 		return true
-	match stage:
-		1:
-			return point == TimeRiftMap.ENTRANCE or point == TimeRiftMap.ENTRANCE + Vector2i.LEFT
-		2:
-			return point == TimeRiftMap.START[2] + Vector2i.UP
-		3:
-			var south_gate: Vector2i = TimeRiftMap.START[3] + Vector2i.DOWN
-			return point == south_gate or point == south_gate + Vector2i.RIGHT
-	return false
+	if not TimeRiftMap.SITE_NAMES.has(state.place) or state.returns.is_empty():
+		return false
+	# 从屋内出来只退一层。胜后重访沿途关隘也不推进关数。
+	if state.rift_gate_open and state.place == TimeRiftMap.destination(
+			state.rift_stage, TimeRiftMap.WORLD, TimeRiftMap.GATES[state.rift_stage]):
+		enter_stage(app, state.rift_stage + 1)
+		return true
+	var leave := func() -> void:
+		var ret: GameState.WorldReturn = state.returns.pop_back()
+		state.place = ret.place
+		state.x = ret.x
+		state.y = ret.y
+		state.direction = ret.direction
+		app.reset_world_visuals()
+	app.start_scene_transition(leave, true)
+	return true
 
 
 static func land(app) -> void:
 	var state: GameState = app.state
-	if state.rift_gate_open and TimeRiftMap.cell(state.x, state.y) == TimeRiftMap.GATES[state.rift_stage]:
-		enter_stage(app, state.rift_stage + 1)
+	if state.place == TimeRiftMap.CAVE and state.rift_gate_open and TimeRiftMap.cell(state.x, state.y) == TimeRiftMap.EXIT:
+		enter_stage(app, 2)
 
 
 static func return_home(app, victory: bool) -> void:
@@ -216,6 +233,7 @@ static func return_home(app, victory: bool) -> void:
 		message += "\n是否保存本次战果？"
 		completed = func() -> void:
 			var save := func() -> void: GameRecords.open_save(app, app.return_to_world, app.return_to_world)
-			app.show_field_confirmation(app.dialogue, save, app.return_to_world)
+			GameDialogue.show_story_confirmation(app, save,
+				"好，这次就先不存了。\n离开游戏前，别忘了自己存档。")
 	GameTransitions.start_battle_return_transition(app, func() -> void:
 		_say(app, message, completed, victory))

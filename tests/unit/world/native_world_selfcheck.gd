@@ -1,6 +1,5 @@
 # tests/unit/world/native_world_selfcheck.gd
 # 原生世界呈现器（WorldScene：TileMapLayer×4 + Sprite2D 池 + Camera2D）
-# 与命令流 oracle（WorldView.Draw）的逐格对照 headless 自检。
 # 运行：Godot --headless --path <proj> -s res://tests/unit/world/native_world_selfcheck.gd
 #
 # 断言面：
@@ -15,7 +14,7 @@
 #     camera_x 相消）。
 #  6. 键控门控：同键重复 render 不重建（map_rebuilds/water_rebuilds 不涨），
 #     宝箱位掩码变化触发重建。
-extends SceneTree
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -24,17 +23,6 @@ const WorldActorsScript := preload("res://game/world/world_actors.gd")
 const PartyTrailScript := preload("res://game/state/party_trail.gd")
 const CampaignRuntimeScript := preload("res://game/story/campaign_runtime.gd")
 const WorldViewScript := preload("res://game/world/world_view.gd")
-const NativeWorldSceneScript := preload("res://game/world/world_scene.gd")
-
-var _fails := 0
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _cell_count(layer: TileMapLayer) -> int:
@@ -62,6 +50,48 @@ func _cell_set(layer: TileMapLayer) -> Dictionary:
 	return cells
 
 
+func _check_sima_beds(database: RomDatabase, art: RomArt) -> void:
+	var state := GameState.new_game()
+	state.place = 1
+	state.x = 52
+	state.y = 21
+	state.direction = 2
+	var trail := PartyTrail.new()
+	var actors := WorldActors.new(database, trail)
+	var navigation := WorldNavigation.new(database)
+	navigation.lookup_npc = actors.npc_at
+	var view := WorldView.new(database, navigation, art, actors, trail)
+	var campaign := CampaignRuntime.new(database)
+	for count in [3, 2, 1]:
+		state.party.resize(count)
+		trail.reset(state, true)
+		actors.enter_scene(state, campaign)
+		var original := actors.actors.duplicate()
+		var party := state.map_party_ids()
+		actors.begin_sima_bed_scene(state)
+		_ok(trail.visibility_mask == 0, "卧床期间隐藏行走队伍")
+		for width in [256, 428, 534]:
+			var draws := []
+			view.collect_actors(width, state, state.x * 16, ViewportRules.tile_y_to_pixel_y(state.y), 1.0, draws)
+			var sleepers := {}
+			for draw: WorldActorDraw in draws:
+				if draw.bed and draw.under_quilt:
+					sleepers[draw.id] = draw.world_position
+			_ok(sleepers.size() == count, "%d 宽、%d 名卧床人物" % [width, count])
+			for i in party.size():
+				var y := 22 - 2 * i
+				var pillow := Vector2(51 * 16, ViewportRules.tile_y_to_pixel_y(y) + WorldVisualRules.SPRITE_Y_OFFSET)
+				_ok(sleepers.get(party[i]) == pillow, "第 %d 人头朝左，落在第 %d 行的枕头上" % [i + 1, y])
+		actors.end_sima_bed_scene(state)
+		actors.restore_sima_return_party_flags(state)
+		_ok(actors.actors == original and trail.visibility_mask == (1 << count) - 1, "起身后只留下原客栈 NPC 和行走队伍")
+		for i in count:
+			var cell = state.world_trail[i]
+			_ok(view.navigation.can_enter(state, cell.x, cell.y) and
+					trail.pixel_position(state, i, 1.0) == Vector2((52 + i) * 16, ViewportRules.tile_y_to_pixel_y(21)),
+					"第 %d 人在过道起身" % [i + 1])
+
+
 func _initialize() -> void:
 	var database = RomDatabaseScript.load_data()
 	_ok(database != null, "RomDatabase.Load")
@@ -87,7 +117,6 @@ func _initialize() -> void:
 	var visual_x := float(state.x * 16)
 	var visual_y := float(ViewportRules.tile_y_to_pixel_y(state.y))
 
-	# ── oracle：命令流一帧（rasterize=false 只记命令）──
 	var screen := PixelScreen.new()
 	screen.rasterize = false
 	screen.clear(Color8(0, 0, 0, 255))
@@ -231,6 +260,7 @@ func _initialize() -> void:
 		_ok(_cell_set(stitched.water_layer) == _cell_set(scene.water_layer)
 				and _cell_set(stitched.shore_layer) == _cell_set(scene.shore_layer),
 				"拼接地图保留水面和岸线")
+	_check_sima_beds(database, art)
 	stitched.free()
 
 	# 6. 键控门控：同键不重建；宝箱位掩码（开宝箱）触发重建

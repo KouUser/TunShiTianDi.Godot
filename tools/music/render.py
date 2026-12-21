@@ -13,7 +13,8 @@ import numpy as np
 import pyloudnorm
 import soundfile as sf
 from arrangement import WAR, Stage
-from charts import SCORES
+from charts import RIFT_LOOPS, SCORES
+from enhancement import desk_gains, normalize, read_lead, rhythm
 from instruments import RATE, band, seconds, taper
 from scipy import signal
 
@@ -34,6 +35,7 @@ def hall(stage, stems):
     rng = np.random.default_rng(29044 + int(stage.k, 16))
     dry = np.zeros_like(stage.tracks["folk"])
     send = np.zeros_like(dry)
+    gains = desk_gains(stage.k)
     for name, (level, distance, cutoff) in BALANCE.items():
         x = band(stage.tracks.pop(name), cutoff, 16400)
         x *= level
@@ -45,8 +47,10 @@ def hall(stage, stems):
                 RATE,
                 subtype="FLOAT",
             )
+        x = normalize(x, gains[name], stage.end - stage.start)
         dry += x
         send += distance * x
+    rhythm(stage, dry)
     send = band(send, 147, 7200)
     t = seconds(2.83)
     for c in range(2):
@@ -62,7 +66,13 @@ def hall(stage, stems):
 
 def stage_mix(key, score, start, end, stems):
     stage = Stage(key, start, end)
-    stage.play_score(score)
+    if key in RIFT_LOOPS:
+        # The sequel's two upper voices are already present in the FC track.
+        # Give the sampled desks an independent answer on the bass changes.
+        stage.orchestrate()
+        stage.percussion([])
+    else:
+        stage.play_score(score)
     for kind in ("violin", "cello"):
         if stage.counts[kind] == 0:
             raise ValueError(f"Missing string desk {kind} in {key} at {start}")
@@ -70,12 +80,25 @@ def stage_mix(key, score, start, end, stems):
 
 
 def render_one(args):
-    key, track, score, target, stems = args
+    key, track, score, target, stems, pcm, hashes = args
     start = track["loopStartSamples"]
     end = track["loopEndSamples"] or track["recordedSamples"]
-    intro, events = stage_mix(key, score, 0, start or end, stems)
+    rift = key in RIFT_LOOPS
+    intro, events = stage_mix(key, score, 0, end if rift else start or end, stems)
     mix = np.zeros((end, 2), "f")
-    if start:
+    if rift:
+        mix[:] = intro[:end]
+        tail = intro[end:]
+        mix[start : start + len(tail)] += tail
+        mix += read_lead(MUSIC, None, hashes, key, end, False)[:, None]
+        # The one-file FC2 stream crosses this point both on first play
+        # and on repeat. Land at zero on either side of the loop marker.
+        w = taper(np.linspace(0, 1, 96, dtype="f"))[:, None]
+        mix[start - len(w) : start] *= w[::-1]
+        mix[start : start + len(w)] *= w
+        mix[-len(w) :] *= w[::-1]
+        loop_events = {}
+    elif start:
         mix[:start] = intro[:start]
         del intro
         repeat, loop_events = stage_mix(key, score, start, end, stems)
@@ -89,6 +112,8 @@ def render_one(args):
         w = taper(np.linspace(0, 1, n, dtype="f"))[:, None]
         mix[start - n : start] *= 1 - w
         mix[start - n : start] += loop[-n:] * w
+        mix[:start] += read_lead(MUSIC, pcm, hashes, key, start, True)[:, None]
+        loop += read_lead(MUSIC, pcm, hashes, key, length, False)[:, None]
         ramp = taper(np.linspace(0, 1, 144, dtype="f"))[:, None]
         mix[start - len(ramp) : start] *= ramp[::-1]
         loop[: len(ramp)] *= ramp
@@ -96,6 +121,7 @@ def render_one(args):
         del repeat, tail
     else:
         mix[:] = intro[:end]
+        mix += read_lead(MUSIC, pcm, hashes, key, end, False)[:, None]
         n = round(0.16 * RATE)
         mix[-n:] *= taper(np.linspace(1, 0, n, dtype="f"))[:, None]
         loop_events = {}
@@ -108,8 +134,11 @@ def render_one(args):
     mix = 0.88 * np.tanh(mix / 0.88)
     if not np.isfinite(mix).all():
         raise ValueError(f"Invalid mix for track {key}")
-    outputs = [("", mix[start:])]
-    if start:
+    outputs = [("", mix if rift else mix[start:])]
+    if rift:
+        target = target / "Rift"
+        target.mkdir(exist_ok=True)
+    elif start:
         outputs.append(("_intro", mix[:start]))
     for suffix, data in outputs:
         dest = target / f"music_{key}{suffix}.ogg"
@@ -147,6 +176,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tracks", nargs="*", choices=None, help="hexadecimal song IDs, e.g. 22 26")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--fc-wav", type=Path, help="optional directory of verified lossless campaign masters")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--stems", action="store_true", help="write the four dry submixes for review")
     args = parser.parse_args()
@@ -154,12 +184,19 @@ def main():
         parser.error("Render into a separate directory and audition before replacing game audio.")
     catalog = json.loads((MUSIC / "audio_catalog.json").read_text("utf-8-sig"))
     table = {f"{t['id']:02x}": t for t in catalog["tracks"] if t["kind"] == "music"}
+    hashes = {x["file"]: x["sha256"] for x in catalog["files"]}
+    for key, offset in RIFT_LOOPS.items():
+        info = sf.info(MUSIC / "FC2" / f"music_{key}.ogg")
+        table[key] = {"label": "时空错乱 " + key, "loopStartSamples": offset, "loopEndSamples": info.frames}
     scores = json.loads((HERE / "score.json").read_text("utf-8"))
     args.out.mkdir(parents=True, exist_ok=True)
     stems = args.out / "stems" if args.stems else None
     if stems:
         stems.mkdir(exist_ok=True)
-    work = [(k, table[k], scores[k], args.out, stems) for k in (args.tracks or SCORES)]
+    work = [
+        (k, table[k], scores.get(k), args.out, stems, args.fc_wav, hashes)
+        for k in (args.tracks or SCORES)
+    ]
     report = {}
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         for k, stats in pool.map(render_one, work):

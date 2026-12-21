@@ -1,4 +1,8 @@
-extends SceneTree
+# 运行：Godot --headless --path <proj> -s res://tests/unit/story/campaign_selfcheck.gd
+# 状态基线：RomDatabase.Load() + GameState.NewGame(false)
+#   （flags = {0x6505,0x6528,0x6529,0x6543..0x6547,0x654E}，storyPhase=1，
+#    party = A8/A9/AA，returns = [(311,121,0,2),(380,377,0x7F,2)]）。
+extends "res://tests/unit/self_check.gd"
 
 const RomDatabaseScript := preload("res://game/data/rom_database.gd")
 const GameStateScript := preload("res://game/state/game_state.gd")
@@ -7,16 +11,6 @@ const Contracts := preload("res://game/story/campaign_contracts.gd")
 const SiegeScript := preload("res://game/story/siege_rules.gd")
 const TransitionScript := preload("res://game/world/world_transition_rules.gd")
 const FixedVictoryScript := preload("res://game/story/fixed_victory_rules.gd")
-
-var _fails := 0
-
-
-func _ok(cond: bool, label: String) -> void:
-	if cond:
-		print("  ok  ", label)
-	else:
-		_fails += 1
-		printerr("  FAIL ", label)
 
 
 func _find_npc(db, place: int, slot: int):
@@ -105,10 +99,36 @@ func _sishui(db) -> void:
 			and state.recruit(join.id, db)[0] and db.character(join.id).name == "杨谨", "营地招募杨谨")
 
 
+func _chengdu_couriers(db: RomDatabase) -> void:
+	var state := GameState.new_game(false)
+	state.place = 0x24
+	state.returns.back().place = 0x5D
+	state.set_flag(Contracts.CampaignFlags.story_bit(0x12), true)
+	var actors := WorldActors.new(db, PartyTrail.new())
+	var campaign := CampaignRuntime.new(db)
+	actors.enter_scene(state, campaign)
+	_ok(actors.definition(actors.get_actor(0x24, 0)).general_id == 0xA8, "成都主位保留刘备")
+	var reports := [0x226, 0x227, 0x229]
+	for slot in range(1, 4):
+		var actor = actors.get_actor(0x24, slot)
+		var npc = actors.definition(actor)
+		_ok(not actor.visible and actors.deployed_dialogues[slot] == reports[slot - 1],
+				"成都第%d名传令兵候场并保留对应急报" % slot)
+		actor.visible = true
+		_ok(npc.general_id == 0xEE and not db.character(npc.general_id).has_portrait
+				and actors.npc_at(0x24, actor.x, actor.y).general_id == 0xEE,
+				"成都第%d名传令兵再次交谈不冒用武将身份" % slot)
+		actor.visible = false
+	state.place = 0x58
+	actors.enter_scene(state, campaign)
+	_ok(actors.definition(actors.get_actor(0x58, 1)).general_id == 0xCC, "晋都的吕蒙仍用本人身份")
+
+
 func _initialize() -> void:
 	var db = RomDatabaseScript.load_data()
 	_entrance_edges(db)
 	_sishui(db)
+	_chengdu_couriers(db)
 	_ok(db != null and db.data != null, "RomDatabase.Load()")
 	var state = GameStateScript.new_game(false)
 	var rt = CampaignRuntimeScript.new(db)
@@ -198,6 +218,10 @@ func _initialize() -> void:
 
 	# ===== 5) LuoGate（PollLuoGate 属主：CampaignLuoGate 分部） =====
 	var s4 = GameStateScript.new_game(false)
+	s4.place = 0x23
+	var prisoner = _find_npc(db, s4.place, 0)
+	_ok(rt.npc_visible(prisoner, s4) and rt.resolve_callback(0xAEDE, s4)[0].id == 0x209,
+		"撞门前刘璋仍在牢内，提示撞门")
 	s4.x = 196
 	s4.y = 710
 	var opened := false
@@ -207,6 +231,8 @@ func _initialize() -> void:
 	_ok(s4.flag(f.story_bit(0x15)) and s4.map_variants[9] == 1 and s4.direction == 0,
 		"开门后 StoryBit(0x15)=1、mapVariants[9]=1、direction=0")
 	_ok(rt.luo_gate_push_count == 0, "开门后 pushCount 归零")
+	_ok(rt.npc_visible(prisoner, s4) and rt.resolve_callback(0xAEDE, s4)[0].id == 0x20A,
+		"开门刷新后刘璋仍可交谈，切换为获救对白")
 
 	#        key_events_selfcheck.gd 的 EV 推导，_sig 形态两边一致可直接全等比较） =====
 	_ok(rt.key_events != null, "keyEvents 伴生实例已注入（_init → CampaignKeyEventsScript.new(db)）")

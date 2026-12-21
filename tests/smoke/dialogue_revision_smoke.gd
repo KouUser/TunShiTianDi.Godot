@@ -96,7 +96,7 @@ func _initialize() -> void:
 	var original: RomDatabase = RomDatabase.load_data()
 	var ctx := _context(db)
 	var fmt := RomTextFormatter.new(db)
-	var font: Font = load(UiSkin.RESOURCE_PATH + "SourceHanSerifSC-Heavy.otf")
+	var font: Font = UiSkin.FONT
 	var glyphs := {}
 	var pages := 0
 	var skipped := 0

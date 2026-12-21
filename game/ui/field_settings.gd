@@ -55,17 +55,19 @@ static func _toggle(label: String, enabled: bool, setter: Callable) -> Option:
 			func(index: int): setter.call(index == 1))
 
 
-static func _reward(label: String, value: int, setter: Callable) -> Option:
+static func _reward(label: String, getter: Callable, setter: Callable) -> Option:
 	var levels := GameplaySettings.REWARD_MULTIPLIERS.duplicate()
 	levels.sort()
 	var labels := levels.map(func(n): return str(n) + "倍")
-	return Option.new(label, labels, levels.find(value),
+	var option := Option.new(label, labels, levels.find(getter.call()),
 			func(index: int): setter.call(levels[index]))
+	option.read_index = func(): return levels.find(getter.call())
+	return option
 
 
 static func show(app, selection := 0) -> void:
 	var common := "文字、音量、音乐、按键记忆"
-	var display := "字体、描边、CRT、HD-2D"
+	var display := "字体、头像、描边、CRT、HD-2D"
 	var mapping := "键盘、手柄"
 	if GameDisplay.touch_enabled:
 		common = "文字、音量、音乐、按键记忆、虚拟键"
@@ -91,13 +93,13 @@ static func _show_group(app, entries: Array) -> void:
 
 
 static func _show_common(app) -> void:
-	var volume := clampi(roundi(_get_master_volume() * 4.0), 0, 4)
+	var volume := GameplaySettings.master_volume()
 	var entries := [
 		Option.new("文字速度", ["正常", "瞬间"], int(GameplaySettings.instant_dialogue()),
 				func(i: int): GameplaySettings.set_instant_dialogue(i == 1)),
 		Option.new("音量", ["0%", "25%", "50%", "75%", "100%"], volume,
-				func(i: int): _set_master_volume(i * 0.25)),
-		Option.new("背景音乐", ["FC版", "新版"], int(not GameplaySettings.fc_bgm()),
+				GameplaySettings.set_master_volume),
+		Option.new("背景音乐", ["FC版", "增强版"], int(not GameplaySettings.fc_bgm()),
 				func(i: int): GameplaySettings.set_fc_bgm(i == 0)),
 		_toggle("按键记忆", GameplaySettings.input_memory(), GameplaySettings.set_input_memory),
 	]
@@ -114,6 +116,7 @@ static func _show_common(app) -> void:
 static func _show_display(app) -> void:
 	var entries := [
 		_toggle("像素字体", GameplaySettings.pixel_font(), GameplaySettings.set_pixel_font),
+		Option.new("武将头像", ["默认", "一代", "二代"], GameplaySettings.portrait_style(), GameplaySettings.set_portrait_style),
 		_toggle("人物描边", GameplaySettings.actor_outline(), GameplaySettings.set_actor_outline),
 		_toggle("CRT滤镜", GameplaySettings.crt_filter(), GameplaySettings.set_crt_filter),
 		_toggle("HD-2D透视", GameplaySettings.hd2d_perspective(), GameplaySettings.set_hd2d_perspective),
@@ -136,8 +139,8 @@ static func _show_assists(app) -> void:
 	_show_group(app, [
 		_toggle("随机遇敌", not GameplaySettings.skip_random_encounters(),
 				func(enabled: bool): GameplaySettings.set_skip_random_encounters(not enabled)),
-		_reward("战斗经验", GameplaySettings.experience_multiplier(), GameplaySettings.set_experience_multiplier),
-		_reward("战斗金钱", GameplaySettings.gold_multiplier(), GameplaySettings.set_gold_multiplier),
+		_reward("战斗经验", GameplaySettings.experience_multiplier, GameplaySettings.set_experience_multiplier),
+		_reward("战斗金钱", GameplaySettings.gold_multiplier, GameplaySettings.set_gold_multiplier),
 		_toggle("兵粮不消耗", GameplaySettings.no_food_consumption(), GameplaySettings.set_no_food_consumption),
 		_toggle("穿墙", GameplaySettings.walk_through_walls(), GameplaySettings.set_walk_through_walls),
 	])
@@ -146,11 +149,3 @@ static func _show_assists(app) -> void:
 static func _show_mapping(app) -> void:
 	app.menu = InputMappingMenu.new(app.touch_controls, show.bind(app, app.menu.selection))
 	GameFieldOverview.present_field_list(app, GameMenus.FieldCommand.SETTINGS)
-
-
-static func _set_master_volume(linear: float) -> void:
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Master"), linear_to_db(linear))
-
-
-static func _get_master_volume() -> float:
-	return db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Master")))

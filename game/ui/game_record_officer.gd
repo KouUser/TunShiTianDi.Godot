@@ -187,7 +187,7 @@ static func start_record_officer_fade(app, completed: Callable, at_black: Callab
 	var stages: Array = []
 	app.add_screen_fade(stages, true, false)
 	var black := GameTransitions.VisualStage.new()
-	black.frames = 60
+	black.frames = TransitionRules.STORY_BLACK_FRAMES
 	black.black = true
 	black.enter = func() -> void:
 		if generation != app.record_officer_generation:

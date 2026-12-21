@@ -1,3 +1,44 @@
+# tests/smoke/native_opening_smoke.gd
+# 运行：Godot --path <proj> -s res://tests/smoke/native_opening_smoke.gd
+#       可选 `-- --native-output <dir>`。
+#       同口径：非编辑器、非 batchmode、Windows、非 Null 图形），headless 下
+#       该项必红（stubs_SDA.md 红项 R3）。
+#
+# ── 起手式（shop_selfcheck.RTB2 + native_display_smoke 先例）───────────────
+# _initialize：add_child 真实 GameApplication（只读，不改 GameApplication.gd），
+# 再 add_child 驱动节点（兄弟顺序在 app 之后 ⇒ 每帧驱动 _process 跑在
+# 首个 Update 前，frame==0 ≤2 成立）。
+#
+# - Time.realtimeSinceStartup → Time.get_ticks_msec()/1000.0
+# - Time.frameCount → Engine.get_process_frames()；Time.renderedFrameCount →
+#   Engine.get_frames_drawn()。
+# - app.enabled → app.is_processing()/set_process()（_process=Update+LateUpdate
+#   同生共死，语义一致）。
+#   以 has_method 验收；dialogue/completion 字段以 `"dialogue" in app` /
+#   DialoguePanel 原型 `"completion" in proto` 验收。
+#   位掩码字段 ≥0 覆盖键盘（game_luo_gate.SampleFieldButtons L111-112 现网
+#   消费面）。驱动本地三拍 release(0)/press(0x80)/release(0) 状态机，每拍恰好
+#   终拍复位 -1 恢复自动采样。若 RTF2 的 validationDialogueButtons 字段尚未
+#   集成（stubs_SDA.md 红项 R2），回退到面板公开面
+#   一次性登记，断言不减）。
+#   lambda 绑定参数不含捕获（探针实测 get_bound_arguments()==[]），该路径不可
+#   FormatRomText + ReferenceFieldLayout/ApplyOriginalRecordParagraphIndent +
+#   DialoguePanel._init 同序换行（rstrip("\f")/split/Wrap(144)/pop_front），
+# - ui.ActiveCommandGraphics → 呈现帧命令按 pixel_screen_view._draw_command
+#   分发规则计数（Text≠"" / texture≠null / Width>0&&Height>0 各计 1；宽画布
+#   世界层由 extendedWorldView 呈现不计入，本烟火的两个使用点——菜单图形、
+#   标题文字层——都在前景画布上，等价）。
+# - ui.ActiveActorCommands → 呈现帧 Layer=="Actor" 计数；ui.UsesFrozenFrame →
+#   mode==Transition 且 visualAfter!=null（冻结帧窗口等价）。
+# - ScreenCapture → 任务书规定读 PixelScreen 缓冲：CurrentFrameScreen()
+#   宽画布期即 WideCanvasWidth()，非固定 PixelScreen.Width=256 → 判据不写死
+#   256，登记 stubs_SDA.md R8 第②项）。
+# - 标题与界面使用同一个 UiSkin.FONT，按引用比较。
+# - Application.persistentDataPath → user://；JsonUtility → JSON.stringify；
+#   Application.Quit → quit()。report 纯平台元数据键改名 godotVersion /
+#   assemblyMvid 无等价物，非断言项，stubs_SDA.md R4 登记）；其余键名 1:1。
+# - Application.runInBackground：Godot 无焦点节流等价需求（验收不用键盘输入，
+#   注入全走 API），无字段可存，跳过并登记 R4。
 extends SceneTree
 
 
@@ -119,7 +160,7 @@ class OpeningDriver extends Node:
 		audio = app.audio_player
 		introduction = audio.introduction
 		looping = audio.looping
-		board_font = load(UiSkin.RESOURCE_PATH + "SourceHanSerifSC-Heavy.otf")
+		board_font = UiSkin.FONT
 		can_inject_dialogue_buttons = "validation_dialogue_buttons" in app
 		if not can_inject_dialogue_buttons:
 			push_warning("SD-A R2: app.validationDialogueButtons 未集成（RTF2），" +
@@ -417,7 +458,6 @@ class OpeningDriver extends Node:
 			"%03X" % last_dialogue)
 
 	func _rect_contains(b: Rect2i, x: int, y: int) -> bool:
-		# shim Rect2i（scripts/unity/rect_int.gd L16-19）成员名是 width/height，
 		# 旧写法 b.w/b.h 触发运行时软错（Invalid access to 'w' on Rect2i）⇒
 		# 该判定恒不成立 ⇒ lines 恒 0 ⇒ 本断言红（假红，非呈现缺口）。
 		# 不给共享 shim 新增 Contains（rect_int.gd L52 决策：只保留全工程用到的成员）。

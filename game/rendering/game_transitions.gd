@@ -15,7 +15,7 @@ class VisualStage extends RefCounted:
 	var encounter_frame: int = -1
 	var after: bool = false
 	var black: bool = false
-	var sima_white_battle_window: bool = false
+	var sima_thunder: bool = false
 	var field_backdrop_code: int = -1
 	var field_redraw_bottom_rows: int = -1
 	var source_chr_wipe: bool = false
@@ -152,7 +152,7 @@ static func begin_visual_transition(app, stages: Array, completed: Callable,
 	app.redraw_after_background = null
 	app.redraw_before_actors = null
 	app.redraw_after_actors = null
-	app.visual_before = initial if initial != null else capture_visual(app, app.mode, true, _has_sima_white(stages))
+	app.visual_before = initial if initial != null else capture_visual(app, app.mode, true, _has_sima_thunder(stages))
 	app.visual_after = app.visual_before
 	if redraw:
 		var window = app.dialogue.actor_window_bounds if (app.mode == ScreenMode.DIALOGUE and app.dialogue != null) else null
@@ -218,9 +218,9 @@ static func _has_redraw(stages: Array) -> bool:
 	return false
 
 
-static func _has_sima_white(stages: Array) -> bool:
+static func _has_sima_thunder(stages: Array) -> bool:
 	for stage in stages:
-		if stage.sima_white_battle_window:
+		if stage.sima_thunder:
 			return true
 	return false
 
@@ -283,12 +283,28 @@ static func add_screen_fade(app, stages: Array, fading_out: bool, after: bool,
 		elapsed += interval
 
 
+## 走到门口、上下楼及地图传送都在本帧落地，下一次呈现直接使用目标地图。
 static func start_scene_transition(app, change_scene: Callable, door_sound: bool) -> void:
 	if door_sound:
 		app.audio_player.stop_music()
 		app.audio_player.effect(SoundRules.effect(SoundRules.SoundCue.DOOR_TRANSITION))
 	change_scene.call()
 	app.return_to_world()
+
+
+## 前后两次推进剧情队列，分别在全黑时换场、在画面恢复后继续对白。
+static func start_story_transition(app, pump: Callable) -> void:
+	var stages: Array = []
+	add_screen_fade(app, stages, true, false)
+	var pause := VisualStage.new()
+	pause.frames = TransitionRules.STORY_BLACK_FRAMES
+	pause.black = true
+	pause.enter = func() -> void:
+		pump.call()
+		capture_transition_destination(app, ScreenMode.WORLD)
+	stages.append(pause)
+	add_screen_fade(app, stages, false, true)
+	begin_visual_transition(app, stages, pump)
 
 
 static func start_inn_transition(app) -> void:
@@ -309,24 +325,17 @@ static func start_rest_transition(app, recover: Callable, completed: Callable) -
 	app.transition_music = app.audio_player.current_music
 	var previous_music: int = app.transition_music
 	var stages: Array = []
-	var head := VisualStage.new()
-	head.frames = 10
-	stages.append(head)
 	add_screen_fade(app, stages, true, false)
+	# 淡出后立即播放住宿曲，保留原来的 120 帧休息和 20 帧淡入。
 	var black_stage := VisualStage.new()
-	black_stage.frames = 30
+	black_stage.frames = 120
 	black_stage.black = true
 	black_stage.enter = func() -> void:
 		app.menu = null
 		app.dialogue = null
-	stages.append(black_stage)
-	var inn_stage := VisualStage.new()
-	inn_stage.frames = 120
-	inn_stage.black = true
-	inn_stage.enter = func() -> void:
 		app.transition_music = SoundRules.INN_MUSIC
 		app.audio_player.track(app.transition_music)
-	stages.append(inn_stage)
+	stages.append(black_stage)
 	var reveal_world := func() -> void:
 		recover.call()
 		capture_transition_destination(app, ScreenMode.WORLD)
@@ -382,7 +391,7 @@ static func start_encounter_transition(app, initialize_battle: Callable, opening
 				destination.frame.prepare_encounter()
 				app.visual_after = destination
 	var black_stage := VisualStage.new()
-	black_stage.frames = 18 if fixed_battle else 39
+	black_stage.frames = 18 if fixed_battle else 12
 	black_stage.black = true
 	black_stage.enter = func() -> void:
 		initialize_battle.call()
@@ -394,7 +403,7 @@ static func start_encounter_transition(app, initialize_battle: Callable, opening
 		app.transition_music = app.battle_music_for_presentation()
 	stages.append(black_stage)
 	if not fixed_battle:
-		add_screen_fade(app, stages, false, true, 10)
+		add_screen_fade(app, stages, false, true, 5)
 	var finish_battle := func() -> void:
 		app.mode = ScreenMode.BATTLE
 		opening.call()

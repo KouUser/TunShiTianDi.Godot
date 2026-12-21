@@ -94,9 +94,6 @@ func begin(origin: Vector2, ratio: float, width: int) -> void:
 	art_anchor = Vector2(width * 0.5, 0.0)
 	has_backdrop = false
 	used_sprites = 0
-	for team in _formations:
-		for actor in team.values():
-			actor.reset()
 
 
 func unit(side: int, slot: int) -> BattleUnitView:
@@ -121,16 +118,27 @@ func place_sprite(layer: String, texture: Texture2D, source: Rect2, point: Vecto
 	if used_sprites == _pool.size():
 		var item := Sprite2D.new()
 		item.centered = false
-		item.region_enabled = true
+		item.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		item.name = "Sprite%d" % (used_sprites + 1)
 		$SpriteRoot.add_child(item)
 		_pool.append(item)
 	var node := _pool[used_sprites]
 	used_sprites += 1
-	# 这里的攻击帧已拼成整张小人。节点也会复用来画地形和特效。
-	node.material = FieldActor.outline_material() if layer == "Actor" or layer == "Battle Weapon" else null
+	# 池内同一节点下一帧可能改画地形或特效，必须同时恢复源区域和偏移。
+	var outlined := (layer == "Actor" or layer == "Battle Weapon") and GameplaySettings.actor_outline()
+	var sheet := TransposedTexture.variant(texture) if transpose else texture
+	node.region_rect = Rect2(source.position.y, source.position.x, source.size.y, source.size.x) if transpose else source
+	var bordered := ActorOutline.frame(sheet, Rect2i(node.region_rect)) if outlined else null
+	node.region_enabled = bordered == null
+	node.material = ActorOutline.SNAP if bordered != null else null
+	node.texture = bordered if bordered != null else sheet
+	node.scale = (source.size / node.region_rect.size if transpose else Vector2.ONE) * art_factor
 	node.z_index = order
-	if layer == BattleBackdrop.DRAW_LAYER:
+	if bordered != null:
+		# 与站姿一样围绕角色中心取整，不再依赖每个节点传递的着色器参数。
+		node.position = art_position(Vector2(point) + source.size * 0.5)
+		node.offset = -node.texture.get_size() * 0.5
+	elif layer == BattleBackdrop.DRAW_LAYER:
 		# 所有分片共用一个变换，避免像素吸附分别取整后留下缝隙。
 		has_backdrop = true
 		node.position = art_anchor
@@ -138,11 +146,6 @@ func place_sprite(layer: String, texture: Texture2D, source: Rect2, point: Vecto
 	else:
 		node.position = art_position(point)
 		node.offset = Vector2.ZERO
-	node.texture = TransposedTexture.variant(texture) if transpose else texture
-	node.region_rect = Rect2(source.position.y, source.position.x, source.size.y, source.size.x) if transpose else source
-	if node.material != null:
-		node.set_instance_shader_parameter(&"quad_center", node.region_rect.size * 0.5)
-	node.scale = (source.size / node.region_rect.size if transpose else Vector2.ONE) * art_factor
 	node.flip_h = mirror and not transpose
 	node.flip_v = mirror and transpose
 	node.modulate = tint
@@ -150,6 +153,10 @@ func place_sprite(layer: String, texture: Texture2D, source: Rect2, point: Vecto
 
 
 func finish() -> void:
+	for team: Dictionary in _formations:
+		for slot in team:
+			var unit_view: BattleUnitView = team[slot]
+			unit_view.finish_frame()
 	if battlefield != null:
 		if has_backdrop and terrain_image.visible:
 			battlefield.finish_frame()

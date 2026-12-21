@@ -12,6 +12,7 @@ const BATTLE_REVEAL_FRAMES_PER_STEP: int = 10
 const BATTLE_REVEAL_FRAMES: int = 40
 const FIELD_REDRAW_FRAMES: int = 31
 const BATTLE_RETURN_BLACK_FRAMES: int = 21
+const STORY_BLACK_FRAMES: int = 18
 const WIPE_MASKS: Array = [0xE7, 0xE7, 0xC3, 0xC3, 0x81, 0x81, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 ## Original bank0D 98E7-996D, reached by ordinary random/fixed battle entry 9B75.
