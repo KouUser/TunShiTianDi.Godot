@@ -11,7 +11,7 @@ iOS 的 IPA 只能在安装完整 Xcode 的 macOS 上编译。Windows 和 Linux 
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `com.quantumlinks.tunshitiandi`，与安卓相同 |
-| 版本 | `application/short_version="0.9.9"`，`application/version="909"` |
+| 版本 | `application/short_version="1.0.0"`，`application/version="1000"` |
 | 设备 | iPhone 和 iPad，仅 arm64，最低 iOS 15.0 |
 | 图标 | 沿用 `res://icon.png`，导出时自动生成各尺寸并补齐不透明底 |
 | 方向 | `project.godot` 的 `display/window/handheld/orientation=4`，支持左右横屏 |
@@ -82,7 +82,7 @@ bash tools/build_ios.sh --signed --method ad-hoc --godot /Applications/Godot.app
 
 所有产物都在 `build/ios/`：
 
-- `TunShiTianDi-HD2D-v0.9.9-iOS.ipa`：签名包；未签名包文件名带 `-iOS-unsigned`，调试包带 `-debug`。
+- `TunShiTianDi-HD2D-v1.0.0-iOS.ipa`：签名包；未签名包文件名带 `-iOS-unsigned`，调试包带 `-debug`。
 - 同名的 `.ipa.sha256` 校验文件。
 - `xcode/TunShiTianDi.xcodeproj`：Godot 导出的 Xcode 工程，可直接用 Xcode 打开继续调试或手动归档。
 - `TunShiTianDi.xcarchive`：本次归档。
