@@ -781,7 +781,7 @@ func enemy_bind_immune(unit) -> bool:
 	if is_fixed_battle and (unit == enemies[0] or fixed_battle_id in [
 			0x3D, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4D, 0x4E, 0x4F]):
 		return true
-	if SanguowaiTactics.assassination_immune(unit.id) or GameBattle.is_lu_bu(unit.id):
+	if SanguowaiTactics.assassination_immune(unit.id) or OfficerStatus.is_lu_bu(unit.id):
 		return true
 	for drop in OfficerLoot.BOSS_DROPS.values():
 		if drop[0] == unit.id:

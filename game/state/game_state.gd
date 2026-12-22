@@ -1,18 +1,3 @@
-#
-# 结构决策：
-#   ICampaignQuestItemContext → GDScript 无接口，GameState 鸭子类型满足
-#   语义）→ GDScript 同为引用语义，无需 clone()。
-#     TrySpokenCityFlag(id)            → [ok, cityFlag]
-#     TryCitySpokenFlag(id)            → [ok, spokenFlag]
-#     DeploymentTables()               → [order, statuses]（校验失败 → null）
-#     StoreMember(id)                  → [ok, refusalDialogue]
-#     DismissReserve(index)            → [ok, refusalDialogue]
-#     TryPaySurrenderHorse()           → [ok, sourceOffset]
-#   Recruit(id, maximumSoldiersOrDatabase)：第二实参为 RomDatabase 时先取
-#   NostalgicOfficer.ArmyCap，为 int 时直接使用；两重载体逐行分立为
-#   _RecruitWithCap / _RecruitCore。
-# - NewGame(true/false) 工厂字段初值逐行照抄（全游戏初始状态）。
-#   保持 ROM 初值 314/100/100（与原生新档一致）。
 extends RefCounted
 class_name GameState
 
@@ -157,14 +142,8 @@ func is_battle_won(id: int) -> bool:
 
 
 func set_flag(id: int, enabled: bool) -> void:
-	# Six-digit $63ggvv keys represent one exact general-state byte.
-	# A new value replaces the previous one for that general.
-	if enabled and id >= 0x630000 and id < 0x640000:
-		var prefix: int = id & 0xFFFF00
-		for i in range(flags.size() - 1, -1, -1):
-			var existing: int = flags[i]
-			if existing >= 0x630000 and existing < 0x640000 and (existing & 0xFFFF00) == prefix:
-				flags.remove_at(i)
+	if enabled:
+		OfficerStatus.clear_previous(flags, id)
 	store_flag(id, enabled)
 	# Talk806E stores the one-time bit in the same two city bytes
 	# used by scene callbacks. The first NPC is source actor3, so its
@@ -229,15 +208,11 @@ static func try_city_spoken_flag(id: int) -> Array:
 
 ## source: RomData.RomCharacter，可为 null（鸭子类型）。
 func general_state(id: int, source) -> int:
-	if has_character(id):
-		return 0xC0
-	var prefix: int = 0x630000 + (id << 8)
-	for flag in flags:
-		if flag >= prefix and flag <= prefix + 255:
-			return flag & 255
-	if self.flag(CampaignContractsScript.CampaignFlags.general_available(id)):
-		return 0x90
-	return 0x98 if source != null and source.initial_encounter != 0 else 0x80
+	return OfficerStatus.resolve(self, id, source)
+
+
+func set_officer_status(id: int, status: int) -> void:
+	set_flag(OfficerStatus.key(id, status), true)
 
 
 func member(id: int):
@@ -252,41 +227,15 @@ func is_alive(member) -> bool:
 
 
 func active_party() -> Array:
-	var tables = deployment_tables()
-	if tables == null:
-		return []
-	var result: Array = []
-	for slot in PartyDeploymentRulesScript.battle_physical_slots(tables[0], tables[1]):
-		result.append(member_at_physical_slot(slot))
-	return result
+	return PartyRoster.active_party(self)
 
 
 func map_party_ids() -> Array:
-	var tables = deployment_tables()
-	if tables == null:
-		return []
-	var slots: Array = PartyDeploymentRulesScript.map_physical_slots(tables[0], tables[1])
-	var ids: Array = []
-	for i in range(slots.size()):
-		ids.append(member_at_physical_slot(slots[i]).id)
-	return ids
+	return PartyRoster.map_party_ids(self)
 
 
 func deployment_tables():
-	var order: Array = []
-	var statuses: Array = []
-	for i in range(7):
-		order.append(0xFF)
-		statuses.append(0)
-	for member in party:
-		if member.physical_slot < 0 or member.physical_slot >= 7:
-			push_error("Deployment requires a valid physical party slot.")
-			return null
-		statuses[member.physical_slot] = 0 if not is_alive(member) else (0xC0 if member.id == strategist_id else 0x80)
-	for i in range(min(formation.size(), 7)):
-		var placed = self.member(formation[i])
-		order[i] = placed.physical_slot if placed != null else 0xFF
-	return [order, statuses]
+	return PartyRoster.deployment_tables(self)
 
 
 func remove_item(id: int) -> bool:
@@ -855,7 +804,7 @@ func owns_character(id: int) -> bool:
 
 
 func can_accept_recruit(id: int) -> bool:
-	return owns_character(id) or party.size() < 7 or reserve.size() < RosterRulesScript.RESERVE_CAPACITY
+	return owns_character(id) or PartyRoster.has_room(self)
 
 
 func member_at_physical_slot(slot: int):
@@ -866,25 +815,16 @@ func member_at_physical_slot(slot: int):
 
 
 func initialize_vacant_slots() -> void:
-	for member in party:
-		member.join_equipment_bag(equipment_bag)
-	vacant_slots = []
-	for slot in range(7):
-		if member_at_physical_slot(slot) == null:
-			var vacant := VacantPartySlot.new()
-			vacant.join_equipment_bag(equipment_bag)
-			vacant.physical_slot = slot
-			vacant_slots.append(vacant)
+	PartyRoster.initialize_vacant_slots(self)
 
 
 func restore_xuzhou_recruits() -> void:
 	# 旧档只补让位后仍停留在黄巾复战准备状态的两人，保留入队、寄存及其他状态。
 	if not flag(CampaignContractsScript.CampaignFlags.TAO_QIAN_SUCCESSION):
 		return
-	for id in [0x10, 0xBA]:
-		var base: int = 0x630000 + (id << 8)
-		if flag(base + 0x80) and not owns_character(id):
-			set_flag(base + 0x90, true)
+	for id in OfficerStatus.POLICY.xuzhou_recruits:
+		if flag(OfficerStatus.key(id, OfficerStatus.STATIONED)) and not owns_character(id):
+			set_officer_status(id, OfficerStatus.RECRUITABLE)
 
 
 func migrate_legacy_roster() -> void:
@@ -912,216 +852,47 @@ func migrate_legacy_roster() -> void:
 	version = 2
 
 
+## 兼容剧情传入数据库和战后直接传入兵力上限两种入口，返回 [成功, 进入编成所]。
 func recruit(id: int, maximum_soldiers_or_database) -> Array:
 	if maximum_soldiers_or_database is RomDatabase:
 		var character = maximum_soldiers_or_database.character(id)
 		var maximum: int = 1 if character == null else NostalgicOfficerScript.army_cap(character, level)
-		return _recruit_core(id, maximum)
-	return _recruit_core(id, int(maximum_soldiers_or_database))
-
-
-func _recruit_core(id: int, maximum_soldiers: int) -> Array:
-	var to_reserve: bool = false
-	if owns_character(id):
-		return [true, to_reserve]
-	var ids: Array = []
-	var order: Array = []
-	for i in range(7):
-		ids.append(0)
-	for member in party:
-		ids[member.physical_slot] = member.id
-	for i in range(7):
-		order.append(0xFF)
-	for i in range(formation.size()):
-		order[i] = self.member(formation[i]).physical_slot
-	# ——定长表是 FirstEmptyReserveIndex 的 RequireCount(≥64) 前置，短表会把 Recruit
-	var reserves: Array = []
-	for i in RosterRulesScript.RESERVE_CAPACITY:
-		reserves.append(0)
-	for i in range(reserve.size()):
-		reserves[i] = reserve[i]
-	var destination = RosterRulesScript.recruit_destination(ids, order, reserves)
-	if destination == null:
-		push_error("RosterRules.RecruitDestination unavailable (stub returned null).")
-		return [false, to_reserve]
-	if destination.kind == RosterRulesScript.RosterDestinationKind.FULL:
-		return [false, to_reserve]
-	if destination.kind == RosterRulesScript.RosterDestinationKind.RESERVE:
-		reserve.append(id)
-		set_flag(0x630000 + (id << 8) + 0xC0, true)
-		to_reserve = true
-		return [true, to_reserve]
-	return [occupy_slot(id, destination.physical_slot, max(1, maximum_soldiers), max(1, maximum_soldiers)), to_reserve]
+		return PartyRoster.recruit(self, id, maximum)
+	return PartyRoster.recruit(self, id, int(maximum_soldiers_or_database))
 
 
 ## 首次入队及旧档补发共用。换下的武器进备用装备，不占道具格。
 func equip_signature_weapon(member: PartyMember, keep_equipped: bool = false) -> void:
-	var weapon := OfficerLoot.recruit_weapon(member.id)
-	if weapon == 0 or issued_weapons.has(weapon) or not member.can_equip(weapon):
-		return
-	issued_weapons.append(weapon)
-	if member.weapon == weapon or party.any(func(other): return other.is_equipped(weapon)):
-		return
-	# 旧档已穿戴的同系武器继续生效，首次补发的名器放备用栏。
-	if keep_equipped and member.weapon != 0:
-		if not equipment_bag.has(weapon):
-			equipment_bag.append(weapon)
-		return
-	take_spare(weapon)
-	if member.weapon != 0:
-		equipment_bag.append(member.weapon)
-	member.weapon = weapon
+	PartyRoster.equip_signature_weapon(self, member, keep_equipped)
 
 
 func occupy_slot(id: int, slot: int, maximum: int, soldiers: int) -> bool:
-	var storage = null
-	for candidate in vacant_slots:
-		if candidate.physical_slot == slot:
-			storage = candidate
-			break
-	if storage == null:
-		return false
-	var member := PartyMember.new()
-	member.id = id
-	member.physical_slot = slot
-	member.maximum_soldiers = maximum
-	member.soldiers = soldiers
-	member.join_equipment_bag(equipment_bag)
-	member.copy_from(storage)
-	member.stash_incompatible_weapon()
-	# 楼桑村的宋氏兄弟入伍时各带一件基础兵器，不覆盖原队列位置留下的装备。
-	if id in [0x0A, 0x0B] and member.weapon == 0 and not flag(0x630000 + (id << 8) + 0xC0):
-		member.weapon = 0x108 # 宋仁、宋勇的小人均使用短剑动作。
-	equip_signature_weapon(member)
-	storage.leave_equipment_bag()
-	vacant_slots.erase(storage)
-	party.append(member)
-	formation.append(id)
-	clear_map_formation()
-	set_flag(0x630000 + (id << 8) + 0xC0, true)
-	return true
+	return PartyRoster.occupy_slot(self, id, slot, maximum, soldiers)
 
 
 func detach_physical_slot(slot: int, unequip: bool) -> bool:
-	var member = member_at_physical_slot(slot)
-	if member == null:
-		return false
-	var storage := VacantPartySlot.new()
-	storage.physical_slot = slot
-	storage.join_equipment_bag(equipment_bag)
-	storage.copy_from(member)
-	# 剧情离队时收起随身名器，归队装回。编成所已提前卸下全套，保留在共享背包。
-	if storage.weapon != 0 and storage.weapon == OfficerLoot.recruit_weapon(member.id):
-		issued_weapons.erase(storage.weapon)
-		storage.weapon = 0
-	storage.march_soldiers = member.soldiers
-	if unequip:
-		storage.unequip_all()
-	member.inventory.clear()
-	member.item_counts.clear()
-	member.leave_equipment_bag()
-	vacant_slots.append(storage)
-	party.erase(member)
-	formation.erase(member.id)
-	clear_map_formation()
-	if strategist_id == member.id:
-		strategist_id = -1
-		strategy_capacity = 0
-		sp = 0
-	return true
+	return PartyRoster.detach_physical_slot(self, slot, unequip)
 
 
 func detach_story_member(id: int, inventory: int = 0) -> bool:
-	if is_in_reserve(id):
-		reserve.erase(id)
-		return true
-	var member = self.member(id)
-	return member != null and detach_physical_slot(member.physical_slot, inventory != CampaignContractsScript.CampaignDepartureInventory.PRESERVE)
+	var unequip := inventory != CampaignContractsScript.CampaignDepartureInventory.PRESERVE
+	return PartyRoster.detach_story_member(self, id, unequip)
 
 
 func store_member(id: int) -> Array:
-	var member = self.member(id)
-	var alive: int = 0
-	for candidate in party:
-		if is_alive(candidate):
-			alive += 1
-	var refusal_dialogue: int = RosterRulesScript.store_refusal_dialogue(id, alive, reserve.size() >= RosterRulesScript.RESERVE_CAPACITY)
-	if member == null or refusal_dialogue >= 0:
-		return [false, refusal_dialogue]
-	var status: int = RosterRulesScript.stored_general_state(0x80 if is_alive(member) else 0)
-	# 编成所只接收武将，连本人名器也入大背包，保留已发放记录防止重新生成。
-	member.unequip_all()
-	reserve.append(id)
-	set_flag(0x630000 + (id << 8) + status, true)
-	return [detach_physical_slot(member.physical_slot, false), refusal_dialogue]
+	return PartyRoster.store_member(self, id)
 
 
 func withdraw_member(reserve_index: int, maximum_soldiers: int, database: RomDatabase) -> bool:
-	if reserve_index < 0 or reserve_index >= reserve.size() or party.size() >= 7:
-		return false
-	var id: int = reserve[reserve_index]
-	var state: int = general_state(id, null)
-	var slot: int = -1
-	for i in range(7):
-		if member_at_physical_slot(i) == null:
-			slot = i
-			break
-	if slot < 0 or not occupy_slot(id, slot, maximum_soldiers, RosterRulesScript.withdrawn_soldiers(state, maximum_soldiers)):
-		return false
-	reserve.remove_at(reserve_index)
-	member(id).equip_best(database)
-	return true
+	return PartyRoster.withdraw_member(self, reserve_index, maximum_soldiers, database)
 
 
 func dismiss_reserve(index: int) -> Array:
-	var refusal_dialogue: int = -1
-	if index < 0 or index >= reserve.size():
-		return [false, refusal_dialogue]
-	var id: int = reserve[index]
-	refusal_dialogue = RosterRulesScript.dismiss_refusal_dialogue(id)
-	if refusal_dialogue >= 0:
-		return [false, refusal_dialogue]
-	reserve.remove_at(index)
-	set_flag(0x630000 + (id << 8) + 0x90, true)
-	return [true, refusal_dialogue]
+	return PartyRoster.dismiss_reserve(self, index)
 
 
 func validate_roster_storage() -> bool:
-	if party.size() > 7 or reserve == null or reserve.size() > RosterRulesScript.RESERVE_CAPACITY or vacant_slots == null:
-		push_error("Invalid roster capacity.")
-		return false
-	var slots := {}
-	var all_ids := {}
-	for member in party:
-		if member.physical_slot < 0 or member.physical_slot >= 7 or slots.has(member.physical_slot) or all_ids.has(member.id):
-			push_error("Invalid physical party slot.")
-			return false
-		slots[member.physical_slot] = true
-		all_ids[member.id] = true
-	for slot in vacant_slots:
-		if slot.physical_slot < 0 or slot.physical_slot >= 7 or slots.has(slot.physical_slot) or not slot.valid_inventory():
-			push_error("Invalid vacant-slot inventory.")
-			return false
-		slots[slot.physical_slot] = true
-	if slots.size() != 7:
-		push_error("A physical slot is missing.")
-		return false
-	for id in reserve:
-		if id <= 0 or id >= 0xD9 or all_ids.has(id):
-			push_error("Invalid reserve identity.")
-			return false
-		all_ids[id] = true
-	if formation.size() != party.size() or _distinct_count(formation) != formation.size():
-		push_error("Formation must contain each deployed member exactly once.")
-		return false
-	return true
-
-
-static func _distinct_count(values: Array) -> int:
-	var seen := {}
-	for value in values:
-		seen[value] = true
-	return seen.size()
+	return PartyRoster.validate_roster_storage(self)
 
 
 # Original inventory6100..6137 is seven eight-byte officer slots.

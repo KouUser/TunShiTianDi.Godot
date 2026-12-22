@@ -33,5 +33,5 @@ static func dialogue_wait(source, wait: int) -> int:
 
 static func persist_victory(state) -> void:
 	state.set_flag(CampaignFlags.general_available(GENERAL_ID), false)
-	state.set_flag(0x632700, true)
+	state.set_officer_status(OfficerStatus.Id.YUAN_SHANG, OfficerStatus.ABSENT)
 	state.set_flag(0x676704, true)

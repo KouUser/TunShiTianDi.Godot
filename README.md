@@ -544,6 +544,15 @@ Get-FileHash .\build\TunShiTianDi-HD2D.zip -Algorithm SHA256
 - 调整地图时，同时检查 `world_transition_rules.gd` 的进入方向、返回点，以及 `rom_database.gd` 的格子行为。修改烘焙输入后同步更新地图与图集，核对正反两个方向的通行。
 - 添加剧情时，在 `game/story/campaign_runtime.gd` 定义触发条件和事件结果，为首次触发、重复访问、存档恢复各留一条验证路径。存档和数据表已有的字段名应保持兼容。
 
+### 武将与队伍
+
+在 Godot 检查器里打开 `assets/data/officers.tres`，展开 Profiles，按编号和姓名选择人物。能力、战斗配置、头像和招降条件都可以直接编辑。人物编号关联剧情和旧存档，调整列表顺序不会改变编号。编成限制、徐州招降、长沙驻守、兵变和吕布的身份名单在 `assets/data/roster_policy.tres`。
+
+- `RomDatabase.load_game()` 按编号复制人物资源。缺项或重号时整表回退到原始数据。运行中的兵力、装备和背包保存在队员实例中。
+- 队伍增减、排序和编成所操作由 `PartyRoster` 处理。剧情与界面通过 `GameState` 调用。涉及旧存档状态码时先查 `OfficerStatus`。
+- 运行 `Godot --headless --path . -s res://tests/unit/state/party_roster_selfcheck.gd` 对照原始属性并检查队伍规则。若有意调整数值，请为预期差异添加测试。
+- 运行 `Godot --headless --path . -s res://tools/export_officer_catalog.gd` 从原始表生成 `build/officers.tres` 供对照。此命令不会覆盖手工编辑的资源。
+
 ### 场景与实时投影
 
 行军镜头在 `game/world/hd2d/hd_projection.gd` 按场景选择透视强度。城镇的街道近宽远窄，宫殿、房屋和树丛各自以底边为轴。大地图降低透视，营寨围栏和山脉保持连续，殿内和洞窟只用轻微透视，狭小房间保留俯视。角色、脚影和转场快照使用同一投影，寻路、碰撞和剧情继续使用原地图坐标。

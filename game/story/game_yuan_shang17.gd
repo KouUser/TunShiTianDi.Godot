@@ -352,7 +352,7 @@ static func cancel_yuan_shang_scene(app) -> void:
 		app.yuan_shang_actor.flags &= ~0x20
 		app.yuan_shang_actor.visibility_override = -1
 		app.yuan_shang_actor.visible = app.state != null \
-			and app.state.general_state(YuanShangRules.GENERAL_ID, app.database.character(YuanShangRules.GENERAL_ID)) == 0x80 \
+			and app.state.general_state(YuanShangRules.GENERAL_ID, app.database.character(YuanShangRules.GENERAL_ID)) == OfficerStatus.STATIONED \
 			and not app.state.flag(CampaignFlags.npc_consumed(YuanShangRules.PLACE, YuanShangRules.NPC_SLOT))
 	app.yuan_shang_sequence = null
 	app.yuan_shang_actor = null

@@ -21,8 +21,8 @@ const ACCEPT_FLOOD_PLAN: int = 0x11001D
 const DECLINE_FLOOD_PLAN: int = 0x11001E
 const CLAIM_KONG_MING_PRESENT: int = 0x11001F
 const CLAIM_KONG_MING_ABSENT: int = 0x110021
-const ACCEPT_SONG_SONS: int = 0x110022
-const DECLINE_SONG_SONS: int = 0x110023
+const ACCEPT_MA_BROTHERS: int = 0x110022
+const DECLINE_MA_BROTHERS: int = 0x110023
 const ACCEPT_NIGHT_REST: int = 0x110024
 const DECLINE_NIGHT_REST_FIRST: int = 0x110025
 const DECLINE_NIGHT_REST_SECOND: int = 0x110026
@@ -32,9 +32,9 @@ const ANSWER_A6D6_YES: int = 0x110029
 const ANSWER_A6D6_NO: int = 0x11002A
 const KONG_MING_ENLISTED: int = 0x110031
 const PANG_TONG_RECRUIT_FAILED: int = 0x110032
-const SONG_SONS_FIRST_JOINED: int = 0x110033
-const SONG_SONS_FIRST_FAILED: int = 0x110034
-const SONG_SONS_SECOND_FAILED: int = 0x110035
+const MA_BROTHERS_FIRST_JOINED: int = 0x110033
+const MA_BROTHERS_FIRST_FAILED: int = 0x110034
+const MA_BROTHERS_SECOND_FAILED: int = 0x110035
 const BOMB_GIVEN: int = 0x110038
 const BOMB_FAILED: int = 0x110039
 const PIRATE_GIFT_GIVEN: int = 0x11003C
@@ -320,7 +320,7 @@ func resolve_key_event(address: int, context):
 				return [act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x671D08, 1), act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x186)]
 			return [
 				act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.story_bit(0x11), 1),
-				act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63D680, 1),
+				CampaignContracts.CampaignAction.officer_status(OfficerStatus.Id.XU_SHU, OfficerStatus.STATIONED),
 				act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x676402, 0),
 				act(CampaignContracts.CampaignActionKind.SET_CHAPTER, 0, 5),
 				# $AC98 removes6090 entry before311; $ACB2 clears
@@ -345,7 +345,7 @@ func resolve_key_event(address: int, context):
 			return [
 				_npc_exit_action(6, 1, context.place, 0),
 				act(CampaignContracts.CampaignActionKind.SET_FLAG, CampaignContracts.CampaignFlags.general_available(0xD6), 0),
-				act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63D600, 1),
+				CampaignContracts.CampaignAction.officer_status(OfficerStatus.Id.XU_SHU, OfficerStatus.ABSENT),
 			]
 		0xAEDE:
 			return one(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x20A if context.flag(CampaignContracts.CampaignFlags.story_bit(0x15)) else 0x209)
@@ -367,21 +367,30 @@ func resolve_key_event(address: int, context):
 		0xB18A:
 			return alliance_letter(context, 0x14, 0x62, 0x13)
 		0xB1A8:
-			return prompt(ACCEPT_SONG_SONS, DECLINE_SONG_SONS)
-		ACCEPT_SONG_SONS:
-			var song_sons: Array = [act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x08E, int(DialogueWaitRules.DialogueWait.AUTOMATIC))]
-			song_sons.append_array(one_recruit(0xB0, SONG_SONS_FIRST_JOINED, SONG_SONS_FIRST_FAILED))
-			return song_sons
-		SONG_SONS_FIRST_JOINED:
-			return one_recruit(0xB1, 0, SONG_SONS_SECOND_FAILED)
-		SONG_SONS_FIRST_FAILED:
-			return [act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63B090, 1), act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63B190, 1)]
-		SONG_SONS_SECOND_FAILED:
-			return one(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63B190, 1)
-		DECLINE_SONG_SONS:
-			return [act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x08F), act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63B090, 1), act(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63B190, 1)]
+			return prompt(ACCEPT_MA_BROTHERS, DECLINE_MA_BROTHERS)
+		ACCEPT_MA_BROTHERS:
+			var ma_brothers: Array = [act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x08E, int(DialogueWaitRules.DialogueWait.AUTOMATIC))]
+			ma_brothers.append_array(one_recruit(0xB0, MA_BROTHERS_FIRST_JOINED, MA_BROTHERS_FIRST_FAILED))
+			return ma_brothers
+		MA_BROTHERS_FIRST_JOINED:
+			return one_recruit(0xB1, 0, MA_BROTHERS_SECOND_FAILED)
+		MA_BROTHERS_FIRST_FAILED:
+			return [
+				CampaignContracts.CampaignAction.unlock(OfficerStatus.Id.MA_CHAO),
+				CampaignContracts.CampaignAction.unlock(OfficerStatus.Id.MA_DAI),
+			]
+		MA_BROTHERS_SECOND_FAILED:
+			return [
+				CampaignContracts.CampaignAction.unlock(OfficerStatus.Id.MA_DAI),
+			]
+		DECLINE_MA_BROTHERS:
+			return [
+				act(CampaignContracts.CampaignActionKind.SHOW_DIALOGUE, 0x08F),
+				CampaignContracts.CampaignAction.unlock(OfficerStatus.Id.MA_CHAO),
+				CampaignContracts.CampaignAction.unlock(OfficerStatus.Id.MA_DAI),
+			]
 		0xB1E3:
-			return one(CampaignContracts.CampaignActionKind.SET_FLAG, 0x63B700, 1)
+			return [CampaignContracts.CampaignAction.officer_status(OfficerStatus.Id.LU_BU_AMBUSH, OfficerStatus.ABSENT)]
 		0xB1EB:
 			if context.flag(CampaignContracts.CampaignFlags.story_bit(0x16)):
 				return finish_flood_plan(context)

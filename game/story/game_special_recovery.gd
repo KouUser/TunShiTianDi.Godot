@@ -6,9 +6,9 @@ static func apply_sima_scripted_recovery(app) -> void:
 	var state = app.state
 	state.clear_map_formation()
 	if not state.flag(CampaignContracts.CampaignFlags.story_bit(0x19)):
-		for id in [0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x7A, 0x7B, 0x83, 0x84, 0x85, 0x86, 0x95, 0x96]:
-			state.set_flag(0x630000 + (id << 8) + 0x90, true)
-		state.set_flag(0x637100, true)
+		for id in OfficerStatus.POLICY.sima_recruits:
+			state.set_officer_status(id, OfficerStatus.RECRUITABLE)
+		state.set_officer_status(OfficerStatus.Id.CAO_PI, OfficerStatus.ABSENT)
 	state.returns.clear()
 	var return_home := GameState.WorldReturn.new()
 	return_home.place = 0

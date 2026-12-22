@@ -140,8 +140,8 @@ static func candidate_ids(database: RomDatabase, chapter: int, general_state = n
 		if c == null or c.npc_template or c.chapter != chapter or \
 				(excluded_ids != null and excluded_ids.has(id)):
 			continue
-		var state: int = (0x98 if c.initial_encounter != 0 else 0x80) if general_state == null else general_state.call(id)
-		if (state & 0x10) != 0:
+		var state: int = OfficerStatus.initial(c) if general_state == null else general_state.call(id)
+		if OfficerStatus.can_encounter(state):
 			result.append(id)
 	return result
 
@@ -241,7 +241,7 @@ static func create_troop(database: RomDatabase, id: int, chapter: int, seed_box:
 static func special_ambush(chapter: int, general_state = null) -> int:
 	if general_state == null:
 		return -1
-	if chapter == 5 and general_state.call(0x9D) == 0x98:
+	if chapter == 5 and general_state.call(OfficerStatus.Id.PANG_TONG) == OfficerStatus.ENCOUNTER_ONLY:
 		return 0x4B
 	if chapter == 6 and (general_state.call(0xB7) & 0x80) != 0:
 		return 0x4F

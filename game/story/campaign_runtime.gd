@@ -97,7 +97,7 @@ func npc_visible(npc, context) -> bool:
 	# C0 (including reserve),90,98 and00 all suppress its loaded actor.
 	# E891 still executes scene callbacks; OnSceneEntered deliberately
 	# prepares court side effects even when this visibility gate fails.
-	if scene_general_state(context, npc.general_id, db.character(npc.general_id)) != 0x80:
+	if scene_general_state(context, npc.general_id, db.character(npc.general_id)) != OfficerStatus.STATIONED:
 		return false
 	var scene_hit: Array = try_scene_npc_visibility(npc, context)
 	if scene_hit[0]:
@@ -351,13 +351,14 @@ func resolve_callback(cpu_address: int, context) -> Array:
 			act(CampaignActionKind.SHOW_DIALOGUE, 0x09D),
 			act(CampaignActionKind.BEGIN_SCENE_CHANGE),
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(0), 1),
-			# 陶谦让徐州时，$A298 调用 $E397，按 $A30E 的名单开放野战招降。
-			act(CampaignActionKind.SET_FLAG, 0x631090, 1),
-			act(CampaignActionKind.SET_FLAG, 0x63BA90, 1),
+		]
+		for id in OfficerStatus.POLICY.xuzhou_recruits:
+			succession.append(CampaignAction.unlock(id))
+		succession.append_array([
 			act(CampaignActionKind.SET_FLAG, SiegeRulesScript.ownership_flag(6), 0),
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.TAO_QIAN_SUCCESSION, 1),
 			act(CampaignActionKind.SET_CHAPTER, 0, 1),
-		]
+		])
 		succession.append_array(court_actions(0x7E))
 		write_original_city_state(succession, 0x05)
 		succession.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.place_exited(0x20), 0))
@@ -467,12 +468,12 @@ func resolve_callback(cpu_address: int, context) -> Array:
 			return empty()
 		return [
 			act(CampaignActionKind.SET_FLAG, CampaignFlags.story_bit(0x0A), 1),
-			act(CampaignActionKind.SET_FLAG, 0x639D98, 1),
+			CampaignAction.officer_status(OfficerStatus.Id.PANG_TONG, OfficerStatus.ENCOUNTER_ONLY),
 		]
 	elif cpu_address == 0xAEA8:
 		return empty() if CampaignKeyEventsScript.owns_officer(context, 0x9D) else one_recruit(0x9D, 0, CampaignKeyEventsScript.PANG_TONG_RECRUIT_FAILED)
 	elif cpu_address == CampaignKeyEventsScript.PANG_TONG_RECRUIT_FAILED:
-		return one(CampaignActionKind.SET_FLAG, 0x639D90, 1)
+		return [CampaignAction.unlock(OfficerStatus.Id.PANG_TONG)]
 	elif cpu_address == 0xAE95:
 		var reopen_cottage: Array = []
 		write_original_city_state(reopen_cottage, 0x19)
@@ -538,14 +539,19 @@ func can_trigger_battle(battle_id: int, context) -> bool:
 	return b.has_position and SiegeRulesScript.can_trigger_battle(context, battle_id)
 
 
+## 先清旧版遇敌许可，再安排驻守。保持存档旗标顺序。
+func _station_officers(actions: Array, ids: Array[int]) -> void:
+	for id in ids:
+		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.general_available(id), 0))
+	for id in ids:
+		actions.append(CampaignAction.officer_status(id, OfficerStatus.STATIONED))
+
+
 func on_battle_won(battle_id: int, context) -> Array:
 	var actions: Array = []
 	if battle_id <= 2 and all_other_initial_battles_won(battle_id, context):
 		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.map_variant(0), 1))
-		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.general_available(0x10), 0))
-		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.general_available(0xBA), 0))
-		actions.append(act(CampaignActionKind.SET_FLAG, 0x631080, 1))
-		actions.append(act(CampaignActionKind.SET_FLAG, 0x63BA80, 1))
+		_station_officers(actions, OfficerStatus.POLICY.xuzhou_recruits)
 	if battle_id == 3 or battle_id == 5:
 		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.map_variant(0), 0))
 		for town in [0x03, 0x7B, 0x7C, 0x7D]:
@@ -553,12 +559,7 @@ func on_battle_won(battle_id: int, context) -> Array:
 	if battle_id == 4:
 		write_original_city_byte(actions, 0x7D, 0x82)
 	if battle_id == 0x1F:
-		# B0A9-B0AE enables the two actual Changsha deployments (80),
-		# not random encounters90. Their recruit-enabled bits are zero.
-		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.general_available(0x41), 0))
-		actions.append(act(CampaignActionKind.SET_FLAG, CampaignFlags.general_available(0x42), 0))
-		actions.append(act(CampaignActionKind.SET_FLAG, 0x634180, 1))
-		actions.append(act(CampaignActionKind.SET_FLAG, 0x634280, 1))
+		_station_officers(actions, OfficerStatus.POLICY.changsha_officers)
 	var ownership = SiegeRulesScript.victory_ownership_actions(battle_id, context)
 	for action in ownership:
 		if action.kind != CampaignActionKind.START_BATTLE:
@@ -777,7 +778,11 @@ func project_court_npc(npc, context):
 		if character.id == 0x71:
 			cao_pi = character
 			break
-	var cao_pi_state: int = (0 if context.flag(0x637100) else 0x80) if state == null else state.general_state(0x71, cao_pi)
+	var cao_pi_state := OfficerStatus.STATIONED
+	if state != null:
+		cao_pi_state = state.general_state(OfficerStatus.Id.CAO_PI, cao_pi)
+	elif context.flag(OfficerStatus.key(OfficerStatus.Id.CAO_PI, OfficerStatus.ABSENT)):
+		cao_pi_state = OfficerStatus.ABSENT
 	return CourtNoticeRulesScript.project(story_phase(context), parent_court_town(context, npc.place), current_court(context), pending_court(context),
 			cao_pi_state, bit(context, 4), bit(context, 5), text, one_time)
 
@@ -874,17 +879,7 @@ static func bit(context, bit: int) -> bool:
 ## E888's exact general-state gate for the one reviewed A903 deployment.
 ## Keep source defaults: an absent flag is not the same as byte00.
 static func scene_general_state(context, id: int, source) -> int:
-	if context is GameState:
-		return context.general_state(id, source)
-	if context.has_character(id):
-		return 0xC0
-	var prefix: int = 0x630000 + (id << 8)
-	for value in 256:
-		if context.flag(prefix + value):
-			return value
-	if context.flag(CampaignFlags.general_available(id)):
-		return 0x90
-	return 0x98 if source != null and source.initial_encounter != 0 else 0x80
+	return OfficerStatus.resolve(context, id, source)
 
 
 func try_scene_npc_visibility(npc, context) -> Array:
@@ -1003,7 +998,8 @@ func try_scene_npc_visibility(npc, context) -> Array:
 		0x67:
 			if slot == 4:
 				# E888 requires80 before A93A.
-				return [true, scene_general_state(context, 0x27, db.character(0x27)) == 0x80]
+				var id := OfficerStatus.Id.YUAN_SHANG
+				return [true, scene_general_state(context, id, db.character(id)) == OfficerStatus.STATIONED]
 		0x68:
 			if slot == 0:
 				return [true, not bit(context, 0x0B)]  # A8AF

@@ -90,6 +90,7 @@ static func load_game() -> RomDatabase:
 	var db: RomDatabase = load_data()
 	if db == null:
 		return null
+	db._load_officer_catalog()
 	var script_text: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUE_RESOURCE_PATH))
 	if not script_text is Dictionary:
 		push_warning("对白整理稿无法读取，沿用原文。")
@@ -107,6 +108,21 @@ static func load_game() -> RomDatabase:
 		db.revised_dialogues[id] = source.text.ends_with("\f")
 		source.text = body
 	return db
+
+
+## 图鉴按存档编号覆盖参考数据。编辑器缓存的资源不能与运行中的数据库共享可变字段。
+func _load_officer_catalog() -> void:
+	var catalog := load("res://assets/data/officers.tres") as OfficerCatalog
+	if catalog == null:
+		push_warning("无法读取人物表，使用参考数据。")
+		return
+	var profiles := catalog.instantiate_profiles(data.characters)
+	if profiles.is_empty():
+		push_warning("人物表编号缺失或重复，使用参考数据。")
+		return
+	data.characters = profiles
+	for profile in profiles:
+		characters[profile.id] = profile
 
 
 static func _controls(pattern: RegEx, text: String) -> Array[String]:

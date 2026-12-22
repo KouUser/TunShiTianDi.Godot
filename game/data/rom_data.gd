@@ -2,6 +2,8 @@
 class_name RomData
 extends RefCounted
 
+const RomCharacter := preload("res://game/data/officer_profile.gd")
+
 var schema_version: int = 0
 var source_file: String = ""
 var source_sha256: String = ""
@@ -31,7 +33,7 @@ static func from_dict(d: Dictionary) -> RomData:
 	v.source_file = JsonFields.get_str(d, "sourceFile")
 	v.source_sha256 = JsonFields.get_str(d, "sourceSha256")
 	v.method = JsonFields.get_str(d, "method")
-	for e in JsonFields.array(d, "characters"): v.characters.append(RomCharacter.from_dict(e))
+	for e in JsonFields.array(d, "characters"): v.characters.append(_decode_character(e))
 	for e in JsonFields.array(d, "items"): v.items.append(RomItem.from_dict(e))
 	for e in JsonFields.array(d, "tactics"): v.tactics.append(RomTactic.from_dict(e))
 	for e in JsonFields.array(d, "dialogues"): v.dialogues.append(RomDialogue.from_dict(e))
@@ -51,59 +53,33 @@ static func from_dict(d: Dictionary) -> RomData:
 	return v
 
 
-class RomCharacter extends RefCounted:
-	var id: int = 0
-	var name: String = ""
-	var original_name: String = ""
-	var strength: int = 0
-	var intelligence: int = 0
-	var agility: int = 0
-	var chapter: int = 0
-	var sprite_id: int = 0
-	var palette: int = 0
-	var weapon_id: int = 0
-	var defense_index: int = 0
-	var enemy_soldier_code: int = 0
-	var ally_soldier_code: int = 0
-	var tactic_profile: int = 0
-	var attack: int = 0
-	var defense: int = 0
-	var portrait_index: int = 0
-	var has_portrait: bool = false
-	var npc_template: bool = false
-	var initial_encounter: int = 0
-	var recruit_enabled: int = 0
-	var offset: int = 0
-	var raw: Array[int] = []
-	var portrait_slices: Array[int] = []
-
-	static func from_dict(d: Dictionary) -> RomCharacter:
-		var v := RomCharacter.new()
-		v.id = JsonFields.get_int(d, "id")
-		v.name = JsonFields.get_str(d, "name")
-		v.original_name = JsonFields.get_str(d, "originalName")
-		v.strength = JsonFields.get_int(d, "strength")
-		v.intelligence = JsonFields.get_int(d, "intelligence")
-		v.agility = JsonFields.get_int(d, "agility")
-		v.chapter = JsonFields.get_int(d, "chapter")
-		v.sprite_id = JsonFields.get_int(d, "spriteId")
-		v.palette = JsonFields.get_int(d, "palette")
-		v.weapon_id = JsonFields.get_int(d, "weaponId")
-		v.defense_index = JsonFields.get_int(d, "defenseIndex")
-		v.enemy_soldier_code = JsonFields.get_int(d, "enemySoldierCode")
-		v.ally_soldier_code = JsonFields.get_int(d, "allySoldierCode")
-		v.tactic_profile = JsonFields.get_int(d, "tacticProfile")
-		v.attack = JsonFields.get_int(d, "attack")
-		v.defense = JsonFields.get_int(d, "defense")
-		v.portrait_index = JsonFields.get_int(d, "portraitIndex")
-		v.has_portrait = JsonFields.get_bool(d, "hasPortrait")
-		v.npc_template = JsonFields.get_bool(d, "npcTemplate")
-		v.initial_encounter = JsonFields.get_int(d, "initialEncounter")
-		v.recruit_enabled = JsonFields.get_int(d, "recruitEnabled")
-		v.offset = JsonFields.get_int(d, "offset")
-		v.raw = JsonFields.ints(d, "raw")
-		v.portrait_slices = JsonFields.ints(d, "portraitSlices")
-		return v
+static func _decode_character(d: Dictionary) -> RomCharacter:
+	var v := RomCharacter.new()
+	v.id = JsonFields.get_int(d, "id")
+	v.name = JsonFields.get_str(d, "name")
+	v.original_name = JsonFields.get_str(d, "originalName")
+	v.strength = JsonFields.get_int(d, "strength")
+	v.intelligence = JsonFields.get_int(d, "intelligence")
+	v.agility = JsonFields.get_int(d, "agility")
+	v.chapter = JsonFields.get_int(d, "chapter")
+	v.sprite_id = JsonFields.get_int(d, "spriteId")
+	v.palette = JsonFields.get_int(d, "palette")
+	v.weapon_id = JsonFields.get_int(d, "weaponId")
+	v.defense_index = JsonFields.get_int(d, "defenseIndex")
+	v.enemy_soldier_code = JsonFields.get_int(d, "enemySoldierCode")
+	v.ally_soldier_code = JsonFields.get_int(d, "allySoldierCode")
+	v.tactic_profile = JsonFields.get_int(d, "tacticProfile")
+	v.attack = JsonFields.get_int(d, "attack")
+	v.defense = JsonFields.get_int(d, "defense")
+	v.portrait_index = JsonFields.get_int(d, "portraitIndex")
+	v.has_portrait = JsonFields.get_bool(d, "hasPortrait")
+	v.npc_template = JsonFields.get_bool(d, "npcTemplate")
+	v.initial_encounter = JsonFields.get_int(d, "initialEncounter")
+	v.recruit_enabled = JsonFields.get_int(d, "recruitEnabled")
+	v.offset = JsonFields.get_int(d, "offset")
+	v.raw = JsonFields.ints(d, "raw")
+	v.portrait_slices = JsonFields.ints(d, "portraitSlices")
+	return v
 
 
 class RomItem extends RefCounted:

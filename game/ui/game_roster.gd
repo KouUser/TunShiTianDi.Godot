@@ -201,12 +201,7 @@ static func show_roster_leave_members(app) -> void:
 	for member in GameMenus.field_members(app):
 		var captured = member
 		var leave := func() -> void:
-			var alive: int = 0
-			for deployed in app.state.party:
-				if app.state.is_alive(deployed):
-					alive += 1
-			var refusal: int = RosterRules.store_refusal_dialogue(captured.id, alive,
-				app.state.reserve.size() >= RosterRules.RESERVE_CAPACITY)
+			var refusal := PartyRoster.storage_refusal(app.state, captured.id)
 			if refusal >= 0:
 				say_roster(app, refusal, captured.id, app.complete_roster_officer)
 				return
