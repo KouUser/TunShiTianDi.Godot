@@ -136,7 +136,7 @@
 - **战损与补给。** 普攻和伤害计策按实际结算值扣兵。陷井计按现有兵力结算，药品和复活保留各自数值规则。行军耗粮按折算人数计算。战场兵力条沿用二代的共用刻度，超过 25,600 兵后以我方出战武将的最高上限为满格。
 - **守军装备。** [配装表](game/battle/battle_loadout.gd)按战斗编号指定武器和防具档次。普通武器匹配武将类型，名器和指定战利品优先。攻防取自实际穿戴，掉落仍按原有归属与概率判定。
 - **零陵伏兵。** 第五章首次到零陵触发伏兵事件后，将遇到 40 级庞统和三队护兵。庞统携凤鸣剑、遁甲天书，能用火神计、离间计、叛离计和招魂计。建议在触发前备好防具和补给，安排军师，优先集火庞统。
-- **城防。** [城防规则](game/battle/battle_engine.gd)按主线推进划分八档，基础减伤依次为 5%、9%、13%、16%、20%、24%、29%、34%。同档内地点基础等级每超过起点 2 级，减伤提高 1 个百分点，按 1/256 取整。以正常倍率下的商店货品、野战掉落和实际穿戴校准，玩家换装或升级不会让守军同步变强。城防只减免攻方向受保护守军发起的物理攻击，守军出击、同伴误伤和计策伤害均不受影响。关卡编号不会额外放大或压低伤害。
+- **城防。** [城防规则](game/battle/battle_physical.gd)按主线推进划分八档，基础减伤依次为 5%、9%、13%、16%、20%、24%、29%、34%。同档内地点基础等级每超过起点 2 级，减伤提高 1 个百分点，按 1/256 取整。以正常倍率下的商店货品、野战掉落和实际穿戴校准，玩家换装或升级不会让守军同步变强。城防只减免攻方向受保护守军发起的物理攻击，守军出击、同伴误伤和计策伤害均不受影响。关卡编号不会额外放大或压低伤害。
 - **攻城可先引守军出城。** 嘲骂计花 4 点引出一将，军师学会伪退计后，改为花 8 点引出全军。引出成功后，目标失去城防减伤，已有的击柔保护也暂时失效。城防对普通攻击生效，施放落石计无需先破城防。
 - **敌人会比较不同目标。** 二代敌将从个人候选招式里按兵力和随机数选阵。本作会估算击溃机会、控制成功率、治疗收益和阵法克制。你已摆出白马阵时，敌将选阵会跳过受克制的冲方阵。同一回合还会考虑友军已计划的行动。选择接近时随机数会影响决定，低兵力或低智力的武将仍然容易被盯上。
 
@@ -552,6 +552,23 @@ Get-FileHash .\build\TunShiTianDi-HD2D.zip -Algorithm SHA256
 - 队伍增减、排序和编成所操作由 `PartyRoster` 处理。剧情与界面通过 `GameState` 调用。涉及旧存档状态码时先查 `OfficerStatus`。
 - 运行 `Godot --headless --path . -s res://tests/unit/state/party_roster_selfcheck.gd` 对照原始属性并检查队伍规则。若有意调整数值，请为预期差异添加测试。
 - 运行 `Godot --headless --path . -s res://tools/export_officer_catalog.gd` 从原始表生成 `build/officers.tres` 供对照。此命令不会覆盖手工编辑的资源。
+
+### 战斗引擎
+
+控制器和剧情通过 [BattleEngine](game/battle/battle_engine.gd) 下达指令。每场战斗的共享状态定义在 [BattleContext](game/battle/battle_context.gd)，其中包括双方队伍、随机数状态、谋略和待执行指令。战斗中的临时状态由 [BattleTeamEffects](game/battle/battle_team_effects.gd) 按阵营保存，不能写进角色存档。
+
+| 要修改的规则 | 修改入口 |
+| --- | --- |
+| 撤退、出手顺序、异常状态、七星刀问答后的续战 | [BattleRounds](game/battle/battle_rounds.gd) |
+| 城防、阵门、双击、会心和单次伤害 | [BattlePhysical](game/battle/battle_physical.gd) |
+| 下令条件、目标是否合法、命中概率预览 | [BattleCasting](game/battle/battle_casting.gd) |
+| 谋略扣费、群体目标、策返和实际效果 | [BattleTacticResolution](game/battle/battle_tactic_resolution.gd) |
+| 道具、七星刀提示、饰品恢复 | [BattleItems](game/battle/battle_items.gd) |
+| 经验、金钱和粮食 | [BattleRewards](game/battle/battle_rewards.gd) |
+
+下令只预留谋略。执行时按当轮已选的计策扣费。七星刀交互会暂停行动队列，答复后从下一名武将继续。只有战斗仍在进行时才结算保护到期与饰品恢复。改变任一步骤的随机数调用顺序都可能影响后续回合。
+
+运行 `Godot --headless --path . -s res://tests/unit/battle/battle_replay_selfcheck.gd` 可对照提交 `5087671` 的 32 组固定种子回放。若结果变化，先核对各场的行动、事件与随机数状态，再判断玩法是否需要调整。
 
 ### 场景与实时投影
 
