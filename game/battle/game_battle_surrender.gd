@@ -151,7 +151,7 @@ static func advance_surrender_candidate(app) -> void:
 static func set_released_surrender_state(app) -> void:
 	# A530 occurs after the displayed 069/06C, not at victory entry.
 	app.state.set_flag(CampaignFlags.general_available(app.surrender_general), false)
-	app.state.set_flag(0x630000 + (app.surrender_general << 8) + SurrenderRules.RELEASED_STATE, true)
+	app.state.set_officer_status(app.surrender_general, SurrenderRules.RELEASED_STATE)
 	advance_surrender_candidate(app)
 
 

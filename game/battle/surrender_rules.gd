@@ -11,7 +11,7 @@ const PHYSICAL_INVENTORY_BYTES := 56
 const FIRST_INVENTORY_ADDRESS := 0x6100
 const LAST_INVENTORY_ADDRESS := 0x6137
 const HORSE_ITEM := 0x2C
-const RELEASED_STATE := 0x90
+const RELEASED_STATE := OfficerStatus.RECRUITABLE
 const MAXIMUM24_BIT_VALUE := 0xFFFFFF
 
 const CAPTURED_DIALOGUE := 0x068
@@ -41,7 +41,7 @@ static func receive_choice(source5b: int, carry_set: bool) -> bool:
 # A451/A45D do not check living status, recruitEnabled, ownership or
 # duplicate IDs. The caller must preserve the actual source ID packet.
 static func eligible(raw_enemy_id: int, general_state: int) -> bool:
-	return raw_enemy_id >= 8 and general_state != 0x98
+	return raw_enemy_id >= 8 and general_state != OfficerStatus.ENCOUNTER_ONLY
 
 
 static func next_candidate_index(original_ids, raw_general_states, start_index: int) -> int:

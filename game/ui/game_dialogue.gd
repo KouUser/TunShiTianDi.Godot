@@ -161,7 +161,7 @@ static func prepare_recruitment(app, actions) -> Array:
 		elif action.kind == CampaignActionKind.REMOVE_PARTY:
 			simulated.detach_story_member(action.id, action.value)
 		elif action.kind == CampaignActionKind.REMOVE_FROM_FORMATION:
-			simulated.formation.erase(action.id)
+			PartyRoster.remove_from_order(simulated, action.id)
 		elif action.kind == CampaignActionKind.REMOVE_PHYSICAL_SLOT:
 			simulated.detach_physical_slot(action.id, true)
 		elif action.kind == CampaignActionKind.TAKE_ITEM:
@@ -221,10 +221,7 @@ static func pump_actions(app) -> void:
 			GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.REMOVE_FROM_FORMATION:
-			var remove_index: int = app.state.formation.find(action.id)
-			if remove_index >= 0:
-				app.state.formation.remove_at(remove_index)
-				app.state.clear_map_formation()
+			if PartyRoster.remove_from_order(app.state, action.id):
 				GameProgression.recalculate_strategy_capacity(app)
 			continue
 		elif kind == CampaignActionKind.REMOVE_PHYSICAL_SLOT:

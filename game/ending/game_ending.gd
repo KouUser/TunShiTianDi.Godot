@@ -113,7 +113,7 @@ static func enter_ending_stage(app) -> void:
 		app.state.story_phase = 8
 		app.state.set_flag(0x671901, true)
 		app.state.set_flag(CampaignContracts.CampaignFlags.place_changed(0x19), true)
-		app.state.set_flag(0x63D580, true)
+		app.state.set_officer_status(OfficerStatus.Id.ZHUGE_LIANG, OfficerStatus.STATIONED)
 		app.state.set_flag(CampaignContracts.CampaignFlags.story_bit(0x10), false)
 		app.ending_render_state.story_phase = 8
 		app.ending_render_state.set_flag(0x671901, true)

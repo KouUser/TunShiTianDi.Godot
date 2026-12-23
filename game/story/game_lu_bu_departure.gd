@@ -23,7 +23,7 @@ static func try_start_original_lu_bu_departure(app, completed: Callable) -> bool
 	app.lu_bu_departure_battle = app.battle
 	app.lu_bu_departure_controller = app.battle_controller
 	app.lu_bu_departure_completed = completed
-	app.state.set_flag(0x63C080, true)
+	app.state.set_officer_status(OfficerStatus.Id.LU_BU_NANYANG, OfficerStatus.STATIONED)
 	app.state.set_flag(CampaignFlags.general_available(0xC0), false)
 	app.battle_controller.presentation.retained_portrait_id = 0xBC
 	app.battle_controller.presentation.retained_portrait_side = 1
@@ -35,12 +35,9 @@ static func try_start_original_lu_bu_departure(app, completed: Callable) -> bool
 		if generation != app.lu_bu_departure_generation or not owns_original_lu_bu_departure(app):
 			return
 		# AF55 清 609C/60A8，9DFF 仅移 6090。物理背包/装备留在新空槽。
-		app.state.set_flag(0x63BCC0, true)
-		var member = app.state.member(0xBC)
-		if member != null:
-			app.state.detach_physical_slot(member.physical_slot, false)
-		elif app.state.reserve != null:
-			app.state.reserve.erase(0xBC)
+		app.state.set_officer_status(OfficerStatus.Id.LU_BU, OfficerStatus.ALLIED)
+		app.state.detach_story_member(
+				OfficerStatus.Id.LU_BU, CampaignContracts.CampaignDepartureInventory.PRESERVE)
 		GameProgression.recalculate_strategy_capacity(app)
 		app.battle.replace_allies_before_opening(GameBattle.build_allies(app))
 		app.battle.allied_strategy_capacity = app.state.strategy_capacity

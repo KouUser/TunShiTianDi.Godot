@@ -79,6 +79,14 @@ class CampaignAction extends RefCounted:
 	var complete_callback: int = 0
 	var dialogue_speaker_id: int = -1
 
+	static func officer_status(id: int, status: int) -> CampaignAction:
+		return CampaignAction.new(CampaignActionKind.SET_FLAG, OfficerStatus.key(id, status), 1)
+
+
+	static func unlock(id: int) -> CampaignAction:
+		return officer_status(id, OfficerStatus.RECRUITABLE)
+
+
 	func _init(kind_: int, id_: int = 0, value_: int = 0, text_ = null) -> void:
 		kind = kind_
 		id = id_
