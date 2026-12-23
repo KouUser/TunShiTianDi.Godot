@@ -644,10 +644,19 @@ func test_story_followups() -> void:
 	check(not state.flag(0x639D98), "零陵回访不再触发庞统伏兵")
 
 
-func test_xuzhou_succession() -> void:
+func test_xuzhou_succession(route: int) -> void:
 	fresh()
-	for id in [0, 1, 2, 3]:
+	for id in [0, 1, 2]:
 		fixed_win(id)
+	if route == 3:
+		state.recruit(0x38, db)
+		state.formation.erase(0x38)
+		state.formation.push_front(0x38)
+		enter(0x04)
+		talk(3)
+		press_a()
+		check(state.flag(F.map_variant(1)), "韩忠带队开桥后走后山")
+	fixed_win(route)
 	enter(3, 0, 0, 0x7E)
 	check(face(2), "找到陶谦")
 	var answers := 0
@@ -658,6 +667,8 @@ func test_xuzhou_succession() -> void:
 	for i in 1200:
 		if app.mode == ScreenMode.MENU and answers < 2:
 			check(phases.is_empty() and not state.flag(F.TAO_QIAN_SUCCESSION), "拒绝后重新询问，不提前换场")
+			for id in [0x10, 0xBA]:
+				check(GameBattle.encounter_general_state(app, id) == 0x80, "路线%d 让位前不可遇 %02X" % [route, id])
 			app.menu.entries[1 - answers].selected.call()
 			answers += 1
 		elif app.mode == ScreenMode.TRANSITION:
@@ -680,12 +691,28 @@ func test_xuzhou_succession() -> void:
 	check(lord != null and lord.visible and envoy != null and envoy.visible, "徐州朝堂保留刘备和使者")
 	settle()
 	check(state.flag(F.TAO_QIAN_SUCCESSION) and not state.owns_character(0xA8), "黄巾后陶谦让位，刘备离队")
+	var reader := func(id): return GameBattle.encounter_general_state(app, id)
+	var candidates := EncounterRules.candidate_ids(db, 1, reader)
+	for id in [0x10, 0xBA]:
+		check(id in candidates and SurrenderRules.eligible(id, reader.call(id)), "路线%d 徐州继任后可遇可降 %02X" % [route, id])
 	press_a()
 	check(state.flag(F.TAO_QIAN_SUCCESSION) and not state.owns_character(0xA8), "让位不重复")
+	state.set_flag(0x631080, true)
+	state.set_flag(0x63BA80, true)
+	reload_record()
+	check(state.flag(0x631090) and state.flag(0x63BA90), "补回旧档漏掉的徐州招降名单")
+	for id in [0x10, 0xBA]:
+		state.recruit(id, db)
+	state.store_member(0xBA)
+	reload_record()
+	check(state.has_character(0x10) and state.is_in_reserve(0xBA)
+			and GameBattle.encounter_general_state(app, 0x10) == 0
+			and GameBattle.encounter_general_state(app, 0xBA) == 0, "读档不重复开放在队和寄存武将")
 
 
 func test_events() -> void:
-	test_xuzhou_succession()
+	test_xuzhou_succession(3)
+	test_xuzhou_succession(5)
 	fresh()
 	state.detach_story_member(0xA8)
 	enter(0x17)

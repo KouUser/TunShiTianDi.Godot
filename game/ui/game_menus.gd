@@ -253,14 +253,7 @@ static func show_formation_editor(app) -> void:
 	var remaining_names: Array = field_slot_names(app, app.field_order.remaining)
 	var rows: int = app.field_order.remaining.size() + app.field_order.selected.size()
 	if app.field_order.phase == FieldOrderState.FieldOrderPhase.AWAITING_ACKNOWLEDGEMENT:
-		for i in app.field_order.selected.size():
-			if app.state.formation[i] == app.state.member_at_physical_slot(app.field_order.selected[i]).id:
-				continue
-			app.state.clear_map_formation()
-			break
-		app.state.formation.clear()
-		for slot in app.field_order.selected:
-			app.state.formation.append(app.state.member_at_physical_slot(slot).id)
+		PartyRoster.reorder(app.state, app.field_order.selected)
 		entries.append(MenuEntry.new("", func(): finish_formation(app)))
 	else:
 		for i in remaining_names.size():

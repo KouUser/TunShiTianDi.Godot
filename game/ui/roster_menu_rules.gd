@@ -8,7 +8,6 @@ const MAIN_ROWS: int = 4
 const RESERVE_X: int = 161
 const RESERVE_Y: int = 17
 const RESERVE_WIDTH: int = 78
-# RosterRules.ReserveCapacity=255）。
 const PAGE_SIZE: int = 8
 const MAXIMUM_PAGES: int = 32
 const CLOSE_DIALOGUE: int = 0x048
@@ -32,7 +31,7 @@ static func label(operation: int) -> String:
 static func initial_refusal_dialogue(operation: int, party_count: int, reserve_count: int) -> int:
 	if operation != RosterOperation.LEAVE and reserve_count == 0:
 		return NO_RESERVE_DIALOGUE
-	if operation == RosterOperation.JOIN and party_count >= 7:
+	if operation == RosterOperation.JOIN and party_count >= RosterRules.PARTY_CAPACITY:
 		return 0x05A
 	if operation == RosterOperation.LEAVE and reserve_count >= RosterRules.RESERVE_CAPACITY:
 		return 0x05C

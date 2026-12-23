@@ -4,20 +4,16 @@ class_name RosterRules
 enum RosterDestinationKind { PARTY = 0, RESERVE = 1, FULL = 2 }
 
 const PARTY_CAPACITY: int = 7
-# The ROM stores 64 slots. Native saves can retain every nonzero officer ID.
+## 当前编成所的容量与旧版定长表分开，不能按旧表截断存档。
 const RESERVE_CAPACITY: int = 255
 const RESERVE_SLOTS: int = 64
 const INVENTORY_PER_SLOT: int = 8
 const FIRST_INVENTORY_ADDRESS: int = 0x6100
 const LAST_PARTY_INVENTORY_ADDRESS: int = 0x6137
 const PREVIEW_INVENTORY_ADDRESS: int = 0x6138
-const ALIVE_RESERVE_STATE: int = 0xC0
-const DEAD_RESERVE_STATE: int = 0xE0
-const DISMISSED_GENERAL_STATE: int = 0x90
-
-# 关兴、张苞满编入队时本就能留在编成所，手动寄存沿用同一规则，仍不可遣散。
-const CANNOT_STORE: Array = [0xA8, 0xA9, 0xAA, 0xBC, 0xD5]
-const CANNOT_DISMISS: Array = [0xD4, 0x9F, 0xD7, 0x41, 0xB0, 0xAE, 0xAF, 0x9D, 0x42, 0xB1, 0xA4, 0xA0, 0xAC, 0xAD, 0xBC, 0xD5, 0xD6]
+const ALIVE_RESERVE_STATE: int = OfficerStatus.ALLIED
+const DEAD_RESERVE_STATE: int = OfficerStatus.FALLEN_RESERVE
+const DISMISSED_GENERAL_STATE: int = OfficerStatus.RECRUITABLE
 
 const OfficerLootScript := preload("res://game/data/officer_loot.gd")
 
@@ -35,11 +31,11 @@ static func initial_physical_slot(id: int) -> int:
 
 
 static func is_store_protected(id: int) -> bool:
-	return CANNOT_STORE.has(id)
+	return OfficerStatus.POLICY.protected_from_storage.has(id)
 
 
 static func is_dismiss_protected(id: int) -> bool:
-	return CANNOT_DISMISS.has(id)
+	return OfficerStatus.POLICY.protected_from_dismissal.has(id)
 
 
 static func first_empty_physical_slot(physical_ids) -> int:
@@ -90,9 +86,7 @@ static func recruit_destination(physical_ids, formation_slots, reserve_ids):
 	return full_dest
 
 
-## Original order: full reserve5C, protected ID5F, then exactly ONE
-## living party member65. The last check also rejects a selected dead
-## member; it does not only protect the selected last living member.
+## 拒绝顺序为满员、剧情保护、只剩一人生还。最后一项也适用于选择阵亡武将。
 static func store_refusal_dialogue(id: int, living_party_count: int, final_reserve_entry_occupied: bool) -> int:
 	if final_reserve_entry_occupied:
 		return 0x5C

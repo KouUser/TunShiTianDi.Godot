@@ -123,15 +123,7 @@ static func build_garrison(app, record) -> Array:
 			break
 	var seed_box: Array = [app.state.random_seed]
 	for general in record.general_ids:
-		if int(general) == 0:
-			continue
-		# 招降后的武将（含编成所）不能再替敌方守城，吕布叛变另用 0xC0 身份。
-		if int(general) > 4 and app.state.owns_character(int(general)):
-			continue
-		# 冀州守军表包含袁术。只跳过已在南阳伏诛的这一席，保留袁绍为主将。
-		if id == 0x1A and int(general) == 0x1B and app.state.flag(CampaignFlags.YUAN_SHU_EXECUTED):
-			continue
-		if is_lu_bu(int(general)) and not can_field_enemy_lu_bu(app, id, int(general)):
+		if not OfficerStatus.can_defend(app.state, app.database, id, int(general)):
 			continue
 		if int(general) <= 4:
 			enemies.append(EncounterRules.create_troop(app.database, int(general), troop_chapter, seed_box, garrison_level))
@@ -151,22 +143,16 @@ static func resolve_chapter(app) -> void:
 
 
 static func is_lu_bu(id: int) -> bool:
-	return id == 0xB5 or id == 0xB6 or id == 0xB7 or id == 0xBC or id == 0xC0 or id == 0xC4
+	return OfficerStatus.is_lu_bu(id)
 
 
 ## 让 0xC0 出场（开场先移走友将再亮敌阵）。
 static func can_field_enemy_lu_bu(app, encounter: int, id: int) -> bool:
-	if encounter == 0x48 and id == 0xC0 and app.state.owns_character(0xBC):
-		return true
-	var status: int = encounter_general_state(app, id)
-	return status > 0 and status < 0x99
+	return OfficerStatus.can_field_lu_bu(app.state, app.database, encounter, id)
 
 
 static func encounter_general_state(app, id: int) -> int:
-	# 旧档中重复出战可能把编成所武将的状态写回可遭遇，优先认实际名单。
-	if app.state.owns_character(id) or (is_lu_bu(id) and app.state.owns_character(0xBC)):
-		return 0
-	return app.state.general_state(id, app.database.character(id))
+	return OfficerStatus.encounter(app.state, id, app.database)
 
 
 static func try_random_encounter(app, behavior: int) -> void:
@@ -295,8 +281,7 @@ static func initialize_battle(app, enemies: Array, id: int) -> void:
 			func(result) -> void: commit_battle_state(app, result),
 			func(outcome) -> void: complete_battle(app, outcome),
 			func() -> bool:
-				return app.state.party.size() < 7 \
-						or app.state.reserve.size() < RosterRules.RESERVE_CAPACITY)
+				return PartyRoster.has_room(app.state))
 	var controller = app.battle_controller
 	controller.text_speed_raw = app.text_speed_raw
 	controller.instant_text = GameplaySettings.instant_dialogue()
@@ -485,7 +470,7 @@ static func commit_battle_state(app, result) -> void:
 		# and deployed actor caches instead of invoking E495.
 		var recruited_result: Array = app.state.recruit(int(id), app.database)
 		if bool(recruited_result[0]) and int(id) == 0xBC:
-			app.state.set_flag(0x63C0C0, true)  # Seven-Star Sword $8AD0 marks the Nanyang identity too.
+			app.state.set_officer_status(OfficerStatus.Id.LU_BU_NANYANG, OfficerStatus.ALLIED)  # Seven-Star Sword $8AD0 marks the Nanyang identity too.
 	GameProgression.recalculate_strategy_capacity(app)
 	# 战损、复活和招降在下一次下令时生效，回合中途的问答不改变已排好的指令。
 	if battle.active_turns == null:
@@ -524,7 +509,7 @@ static func complete_battle(app, outcome: int) -> void:
 					# alias alone cannot replace an earlier explicit
 					# 6300 state when subsequent encounters/deployment
 					# read GeneralState.
-					app.state.set_flag(0x630000 + (enemy.id << 8) + 0x90, true)
+					app.state.set_officer_status(enemy.id, OfficerStatus.RECRUITABLE)
 					app.state.set_flag(CampaignFlags.general_available(enemy.id), true)
 		var completed_id: int = app.battle_id
 		# 连战首波和放行剧情有独立的演出。普通战斗获胜后，剧情等待期间也停下战斗曲。
